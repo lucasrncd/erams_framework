@@ -1,0 +1,66 @@
+/* ================================================
+   RoleSelectionPage.css
+   Companion stylesheet for animations & pseudo-elements
+   that Tailwind utility classes cannot express cleanly.
+   All design tokens sourced from index.css :root.
+   ================================================ */
+
+/* ── Page base — dark-red background matching LoginPage ── */
+.role-bg {
+  background: radial-gradient(ellipse 120% 90% at 75% 25%, #3a040c 0%, #1e0206 50%, #0d0002 100%);
+}
+
+/* ── Page fade-in ── */
+@keyframes role-pageFadeIn {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.role-page-enter {
+  animation: role-pageFadeIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ── Card pop animation ── */
+@keyframes role-cardPop {
+  from { opacity: 0; transform: translateY(22px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0)    scale(1); }
+}
+
+.role-card {
+  animation: role-cardPop 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  border: 2px solid transparent;
+  box-shadow: 0 10px 30px rgba(53, 0, 3, 0.22), 0 2px 8px rgba(53, 0, 3, 0.10);
+  transition: border-color var(--transition);
+}
+
+.role-card:nth-child(1) { animation-delay: 0.05s; }
+.role-card:nth-child(2) { animation-delay: 0.15s; }
+
+.role-card:hover {
+  border-color: var(--maroon-light);
+}
+
+.role-card:focus-visible {
+  outline: 2px solid var(--maroon-light);
+  outline-offset: 3px;
+  border-color: var(--maroon-light);
+}
+
+/* ── Footer link underline ── */
+.role-footer-link {
+  color: #ffffff;
+  font-weight: 700;
+  text-decoration: none;
+  text-underline-offset: 3px;
+  transition: opacity var(--transition);
+}
+
+.role-footer-link:hover {
+  color: #ffffff;
+  text-decoration: underline;
+  text-decoration-color: #ffffff;
+  opacity: 0.9;
+}

@@ -1,0 +1,87 @@
+/* ================================================
+   StudentRegPage.css
+   Companion stylesheet for StudentRegPage.
+   Inherits all tokens from index.css :root.
+   ================================================ */
+
+/* ── Page base — dark-red background matching LoginPage ── */
+.sreg-bg {
+  background: radial-gradient(ellipse 120% 90% at 75% 25%, #3a040c 0%, #1e0206 50%, #0d0002 100%);
+}
+
+/* ── Page fade-in ── */
+@keyframes sreg-pageIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.sreg-page-enter {
+  animation: sreg-pageIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ── Custom select chevron ── */
+.sreg-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px;
+  padding-right: 40px !important;
+}
+
+/* ── Modal overlay & content animations ── */
+@keyframes sreg-fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes sreg-scaleUp {
+  from { transform: scale(0.95); opacity: 0; }
+  to   { transform: scale(1);    opacity: 1; }
+}
+
+.sreg-modal-overlay {
+  animation: sreg-fadeIn 0.25s ease-out;
+}
+
+.sreg-modal-content {
+  animation: sreg-scaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ── Upload drop-zone states ── */
+.sreg-dropzone {
+  transition: border-color var(--transition), background-color var(--transition), transform var(--transition);
+}
+
+.sreg-dropzone:hover {
+  border-color: var(--maroon-light);
+  background-color: #fdf0f0;
+  transform: scale(1.005);
+}
+
+.sreg-dropzone.has-preview {
+  border-style: solid;
+  border-color: var(--maroon-light);
+  background-color: #fdf0f0;
+}
+
+/* ── Role badge animation ── */
+@keyframes sreg-badgeIn {
+  from { opacity: 0; transform: translateX(-10px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.sreg-badge {
+  animation: sreg-badgeIn 0.35s ease both 0.1s;
+}
+
+/* ── Back button hover ── */
+.sreg-back-btn {
+  transition: background-color var(--transition), border-color var(--transition), transform var(--transition);
+}
+
+.sreg-back-btn:hover {
+  background-color: var(--off-white);
+  border-color: #bbb;
+  transform: translateX(-2px);
+}

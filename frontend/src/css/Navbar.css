@@ -1,0 +1,167 @@
+﻿/* ================================================================
+   ERAMS NAVBAR — Navbar.css
+   Shared navigation bar for all authenticated pages.
+   Tokens from :root (index.css).
+   ================================================================ */
+
+/* ── Navbar shell: flat solid maroon (NO gradient) ── */
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2.5rem;
+  height: 64px;
+  /* Flat solid background — no gradients */
+  background-color: var(--maroon);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
+}
+
+/* ── Brand / Logo — static, no animations ── */
+.navbar__brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-decoration: none;
+  flex-shrink: 0;
+  /* No hover effect — clean static link */
+}
+
+/* Logo image: no border, no ring, no outline, natural shape */
+.navbar__logo {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  flex-shrink: 0;
+  /* Intentionally no border-radius, border, or box-shadow */
+}
+
+/* Brand name text: ERAMS only — no subtitle */
+.navbar__brand-name {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--white);
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+/* ── Nav links: absolutely centered in the bar ──
+   The wrapper uses position:absolute + left:50% + translateX(-50%)
+   so the link group is always visually centred regardless of
+   the brand (left) and logout (right) widths.               */
+.navbar__links-wrap {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.navbar__links {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.navbar__link {
+  display: block;
+  padding: 0.45rem 1rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.8);
+  text-decoration: none;
+  cursor: pointer;
+  position: relative;
+  transition: background-color var(--transition), color var(--transition);
+}
+
+.navbar__link:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: var(--white);
+}
+
+/* Active link — full white + underline indicator */
+.navbar__link--active {
+  color: var(--white);
+  font-weight: 700;
+}
+
+.navbar__link--active::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 50%;
+  height: 2px;
+  border-radius: 99px;
+  background-color: rgba(255, 255, 255, 0.9);
+}
+
+/* ── Logout button: solid white bg, maroon text ── */
+.navbar__logout {
+  padding: 0.42rem 1.25rem;
+  border-radius: var(--radius-sm);
+  border: none;
+  background-color: var(--white);
+  color: var(--maroon);
+  font-family: var(--font-main);
+  font-size: 0.88rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--transition), transform var(--transition),
+              box-shadow var(--transition);
+}
+
+.navbar__logout:hover {
+  background-color: var(--bg-light);  /* soft off-white lift */
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15);
+}
+
+.navbar__logout:active {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+/* ================================================================
+   RESPONSIVE
+   ================================================================ */
+@media (max-width: 960px) {
+  .navbar {
+    padding: 0 1.5rem;
+  }
+}
+
+@media (max-width: 700px) {
+  /* Switch links-wrap to relative flow on small screens so they
+     don't overlap the brand / logout button */
+  .navbar__links-wrap {
+    position: static;
+    transform: none;
+  }
+  .navbar {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 0.6rem 1rem;
+    gap: 0.5rem;
+  }
+  .navbar__link {
+    padding: 0.4rem 0.55rem;
+    font-size: 0.78rem;
+  }
+  .navbar__brand-name {
+    font-size: 1rem;
+  }
+  .navbar__logo {
+    width: 30px;
+    height: 30px;
+  }
+}

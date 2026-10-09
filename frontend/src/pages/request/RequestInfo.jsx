@@ -1,0 +1,881 @@
+import React, { useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import RequestNavbar from "../../components/RequestNavbar";
+import DateTimePickerModal from "../../components/DateTimePickerModal";
+
+/* ══════════════════════════════════════════════════════════════
+   INLINE SVG ICONS
+   ══════════════════════════════════════════════════════════════ */
+
+function IconCheck({ className = "w-3.5 h-3.5" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  );
+}
+
+function IconCalendar({ className = "w-4 h-4" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+    </svg>
+  );
+}
+
+function IconClock({ className = "w-4 h-4" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <polyline points="12 6 12 12 16 14" />
+    </svg>
+  );
+}
+
+function IconAlert({ className = "w-4 h-4" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <line x1="12" y1="8" x2="12" y2="12" />
+      <line x1="12" y1="16" x2="12.01" y2="16" />
+    </svg>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════
+   DROPDOWN CONSTANTS
+   ══════════════════════════════════════════════════════════════ */
+
+const EQUIPMENT_PURPOSES = [
+  "Lecture",
+  "Workshop",
+  "Event",
+  "Seminar",
+  "Training",
+  "Laboratory",
+  "Examination",
+  "Meeting",
+  "Others",
+];
+
+const RESOURCE_PURPOSES = [
+  "Lecture",
+  "Research",
+  "Thesis / Capstone",
+  "Study / Review",
+  "Reference",
+  "Assignment",
+  "Project",
+  "Presentation",
+  "Others",
+];
+
+const COURSES = [
+  "BS Computer Science",
+  "BS Information Technology",
+  "BS Information Systems",
+];
+
+const YEAR_LEVELS = ["1", "2", "3", "4"];
+
+const BLOCKS = ["A", "B", "C", "D"];
+
+/**
+ * RequestInfo (Step 2 of the Request Flow)
+ * Strictly conforms to the scope rules (Step 2 only).
+ */
+export default function RequestInfo() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  // Read itemType strictly from previous step (SelectItem), fallback to 'equipment'
+  const itemType =
+    location.state?.itemType === "resource" ? "resource" : "equipment";
+
+  // Read previous step selection data
+  const selectedEquipments =
+    location.state?.selectedEquipments ||
+    location.state?.items?.selectedItems ||
+    {};
+  const selectedResource =
+    location.state?.selectedResource ||
+    location.state?.items?.resource ||
+    null;
+
+  // Restore form details if navigating back from Step 3
+  const incomingForm = location.state?.formDetails || {};
+
+  // Form Fields State
+  const [purpose, setPurpose] = useState(
+    incomingForm.rawPurpose || incomingForm.purpose || ""
+  );
+  const [otherPurpose, setOtherPurpose] = useState(
+    incomingForm.otherPurpose || ""
+  );
+
+  // Equipment specific fields
+  const [subject, setSubject] = useState(incomingForm.subject || "");
+  const [roomLocation, setRoomLocation] = useState(
+    incomingForm.location || incomingForm.roomLocation || ""
+  );
+  const [endorsingProf, setEndorsingProf] = useState(
+    incomingForm.endorsingProfessor || incomingForm.endorsingProf || ""
+  );
+
+  // Resource specific fields
+  const [address, setAddress] = useState(incomingForm.address || "");
+
+  // Common Section Breakdown
+  const [course, setCourse] = useState(
+    incomingForm.section?.course || COURSES[0]
+  );
+  const [yearLevel, setYearLevel] = useState(
+    incomingForm.section?.yearLevel || YEAR_LEVELS[0]
+  );
+  const [block, setBlock] = useState(
+    incomingForm.section?.block || BLOCKS[0]
+  );
+
+  // Date & Time states
+  // Format: { rawDate, dateString, formattedDate, timeString, displayString }
+  const [startSchedule, setStartSchedule] = useState(
+    incomingForm.schedule?.start || null
+  );
+  const [endSchedule, setEndSchedule] = useState(
+    incomingForm.schedule?.end || null
+  );
+
+  // Modal control
+  const [activeModal, setActiveModal] = useState(null); // 'start' | 'end' | null
+
+  // Form errors
+  const [errors, setErrors] = useState({});
+
+  // Equipment count summary if passed
+  const equipmentEntries = Object.entries(selectedEquipments).filter(
+    ([, item]) => item && item.selected && item.quantity > 0
+  );
+  const totalEquipUnits = equipmentEntries.reduce(
+    (sum, [, item]) => sum + (item.quantity || 0),
+    0
+  );
+
+  // Handle Start Schedule confirmed
+  const handleConfirmStart = (schedule) => {
+    setStartSchedule(schedule);
+    setErrors((prev) => ({ ...prev, startSchedule: null }));
+
+    // Reset or revalidate End Schedule if it's now invalid
+    if (endSchedule) {
+      if (itemType === "equipment") {
+        // Equipment requires same day and time after start
+        setEndSchedule(null);
+      } else if (itemType === "resource") {
+        // If end date is before new start date, reset it
+        if (new Date(endSchedule.dateString) < new Date(schedule.dateString)) {
+          setEndSchedule(null);
+        }
+      }
+    }
+  };
+
+  // Handle End Schedule confirmed
+  const handleConfirmEnd = (schedule) => {
+    setEndSchedule(schedule);
+    setErrors((prev) => ({ ...prev, endSchedule: null }));
+  };
+
+  // Navigate back to Step 1 preserving state
+  const handleBack = () => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    navigate("/request", {
+      state: {
+        itemType,
+        selectedEquipments,
+        selectedResource,
+      },
+    });
+  };
+
+  // Form completeness determination
+  const isPurposeValid = Boolean(
+    purpose && (purpose !== "Others" || otherPurpose.trim() !== "")
+  );
+  const isSectionValid = Boolean(course && yearLevel && block);
+  const isScheduleValid = Boolean(startSchedule && endSchedule);
+  const isModeValid =
+    itemType === "equipment"
+      ? Boolean(subject.trim() && roomLocation.trim() && endorsingProf.trim())
+      : Boolean(address.trim());
+
+  const isFormComplete = Boolean(
+    isPurposeValid && isSectionValid && isScheduleValid && isModeValid
+  );
+
+  // Validate and submit form
+  const handleNext = () => {
+    if (!isFormComplete) return;
+    const newErrors = {};
+
+    // Validate Purpose
+    if (!purpose) {
+      newErrors.purpose = "Purpose is required.";
+    } else if (purpose === "Others" && !otherPurpose.trim()) {
+      newErrors.otherPurpose = "Please specify the purpose.";
+    }
+
+    // Validate Section breakdown
+    if (!course) newErrors.course = "Course is required.";
+    if (!yearLevel) newErrors.yearLevel = "Year Level is required.";
+    if (!block) newErrors.block = "Block is required.";
+
+    // Mode-specific validations
+    if (itemType === "equipment") {
+      if (!subject.trim()) newErrors.subject = "Subject / Event Title is required.";
+      if (!roomLocation.trim()) newErrors.roomLocation = "Location / Room is required.";
+      if (!endorsingProf.trim()) newErrors.endorsingProf = "Endorsing Professor is required.";
+    } else {
+      if (!address.trim()) newErrors.address = "Current Address is required.";
+    }
+
+    // Validate Dates
+    if (!startSchedule) {
+      newErrors.startSchedule = "Start of Use schedule is required.";
+    }
+    if (!endSchedule) {
+      newErrors.endSchedule = "End of Use schedule is required.";
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      // Scroll to top of card smoothly
+      window.scrollTo({ top: 180, behavior: "smooth" });
+      return;
+    }
+
+    // Payload assembly
+    const payload = {
+      step: 2,
+      itemType,
+      items:
+        itemType === "equipment"
+          ? {
+              totalTypes: equipmentEntries.length,
+              totalUnits: totalEquipUnits,
+              selectedItems: selectedEquipments,
+            }
+          : {
+              resource: selectedResource,
+            },
+      formDetails: {
+        purpose: purpose === "Others" ? `Others: ${otherPurpose.trim()}` : purpose,
+        section: {
+          course,
+          yearLevel,
+          block,
+        },
+        schedule: {
+          start: {
+            date: startSchedule.dateString,
+            time: startSchedule.timeString,
+            display: startSchedule.displayString,
+          },
+          end: {
+            date: endSchedule.dateString,
+            time: endSchedule.timeString,
+            display: endSchedule.displayString,
+          },
+        },
+        ...(itemType === "equipment"
+          ? {
+              subject: subject.trim(),
+              location: roomLocation.trim(),
+              endorsingProfessor: endorsingProf.trim(),
+            }
+          : {
+              address: address.trim(),
+            }),
+      },
+      submittedAt: new Date().toISOString(),
+    };
+
+    console.log("=== REQUEST FLOW STEP 2 PAYLOAD ===", payload);
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    navigate("/request/summary", {
+      state: {
+        ...payload,
+        selectedEquipments,
+        selectedResource,
+        formDetails: {
+          ...payload.formDetails,
+          rawPurpose: purpose,
+          otherPurpose,
+          schedule: {
+            start: startSchedule,
+            end: endSchedule,
+          },
+          roomLocation,
+          endorsingProf,
+        },
+      },
+    });
+  };
+
+  return (
+    <div className="bg-[#f7f3f3] min-h-screen pb-12 font-['Poppins',sans-serif] text-[#222222]">
+      {/* ═══════════════════════════════════════
+          1. TOP NAVBAR
+          ═══════════════════════════════════════ */}
+      <RequestNavbar />
+
+      {/* Main Container */}
+      <div className="w-full px-4 sm:px-6 md:px-8 mt-5">
+        {/* ═══════════════════════════════════════
+            2. TOP HEADER CARD (White Container)
+            ═══════════════════════════════════════ */}
+        <section
+          className="bg-white rounded-2xl border border-[#d3d3d3] p-6 shadow-sm mb-6 max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4"
+          aria-labelledby="header-card-heading"
+        >
+          {/* Left Side */}
+          <div className="text-left w-full md:w-auto">
+            <h2
+              id="header-card-heading"
+              className="text-2xl font-bold text-[#3a0000] tracking-tight leading-tight m-0"
+            >
+              Request Information
+            </h2>
+            <p className="text-xs sm:text-sm text-[#666666] font-normal mt-1 leading-relaxed m-0">
+              Provide details, schedules, and purpose to complete your request
+            </p>
+          </div>
+
+          {/* Right Side (Compact Stepper) */}
+          <nav aria-label="Request flow stepper" className="shrink-0 select-none">
+            <ol className="flex items-center gap-2 sm:gap-2.5 text-xs whitespace-nowrap">
+              {/* Step 1: Completed */}
+              <li className="flex items-center gap-1.5" title="Step 1: Select Item (Completed)">
+                <button
+                  type="button"
+                  onClick={handleBack}
+                  className="w-7 h-7 text-xs font-bold bg-[#550000] text-white flex items-center justify-center rounded-full shadow-2xs hover:bg-[#3a0000] transition-colors cursor-pointer"
+                  aria-label="Go back to Step 1: Select Item"
+                >
+                  <IconCheck className="w-3.5 h-3.5 text-white" />
+                </button>
+                <span
+                  onClick={handleBack}
+                  className="text-xs font-semibold text-[#550000] hover:underline cursor-pointer"
+                >
+                  Select Item
+                </span>
+              </li>
+
+              <span className="text-gray-400 font-bold text-xs" aria-hidden="true">→</span>
+
+              {/* Step 2: Active */}
+              <li className="flex items-center gap-1.5" aria-current="step">
+                <div className="w-7 h-7 text-xs font-bold bg-[#550000] text-white flex items-center justify-center rounded-full shadow-2xs">
+                  2
+                </div>
+                <span className="text-xs font-bold text-[#550000]">
+                  Request Info
+                </span>
+              </li>
+
+              <span className="text-gray-300 font-bold text-xs" aria-hidden="true">→</span>
+
+              {/* Step 3: Summary */}
+              <li className="flex items-center gap-1.5 opacity-80" title="Step 3: Summary">
+                <div className="w-7 h-7 text-xs text-[#666666] border border-[#d3d3d3] flex items-center justify-center rounded-full bg-white">
+                  3
+                </div>
+                <span className="text-xs text-[#666666]">
+                  Summary
+                </span>
+              </li>
+
+              <span className="text-gray-300 font-bold text-xs" aria-hidden="true">→</span>
+
+              {/* Step 4: Small outline circle with NO text / label */}
+              <li className="flex items-center" aria-hidden="true">
+                <div className="w-7 h-7 text-xs text-[#999999] border border-[#d3d3d3] flex items-center justify-center rounded-full bg-white">
+                  4
+                </div>
+              </li>
+            </ol>
+          </nav>
+        </section>
+
+        {/* ═══════════════════════════════════════
+            3. FORM CONTENT CONTAINER (White Card)
+            ═══════════════════════════════════════ */}
+        <div className="bg-white rounded-2xl border border-[#d3d3d3] p-6 sm:p-8 shadow-sm max-w-5xl mx-auto">
+          {/* Form Heading */}
+          <div className="mb-6 pb-4 border-b border-[#d3d3d3]">
+            <h3 className="text-xl font-bold text-[#222222] m-0">
+              Request Details
+            </h3>
+            <p className="text-xs sm:text-sm text-[#666666] font-normal mt-1 m-0">
+              Fill in all required fields accurately to ensure fast approval.
+            </p>
+          </div>
+
+          {/* Form Body */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleNext();
+            }}
+            className="flex flex-col gap-6"
+            noValidate
+          >
+            {/* ── 1. Purpose Dropdown & Conditional Others Input ── */}
+            <div className="flex flex-col gap-2">
+              <label
+                htmlFor="request-purpose"
+                className="block text-xs font-bold uppercase tracking-wider text-gray-700"
+              >
+                Purpose of Request <span className="text-[#a12f2f]">*</span>
+              </label>
+              <select
+                id="request-purpose"
+                value={purpose}
+                onChange={(e) => {
+                  setPurpose(e.target.value);
+                  setErrors((prev) => ({ ...prev, purpose: null }));
+                }}
+                className={`w-full rounded-sm border px-3.5 py-2.5 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#550000] transition-colors cursor-pointer ${
+                  errors.purpose ? "border-red-500 bg-red-50/20" : "border-[#d3d3d3]"
+                }`}
+              >
+                <option value="">-- Select Purpose --</option>
+                {(itemType === "equipment" ? EQUIPMENT_PURPOSES : RESOURCE_PURPOSES).map(
+                  (p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  )
+                )}
+              </select>
+              {errors.purpose && (
+                <span className="text-xs text-red-600 font-medium flex items-center gap-1">
+                  <IconAlert className="w-3.5 h-3.5" />
+                  {errors.purpose}
+                </span>
+              )}
+
+              {/* Conditional Others Input */}
+              {purpose === "Others" && (
+                <div className="mt-2 flex flex-col gap-1.5 animate-fade-in">
+                  <label
+                    htmlFor="other-purpose"
+                    className="text-xs font-semibold text-gray-600"
+                  >
+                    Please specify purpose: <span className="text-[#a12f2f]">*</span>
+                  </label>
+                  <input
+                    id="other-purpose"
+                    type="text"
+                    value={otherPurpose}
+                    onChange={(e) => {
+                      setOtherPurpose(e.target.value);
+                      setErrors((prev) => ({ ...prev, otherPurpose: null }));
+                    }}
+                    placeholder="Please specify purpose..."
+                    className={`w-full rounded-sm border px-3.5 py-2.5 text-sm text-gray-800 placeholder-gray-400 bg-white focus:outline-none focus:ring-2 focus:ring-[#550000] transition-colors ${
+                      errors.otherPurpose
+                        ? "border-red-500 bg-red-50/20"
+                        : "border-[#d3d3d3]"
+                    }`}
+                  />
+                  {errors.otherPurpose && (
+                    <span className="text-xs text-red-600 font-medium flex items-center gap-1">
+                      <IconAlert className="w-3.5 h-3.5" />
+                      {errors.otherPurpose}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* ── 2. Mode-Specific Fields ── */}
+            {itemType === "equipment" ? (
+              /* Equipment Fields: Subject, Location, Endorsing Professor */
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* Subject */}
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="equip-subject"
+                    className="text-xs font-bold uppercase tracking-wider text-gray-700"
+                  >
+                    Subject <span className="text-[#a12f2f]">*</span>
+                  </label>
+                  <input
+                    id="equip-subject"
+                    type="text"
+                    value={subject}
+                    onChange={(e) => {
+                      setSubject(e.target.value);
+                      setErrors((prev) => ({ ...prev, subject: null }));
+                    }}
+                    placeholder="ex. Computer Programming / Event Title"
+                    className={`w-full rounded-sm border px-3.5 py-2.5 text-sm text-gray-800 placeholder-gray-400 bg-white focus:outline-none focus:ring-2 focus:ring-[#550000] transition-colors ${
+                      errors.subject ? "border-red-500 bg-red-50/20" : "border-[#d3d3d3]"
+                    }`}
+                  />
+                  {errors.subject && (
+                    <span className="text-xs text-red-600 font-medium flex items-center gap-1">
+                      <IconAlert className="w-3.5 h-3.5" />
+                      {errors.subject}
+                    </span>
+                  )}
+                </div>
+
+                {/* Location */}
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="equip-location"
+                    className="text-xs font-bold uppercase tracking-wider text-gray-700"
+                  >
+                    Location <span className="text-[#a12f2f]">*</span>
+                  </label>
+                  <input
+                    id="equip-location"
+                    type="text"
+                    value={roomLocation}
+                    onChange={(e) => {
+                      setRoomLocation(e.target.value);
+                      setErrors((prev) => ({ ...prev, roomLocation: null }));
+                    }}
+                    placeholder="ex. Room 302 / IRTC"
+                    className={`w-full rounded-sm border px-3.5 py-2.5 text-sm text-gray-800 placeholder-gray-400 bg-white focus:outline-none focus:ring-2 focus:ring-[#550000] transition-colors ${
+                      errors.roomLocation ? "border-red-500 bg-red-50/20" : "border-[#d3d3d3]"
+                    }`}
+                  />
+                  {errors.roomLocation && (
+                    <span className="text-xs text-red-600 font-medium flex items-center gap-1">
+                      <IconAlert className="w-3.5 h-3.5" />
+                      {errors.roomLocation}
+                    </span>
+                  )}
+                </div>
+
+                {/* Endorsing Professor */}
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="equip-professor"
+                    className="text-xs font-bold uppercase tracking-wider text-gray-700"
+                  >
+                    Endorsing Professor <span className="text-[#a12f2f]">*</span>
+                  </label>
+                  <input
+                    id="equip-professor"
+                    type="text"
+                    value={endorsingProf}
+                    onChange={(e) => {
+                      setEndorsingProf(e.target.value);
+                      setErrors((prev) => ({ ...prev, endorsingProf: null }));
+                    }}
+                    placeholder="ex. Prof. Juan Dela Cruz"
+                    className={`w-full rounded-sm border px-3.5 py-2.5 text-sm text-gray-800 placeholder-gray-400 bg-white focus:outline-none focus:ring-2 focus:ring-[#550000] transition-colors ${
+                      errors.endorsingProf ? "border-red-500 bg-red-50/20" : "border-[#d3d3d3]"
+                    }`}
+                  />
+                  {errors.endorsingProf && (
+                    <span className="text-xs text-red-600 font-medium flex items-center gap-1">
+                      <IconAlert className="w-3.5 h-3.5" />
+                      {errors.endorsingProf}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ) : (
+              /* Resource Fields: Current Address */
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="resource-address"
+                  className="text-xs font-bold uppercase tracking-wider text-gray-700"
+                >
+                  Current Address <span className="text-[#a12f2f]">*</span>
+                </label>
+                <input
+                  id="resource-address"
+                  type="text"
+                  value={address}
+                  onChange={(e) => {
+                    setAddress(e.target.value);
+                    setErrors((prev) => ({ ...prev, address: null }));
+                  }}
+                  placeholder="ex. House No. / Street Name / Barangay / City"
+                  className={`w-full rounded-sm border px-3.5 py-2.5 text-sm text-gray-800 placeholder-gray-400 bg-white focus:outline-none focus:ring-2 focus:ring-[#550000] transition-colors ${
+                    errors.address ? "border-red-500 bg-red-50/20" : "border-[#d3d3d3]"
+                  }`}
+                />
+                {errors.address && (
+                  <span className="text-xs text-red-600 font-medium flex items-center gap-1">
+                    <IconAlert className="w-3.5 h-3.5" />
+                    {errors.address}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* ── 3. Section Breakdown (3 Columns in a Row) ── */}
+            <div className="flex flex-col gap-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-gray-700">
+                Section <span className="text-[#a12f2f]">*</span>
+              </label>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* Course */}
+                <div className="flex flex-col gap-1">
+                  <span className="text-[11px] font-semibold text-gray-500">Course</span>
+                  <select
+                    value={course}
+                    onChange={(e) => setCourse(e.target.value)}
+                    className="w-full rounded-sm border border-[#d3d3d3] px-3.5 py-2.5 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#550000] cursor-pointer"
+                  >
+                    {COURSES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Year Level */}
+                <div className="flex flex-col gap-1">
+                  <span className="text-[11px] font-semibold text-gray-500">Year Level</span>
+                  <select
+                    value={yearLevel}
+                    onChange={(e) => setYearLevel(e.target.value)}
+                    className="w-full rounded-sm border border-[#d3d3d3] px-3.5 py-2.5 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#550000] cursor-pointer"
+                  >
+                    {YEAR_LEVELS.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Block */}
+                <div className="flex flex-col gap-1">
+                  <span className="text-[11px] font-semibold text-gray-500">Block</span>
+                  <select
+                    value={block}
+                    onChange={(e) => setBlock(e.target.value)}
+                    className="w-full rounded-sm border border-[#d3d3d3] px-3.5 py-2.5 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#550000] cursor-pointer"
+                  >
+                    {BLOCKS.map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* ── 4. Date & Time of Use (2-Column Grid) ── */}
+            <div className="flex flex-col gap-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-gray-700">
+                Schedule & Duration <span className="text-[#a12f2f]">*</span>
+              </label>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Start of Use */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-semibold text-gray-600">
+                    Start of Use:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveModal("start")}
+                    className={`w-full rounded-sm border px-3.5 py-3 text-sm flex items-center justify-between text-left transition-all cursor-pointer bg-white hover:border-[#550000] shadow-2xs ${
+                      errors.startSchedule
+                        ? "border-red-500 bg-red-50/20"
+                        : startSchedule
+                        ? "border-[#550000] text-[#3a0000] font-semibold"
+                        : "border-[#d3d3d3] text-gray-400"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 truncate">
+                      <IconCalendar className="w-4 h-4 text-[#550000] shrink-0" />
+                      <span className="truncate">
+                        {startSchedule
+                          ? startSchedule.displayString
+                          : "Select Date & Time for Start..."}
+                      </span>
+                    </div>
+                    <span className="text-xs font-bold text-[#550000] bg-[#550000]/10 px-2 py-0.5 rounded-sm shrink-0">
+                      {startSchedule ? "Change" : "Pick"}
+                    </span>
+                  </button>
+                  {errors.startSchedule && (
+                    <span className="text-xs text-red-600 font-medium flex items-center gap-1">
+                      <IconAlert className="w-3.5 h-3.5" />
+                      {errors.startSchedule}
+                    </span>
+                  )}
+                  <span className="text-[10px] text-gray-400">
+                    Advance booking (Mon-Sat, 8AM-8PM). No same-day bookings.
+                  </span>
+                </div>
+
+                {/* End of Use (Expected Return) */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-semibold text-gray-600">
+                    End of Use (Expected Return):
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!startSchedule}
+                    onClick={() => {
+                      if (startSchedule) setActiveModal("end");
+                    }}
+                    className={`w-full rounded-sm border px-3.5 py-3 text-sm flex items-center justify-between text-left transition-all ${
+                      !startSchedule
+                        ? "border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed shadow-none"
+                        : errors.endSchedule
+                        ? "border-red-500 bg-red-50/20 cursor-pointer"
+                        : endSchedule
+                        ? "border-[#550000] text-[#3a0000] font-semibold bg-white cursor-pointer hover:border-[#3a0000]"
+                        : "border-[#d3d3d3] text-gray-400 bg-white hover:border-[#550000] cursor-pointer"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 truncate">
+                      <IconClock className="w-4 h-4 text-[#550000] shrink-0" />
+                      <span className="truncate">
+                        {!startSchedule
+                          ? "Select Start of Use first"
+                          : endSchedule
+                          ? endSchedule.displayString
+                          : itemType === "equipment"
+                          ? "Select Return Time (Same Day)..."
+                          : "Select Return Date & Time..."}
+                      </span>
+                    </div>
+                    {startSchedule && (
+                      <span className="text-xs font-bold text-[#550000] bg-[#550000]/10 px-2 py-0.5 rounded-sm shrink-0">
+                        {endSchedule ? "Change" : "Pick"}
+                      </span>
+                    )}
+                  </button>
+                  {errors.endSchedule && (
+                    <span className="text-xs text-red-600 font-medium flex items-center gap-1">
+                      <IconAlert className="w-3.5 h-3.5" />
+                      {errors.endSchedule}
+                    </span>
+                  )}
+                  <span className="text-[10px] text-gray-400">
+                    {itemType === "equipment"
+                      ? "Equipment must be returned on the same day after start time."
+                      : "Learning resources can be borrowed up to 7 days from start date."}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* ── 5. Centered Action Buttons ── */}
+            <div className="flex items-center justify-center gap-4 mt-8 pt-6 border-t border-[#d3d3d3]">
+              {/* Back Button */}
+              <button
+                type="button"
+                id="btn-info-back"
+                onClick={handleBack}
+                className="bg-white border border-[#d3d3d3] text-[#222222] hover:bg-[#f7f3f3] px-6 py-2.5 rounded-xl font-medium text-sm transition-all shadow-sm cursor-pointer"
+              >
+                ← Back
+              </button>
+
+              {/* Next Button */}
+              <button
+                type="submit"
+                id="btn-info-next"
+                disabled={!isFormComplete}
+                className={`font-semibold px-8 py-2.5 rounded-xl text-sm shadow-md transition-all ${
+                  !isFormComplete
+                    ? "bg-gray-300 text-gray-500 cursor-not-allowed shadow-none"
+                    : "bg-[#550000] hover:bg-[#3a0000] text-white cursor-pointer hover:shadow-lg active:scale-95"
+                }`}
+              >
+                Next: Summary →
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      {/* ═══════════════════════════════════════
+          DATE & TIME PICKER MODAL INSTANCE
+          ═══════════════════════════════════════ */}
+      <DateTimePickerModal
+        isOpen={activeModal !== null}
+        onClose={() => setActiveModal(null)}
+        mode={activeModal || "start"}
+        itemType={itemType}
+        title={
+          activeModal === "start"
+            ? "Select Date & Time for Start of Use"
+            : itemType === "equipment"
+            ? "Select Return Schedule (Same-Day Return)"
+            : "Select Expected Return Date & Time"
+        }
+        initialDate={
+          activeModal === "start"
+            ? startSchedule?.dateString
+            : endSchedule?.dateString || startSchedule?.dateString
+        }
+        initialTime={
+          activeModal === "start"
+            ? startSchedule?.timeString
+            : endSchedule?.timeString
+        }
+        startDate={startSchedule?.dateString}
+        startTime={startSchedule?.timeString}
+        onConfirm={
+          activeModal === "start" ? handleConfirmStart : handleConfirmEnd
+        }
+      />
+    </div>
+  );
+}

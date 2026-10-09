@@ -1,0 +1,314 @@
+/* ================================================================
+   ERAMS LOGIN PAGE — LoginPage.css
+   Full-page centered layout. No split card.
+   Font: Poppins (loaded globally via index.html)
+   ================================================================ */
+
+/* ── Page wrapper ── */
+.lp-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  width: 100%;
+  overflow: hidden;
+  font-family: 'Poppins', system-ui, sans-serif;
+  /* Rich dark-red gradient base: deep burgundy to warm wine-black */
+  background: radial-gradient(ellipse 120% 90% at 75% 25%, #3a040c 0%, #1e0206 50%, #0d0002 100%);
+}
+
+/* Clean up legacy blobs */
+.lp-blob { display: none; }
+
+/* ================================================================
+   TOP HEADER — TUP Logo + ERAMS lockup (aligned to card)
+   ================================================================ */
+.lp-header {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  padding: 2.4rem 1.25rem 0;
+  /* Constrain to same width as the card so they align */
+  width: 100%;
+  max-width: 430px;
+}
+
+.lp-header__logo {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.5));
+  flex-shrink: 0;
+}
+
+.lp-header__name {
+  font-size: 1.65rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #ffffff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+  line-height: 1;
+}
+
+/* ================================================================
+   MAIN — centers the card
+   ================================================================ */
+.lp-main {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 2rem 1.25rem 3rem;
+}
+
+/* ================================================================
+   LOGIN CARD
+   ================================================================ */
+.lp-card {
+  width: 100%;
+  max-width: 430px;
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 2.5rem 2.25rem 2.25rem;
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, 0.55),
+    0 6px 20px rgba(0, 0, 0, 0.3);
+}
+
+/* ── Card heading ── */
+.lp-card__title {
+  margin: 0 0 1.4rem;  /* increased spacing before first field */
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: #1c0002;
+  letter-spacing: -0.01em;
+}
+
+.lp-card__sub {
+  margin: 0 0 1.6rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #8a3040;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.4;
+}
+
+/* ── Error alert ── */
+.lp-error {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #fff5f5;
+  border: 1.5px solid #fecaca;
+  color: #b91c1c;
+  border-radius: 10px;
+  padding: 0.65rem 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+  margin-bottom: 1rem;
+}
+
+/* ── Lockout banner ── */
+.lp-lockout {
+  border: 1px solid #fca5a5;
+  background: #fef2f2;
+  color: #dc2626;
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: center;
+  margin-bottom: 1rem;
+}
+
+/* ── Form ── */
+.lp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* Forgot password link */
+.lp-forgot {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #8b1020;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+.lp-forgot:hover {
+  color: #550000;
+  text-decoration: underline;
+}
+
+/* ================================================================
+   BUTTONS
+   ================================================================ */
+.lp-btn {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.78rem 1.25rem;
+  border-radius: 10px;
+  font-family: 'Poppins', system-ui, sans-serif;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  cursor: pointer;
+  border: none;
+  outline: none;
+  transition:
+    background-color 0.22s ease,
+    color 0.22s ease,
+    box-shadow 0.22s ease,
+    transform 0.22s ease,
+    border-color 0.22s ease;
+}
+
+/* Primary — maroon Login button */
+.lp-btn--primary {
+  margin-top: 0.5rem;
+  background: linear-gradient(135deg, #6b0011 0%, #3d0005 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(107, 0, 17, 0.4);
+}
+.lp-btn--primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #5a0010 0%, #2c0004 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(107, 0, 17, 0.5);
+}
+.lp-btn--primary:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgba(107, 0, 17, 0.35);
+}
+.lp-btn--primary:disabled {
+  background: #d1d5db;
+  color: #9ca3af;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* Outline — Google & QR buttons */
+.lp-btn--outline {
+  background: #ffffff;
+  color: #374151;
+  border: 1.5px solid #e5e7eb;
+  font-weight: 500;
+}
+.lp-btn--outline:hover {
+  border-color: #8b1020;
+  color: #5a0010;
+  background: #fdf4f5;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+.lp-btn--outline:active {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+/* ================================================================
+   OR DIVIDER
+   ================================================================ */
+.lp-or {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.25rem 0;
+}
+.lp-or__line {
+  flex: 1;
+  height: 1px;
+  background: #e9ecef;
+}
+.lp-or__text {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #adb5bd;
+  letter-spacing: 0.1em;
+}
+
+/* ================================================================
+   ALTERNATE BUTTONS WRAPPER
+   ================================================================ */
+.lp-alts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+/* ================================================================
+   REGISTER PROMPT
+   ================================================================ */
+.lp-register {
+  margin: 1.25rem 0 0;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #6b7280;
+}
+.lp-register__link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 700;
+  color: #8b1020;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.lp-register__link:hover {
+  color: #5a0010;
+  text-decoration: underline;
+}
+
+/* ================================================================
+   RESPONSIVE
+   ================================================================ */
+@media (max-width: 600px) {
+  .lp-header {
+    padding: 1.75rem 1.25rem 0;
+    gap: 0.65rem;
+  }
+
+  .lp-header__logo {
+    width: 38px;
+    height: 38px;
+  }
+
+  .lp-header__name {
+    font-size: 1.35rem;
+  }
+
+  .lp-main {
+    padding: 1.5rem 1rem 2.5rem;
+  }
+
+  .lp-card {
+    padding: 2rem 1.5rem 1.75rem;
+    border-radius: 16px;
+  }
+
+  .lp-card__title {
+    font-size: 1.3rem;
+  }
+
+  .lp-blob--1 { width: 300px; height: 300px; top: -100px; right: -80px; }
+  .lp-blob--2 { width: 200px; height: 200px; bottom: -60px; left: -60px; }
+  .lp-blob--3 { display: none; }
+  .lp-blob--4 { display: none; }
+}

@@ -1,0 +1,352 @@
+/* ================================================================
+   ERAMS ADMIN MODULE — admin.css
+   Global layout, page containers, headers, metric cards, and
+   empty state shells for all Admin pages.
+   Imports adminSidebar.css for navigation styling.
+   ================================================================ */
+@import "./adminSidebar.css";
+
+/* ── Admin Master Layout ── */
+.admin-layout {
+  display: flex;
+  min-height: 100vh;
+  background-color: var(--bg-light);
+  font-family: var(--font-main);
+  color: var(--text-dark);
+}
+
+.admin-content-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0; /* Prevents flex children from overflowing */
+  background-color: var(--bg-light);
+}
+
+/* ── Admin Page Container ── */
+.admin-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  padding: 2.25rem 2.5rem 3rem;
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+/* ── Page Header ── */
+.admin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.admin-header__left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.admin-header__breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.admin-header__breadcrumb-item {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.admin-header__breadcrumb-item--active {
+  color: var(--maroon);
+  font-weight: 600;
+}
+
+.admin-header__breadcrumb-sep {
+  color: var(--off-white);
+  font-size: 0.7rem;
+}
+
+.admin-header__title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.admin-header__title {
+  margin: 0;
+  font-size: 1.85rem;
+  font-weight: 800;
+  color: var(--maroon-dark);
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.admin-header__pill {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background-color: #fee2e2;
+  color: var(--maroon);
+  border: 1px solid #fecaca;
+}
+
+.admin-header__subtitle {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.admin-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+/* ── Buttons ── */
+.admin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.55rem 1.15rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all var(--transition);
+  font-family: var(--font-main);
+  text-decoration: none;
+}
+
+.admin-btn--primary {
+  background-color: var(--maroon);
+  color: var(--white);
+  box-shadow: 0 2px 8px rgba(85, 0, 0, 0.25);
+}
+
+.admin-btn--primary:hover {
+  background-color: var(--maroon-light);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(85, 0, 0, 0.32);
+}
+
+.admin-btn--secondary {
+  background-color: var(--white);
+  color: var(--text-dark);
+  border-color: #e5e5e5;
+  box-shadow: var(--shadow-sm);
+}
+
+.admin-btn--secondary:hover {
+  background-color: var(--bg-light);
+  border-color: var(--off-white);
+  transform: translateY(-1px);
+}
+
+.admin-btn--icon-only {
+  padding: 0.55rem;
+  width: 38px;
+  height: 38px;
+}
+
+/* ── Quick Stats / KPI Grid ── */
+.admin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1.25rem;
+}
+
+.admin-kpi-card {
+  background: var(--white);
+  border-radius: var(--radius-lg);
+  border: 1px solid #e8dede;
+  padding: 1.35rem 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+
+.admin-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.admin-kpi-card__icon-wrap {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  background-color: rgba(85, 0, 0, 0.08);
+  color: var(--maroon);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.admin-kpi-card__info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.admin-kpi-card__label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.admin-kpi-card__value {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: var(--maroon-dark);
+  line-height: 1.1;
+}
+
+.admin-kpi-card__trend {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #16a34a;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* ── Clean Empty Page Shell Container ── */
+.admin-empty-shell {
+  background-color: var(--white);
+  border-radius: var(--radius-lg);
+  border: 1.5px dashed #dedede;
+  padding: 3.5rem 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+  min-height: 380px;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.admin-empty-shell__icon-circle {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(85, 0, 0, 0.08) 0%, rgba(161, 47, 47, 0.12) 100%);
+  color: var(--maroon);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(85, 0, 0, 0.08);
+  margin-bottom: 0.5rem;
+}
+
+.admin-empty-shell__title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--maroon-dark);
+  margin: 0;
+}
+
+.admin-empty-shell__desc {
+  max-width: 480px;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+  margin: 0;
+}
+
+.admin-empty-shell__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+/* ── Content Card (Table / List Shell) ── */
+.admin-card {
+  background-color: var(--white);
+  border-radius: var(--radius-lg);
+  border: 1px solid #e8dede;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.admin-card__header {
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid #f0e8e8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.admin-card__title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--maroon-dark);
+  margin: 0;
+}
+
+.admin-card__controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.admin-search-input {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: var(--bg-light);
+  border: 1px solid var(--off-white);
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.85rem;
+  font-size: 0.85rem;
+  color: var(--text-dark);
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.admin-search-input:focus-within {
+  border-color: var(--maroon);
+  box-shadow: 0 0 0 2px rgba(85, 0, 0, 0.15);
+  background-color: var(--white);
+}
+
+.admin-search-input input {
+  border: none;
+  background: transparent;
+  outline: none;
+  font-family: var(--font-main);
+  font-size: 0.85rem;
+  color: var(--text-dark);
+  width: 180px;
+}
+
+/* ── Responsive ── */
+@media (max-width: 960px) {
+  .admin-page {
+    padding: 1.5rem 1.25rem 2.5rem;
+    gap: 1.25rem;
+  }
+  .admin-header__title {
+    font-size: 1.5rem;
+  }
+}

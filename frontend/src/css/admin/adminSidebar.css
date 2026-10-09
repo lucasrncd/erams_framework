@@ -1,0 +1,48 @@
+/* ================================================================
+   ERAMS ADMIN SIDEBAR — adminSidebar.css
+   Dedicated notch styling & seamless tab cut-out for AdminSidebar
+   ================================================================ */
+
+.admin-sidebar-container {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.admin-sidebar-container::-webkit-scrollbar {
+  width: 4px;
+}
+
+.admin-sidebar-container::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+}
+
+/* ── Seamless Tab Cut-Out (Inverted Concave Curves) ── */
+.admin-active-tab {
+  position: relative;
+  z-index: 10;
+}
+
+/* Top Concave Notch */
+.admin-active-tab::before {
+  content: '';
+  position: absolute;
+  top: -20px;
+  right: 0;
+  width: 20px;
+  height: 20px;
+  background: radial-gradient(circle at 0% 0%, transparent 0, transparent 20px, #ffffff 20.5px);
+  pointer-events: none;
+}
+
+/* Bottom Concave Notch */
+.admin-active-tab::after {
+  content: '';
+  position: absolute;
+  bottom: -20px;
+  right: 0;
+  width: 20px;
+  height: 20px;
+  background: radial-gradient(circle at 0% 100%, transparent 0, transparent 20px, #ffffff 20.5px);
+  pointer-events: none;
+}
