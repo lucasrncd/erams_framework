@@ -5,6 +5,8 @@ import AddResourceModal from '../../components/admin/AddResourceModal';
 import EditEquipmentModal from '../../components/admin/EditEquipmentModal';
 import AddEquipmentModal from '../../components/admin/AddEquipmentModal';
 import ResourceTableRow from '../../components/admin/ResourceTableRow';
+import CategoryDropdown from '../../components/CategoryDropdown';
+import { RESOURCE_CATEGORIES, matchesCategory } from '../../constants/categories';
 
 /* ══════════════════════════════════════════════════════════════
    INLINE SVG ICONS (Equipments & Utilities)
@@ -122,7 +124,7 @@ const getEquipmentIcon = (name = '') => {
 };
 
 /**
- * Initial Mock Data: Resources
+ * Initial Mock Data: Resources (Mapped to 5 Official Categories)
  */
 const INITIAL_RESOURCES = [
   {
@@ -131,7 +133,7 @@ const INITIAL_RESOURCES = [
     authors: 'Elijah Soriano, Janelle Aquino, Miguel Ramos',
     year: '2022',
     course: 'BSCS',
-    category: 'AI / ML',
+    category: 'Artificial Intelligence (AI), Machine Learning & Computer Vision',
     abstract: 'This capstone project introduces a real-time vision-based translation pipeline converting American Sign Language (ASL) gestures into audible synthesized speech and textual output.'
   },
   {
@@ -140,7 +142,7 @@ const INITIAL_RESOURCES = [
     authors: 'Gabriel Mendoza, Beatrice Alcantara, Kenneth Sy',
     year: '2026',
     course: 'BSCS',
-    category: 'AI / ML',
+    category: 'Artificial Intelligence (AI), Machine Learning & Computer Vision',
     abstract: 'An autonomous aerial system utilizing lightweight edge ML models to map obstacle-dense environments during search-and-rescue operations.'
   },
   {
@@ -149,7 +151,7 @@ const INITIAL_RESOURCES = [
     authors: 'Sophia Rodriguez, Ethan Vance, Chloe Mercado',
     year: '2025',
     course: 'BSCS',
-    category: 'AI / ML',
+    category: 'Artificial Intelligence (AI), Machine Learning & Computer Vision',
     abstract: 'A deep learning mobile application designed to detect early leaf blight and parasitic infections in commercial crop yields.'
   },
   {
@@ -158,7 +160,7 @@ const INITIAL_RESOURCES = [
     authors: 'Christian David, Monica Lopez, Sean Patrick Tan',
     year: '2025',
     course: 'BSIT',
-    category: 'Cybersecurity',
+    category: 'E-Commerce, Point of Sale (POS) & Online Booking/Service Platforms',
     abstract: 'A decentralized peer-to-peer energy auction marketplace ensuring cryptographically validated ledger distribution across municipal solar panels.'
   },
   {
@@ -167,7 +169,7 @@ const INITIAL_RESOURCES = [
     authors: 'Hannah Dela Cruz, Joshua Reyes, Nicole Santos',
     year: '2024',
     course: 'BSIT',
-    category: 'Cybersecurity',
+    category: 'Management Information Systems (MIS) & Organizational Automation',
     abstract: 'An interoperable electronic health record platform encrypting sensitive patient diagnostics using cryptographic zk-SNARK verifications.'
   },
   {
@@ -176,7 +178,7 @@ const INITIAL_RESOURCES = [
     authors: 'Mark Villanueva, Angela Perez, Patricia Flores',
     year: '2023',
     course: 'BSIS',
-    category: 'Web Systems',
+    category: 'Management Information Systems (MIS) & Organizational Automation',
     abstract: 'A unified microservice cloud infrastructure coordinating enrollment, grading, and tuition accounting with automated audit reporting.'
   },
   {
@@ -185,7 +187,7 @@ const INITIAL_RESOURCES = [
     authors: 'Daniel Lim, Andrea Castillo, Rafael Tan',
     year: '2024',
     course: 'BSIT',
-    category: 'IoT',
+    category: 'Internet of Things (IoT), Robotics, Biometrics & Geolocation Systems',
     abstract: 'A long-range wireless sensor mesh continuously logging soil moisture, pH, and ambient humidity for precision automated fertigation.'
   },
   {
@@ -194,7 +196,7 @@ const INITIAL_RESOURCES = [
     authors: 'Alyssa Garcia, Kevin Bautista, Camille Navarro',
     year: '2023',
     course: 'BSIS',
-    category: 'AI / ML',
+    category: 'Interactive Media, E-Learning, Game Development & AR/VR',
     abstract: 'Machine learning classification trees correlating historical learning management system engagement to identify early-risk student demographics.'
   },
   {
@@ -203,7 +205,7 @@ const INITIAL_RESOURCES = [
     authors: 'Justin Morales, Samantha Cruz, Carlo Diaz',
     year: '2022',
     course: 'BSCS',
-    category: 'Web Systems',
+    category: 'E-Commerce, Point of Sale (POS) & Online Booking/Service Platforms',
     abstract: 'A distributed event-driven digital marketplace connecting local cooperatives directly with commercial buyers through live order book matching.'
   }
 ];
@@ -362,7 +364,7 @@ export default function EditCatalog() {
 
         if (
           selectedCategory !== 'All Categories' &&
-          item.category !== selectedCategory
+          !matchesCategory(item.category, selectedCategory)
         ) {
           return false;
         }
@@ -372,7 +374,8 @@ export default function EditCatalog() {
           const matchTitle = item.title?.toLowerCase().includes(q);
           const matchAuthors = item.authors?.toLowerCase().includes(q);
           const matchId = item.id?.toLowerCase().includes(q);
-          if (!matchTitle && !matchAuthors && !matchId) {
+          const matchCategory = item.category?.toLowerCase().includes(q);
+          if (!matchTitle && !matchAuthors && !matchId && !matchCategory) {
             return false;
           }
         }
@@ -827,10 +830,10 @@ export default function EditCatalog() {
               RESOURCES TAB VIEW (Existing Table & Filters)
           ══════════════════════════════════════════ */
           <>
-            {/* Filters & Search Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            {/* Filters & Search Toolbar (Compact 1-line alignment) */}
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-4">
               {/* Left Filter Group */}
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                 {/* Course Dropdown */}
                 <div className="flex items-center gap-1.5">
                   <label htmlFor="filter-course" className="text-xs font-semibold text-[#444444]">
@@ -869,23 +872,18 @@ export default function EditCatalog() {
                   </select>
                 </div>
 
-                {/* Category Dropdown */}
+                {/* Category Dropdown (Compact short label when selected, full titles in dropdown) */}
                 <div className="flex items-center gap-1.5">
                   <label htmlFor="filter-category" className="text-xs font-semibold text-[#444444]">
                     Category:
                   </label>
-                  <select
+                  <CategoryDropdown
                     id="filter-category"
                     value={selectedCategory}
-                    onChange={(e) => setSelectedCategory(e.target.value)}
-                    className="border border-[#d3d3d3] rounded-full px-3 py-1.5 text-xs bg-white text-[#222222] focus:outline-none focus:border-[#550000] cursor-pointer"
-                  >
-                    <option value="All Categories">All Categories</option>
-                    <option value="AI / ML">AI / ML</option>
-                    <option value="Cybersecurity">Cybersecurity</option>
-                    <option value="Web Systems">Web Systems</option>
-                    <option value="IoT">IoT</option>
-                  </select>
+                    onChange={(val) => setSelectedCategory(val)}
+                    isFilter={true}
+                    variant="filter-pill"
+                  />
                 </div>
 
                 {/* Sort By Dropdown */}
@@ -908,8 +906,8 @@ export default function EditCatalog() {
               </div>
 
               {/* Right Search Input & Clear Filter Button */}
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <div className="relative w-full sm:w-64">
+              <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+                <div className="relative w-full sm:w-56 xl:w-64">
                   <svg
                     width="14"
                     height="14"

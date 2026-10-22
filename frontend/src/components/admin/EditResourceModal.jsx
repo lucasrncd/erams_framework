@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { RESOURCE_CATEGORIES, getCategory } from '../../constants/categories';
+import CategoryDropdown from '../CategoryDropdown';
 
 /**
  * EditResourceModal Component
@@ -17,7 +19,7 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
     authors: '',
     year: '',
     course: 'BSCS',
-    category: '',
+    category: RESOURCE_CATEGORIES[0].full,
     abstract: '',
   });
 
@@ -25,13 +27,14 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
 
   useEffect(() => {
     if (resource) {
+      const matchedCategory = getCategory(resource.category)?.full || resource.category || RESOURCE_CATEGORIES[0].full;
       setFormData({
         id: resource.id || '',
         title: resource.title || '',
         authors: resource.authors || '',
         year: resource.year || '',
         course: resource.course || 'BSCS',
-        category: resource.category || '',
+        category: matchedCategory,
         abstract: resource.abstract || '',
       });
       setConfirmDelete(false);
@@ -253,13 +256,12 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
               >
                 Category:
               </label>
-              <input
+              <CategoryDropdown
                 id="edit-category"
-                type="text"
                 value={formData.category}
-                onChange={(e) => handleChange('category', e.target.value)}
-                placeholder="e.g., AI / ML"
-                className="w-full text-base font-bold text-[#111111] bg-transparent focus:outline-none placeholder:font-normal placeholder:text-[#999999]"
+                onChange={(val) => handleChange('category', val)}
+                variant="modal"
+                isFilter={false}
               />
             </div>
           </div>

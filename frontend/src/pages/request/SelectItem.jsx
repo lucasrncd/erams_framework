@@ -1,6 +1,13 @@
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import RequestNavbar from "../../components/RequestNavbar";
+import CategoryDropdown from "../../components/CategoryDropdown";
+import {
+  RESOURCE_CATEGORIES,
+  getCategoryBadge,
+  getCategory,
+  matchesCategory,
+} from "../../constants/categories";
 
 /* ══════════════════════════════════════════════════════════════
    INLINE SVG ICONS (zero external icon dependency)
@@ -233,7 +240,7 @@ const MOCK_RESOURCES = [
     author: "Gabriel Mendoza, Beatrice Alcantara, Kenneth Sy",
     year: "2026",
     course: "BSCS",
-    category: "AI / ML",
+    category: "Artificial Intelligence (AI), Machine Learning & Computer Vision",
     abstract:
       "This study proposes an autonomous obstacle-avoidance and path-planning system for unmanned aerial vehicles (UAVs) operating in post-disaster terrains. Incorporating reinforcement learning and edge-accelerated LiDAR processing, the platform achieves robust waypoint navigation under zero-GPS conditions with real-time survivor heat-mapping.",
   },
@@ -243,7 +250,7 @@ const MOCK_RESOURCES = [
     author: "Sophia Rodriguez, Ethan Vance, Chloe Mercado",
     year: "2025",
     course: "BSCS",
-    category: "AI / ML",
+    category: "Artificial Intelligence (AI), Machine Learning & Computer Vision",
     abstract:
       "An automated, deep learning-based diagnostic system for early detection and classification of foliar diseases in agricultural crops utilizing CNN architectures trained on augmented leaf images with 96.8% accuracy.",
   },
@@ -253,7 +260,7 @@ const MOCK_RESOURCES = [
     author: "Christian David, Monica Lopez, Sean Patrick Tan",
     year: "2025",
     course: "BSIT",
-    category: "Cybersecurity",
+    category: "E-Commerce, Point of Sale (POS) & Online Booking/Service Platforms",
     abstract:
       "A peer-to-peer renewable energy trading protocol utilizing smart contracts and localized consensus mechanisms enabling solar microgrid owners to auction surplus wattage directly to neighboring facilities.",
   },
@@ -263,7 +270,7 @@ const MOCK_RESOURCES = [
     author: "Marcus Chen, Andrea Del Rosario, Rafael Gomez",
     year: "2024",
     course: "BSIT",
-    category: "IoT",
+    category: "Internet of Things (IoT), Robotics, Biometrics & Geolocation Systems",
     abstract:
       "Interconnected campus-wide IoT sensor mesh to monitor, analyze, and optimize real-time energy consumption across university facilities with an average 18.4% reduction in electricity usage.",
   },
@@ -273,7 +280,7 @@ const MOCK_RESOURCES = [
     author: "Alyssa Nicole Perez, Kevin Morales, Bea Navarro",
     year: "2024",
     course: "BSIS",
-    category: "Data Science",
+    category: "Interactive Media, E-Learning, Game Development & AR/VR",
     abstract:
       "This research develops a prognostic retention analytics platform employing extreme gradient boosting (XGBoost) algorithms on multi-semester academic records, attendance metrics, and socioeconomic indicators with a 0.91 AUC-ROC.",
   },
@@ -283,7 +290,7 @@ const MOCK_RESOURCES = [
     author: "Julian Bautista, Kimberly Tan, Joshua Alvarez",
     year: "2023",
     course: "BSCS",
-    category: "Cybersecurity",
+    category: "Management Information Systems (MIS) & Organizational Automation",
     abstract:
       "Tamper-proof credential verification system leveraging Ethereum smart contracts and decentralized identifiers (DIDs) for instant university certificate validation.",
   },
@@ -293,7 +300,7 @@ const MOCK_RESOURCES = [
     author: "Nicole Angela Cruz, Ryan James Diaz, Samantha Lim",
     year: "2023",
     course: "BSIS",
-    category: "Web Systems",
+    category: "E-Commerce, Point of Sale (POS) & Online Booking/Service Platforms",
     abstract:
       "Integrated clinical triage and telemedicine portal for community health centers. Reduced waiting intervals by 42% while sustaining optimal physician scheduling.",
   },
@@ -303,7 +310,7 @@ const MOCK_RESOURCES = [
     author: "Dominic Santos, Patricia Cruz, Liam Gabriel",
     year: "2022",
     course: "BSIT",
-    category: "Web Systems",
+    category: "Management Information Systems (MIS) & Organizational Automation",
     abstract:
       "A containerized cloud-native microservices architecture on Kubernetes with Redis caching and asynchronous queues tested under 50,000 concurrent requests with sub-second response times.",
   },
@@ -313,7 +320,7 @@ const MOCK_RESOURCES = [
     author: "Elijah Soriano, Janelle Aquino, Miguel Ramos",
     year: "2021",
     course: "BSCS",
-    category: "AI / ML",
+    category: "Artificial Intelligence (AI), Machine Learning & Computer Vision",
     abstract:
       "Real-time vision translation converting ASL gestures into audible synthesized speech and text via MediaPipe holistic landmark tracking and bidirectional LSTM networks.",
   },
@@ -753,10 +760,10 @@ export default function SelectItem() {
 
       const matchesCourse = courseFilter === "All Courses" || res.course === courseFilter;
       const matchesYear = yearFilter === "All Years" || res.year === yearFilter;
-      const matchesCategory =
-        categoryFilter === "All Categories" || res.category === categoryFilter;
+      const matchesCategoryFilter =
+        categoryFilter === "All Categories" || matchesCategory(res.category, categoryFilter);
 
-      return matchesSearch && matchesCourse && matchesYear && matchesCategory;
+      return matchesSearch && matchesCourse && matchesYear && matchesCategoryFilter;
     });
 
     // Sort order
@@ -1357,9 +1364,9 @@ export default function SelectItem() {
                 </span>
               </div>
 
-              {/* Catalog Filters Toolbar: Course, Year, Category, Sort By, then Search */}
-              <div className="bg-[#faf8f8] rounded-xl border border-[#d3d3d3] p-3.5 mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-3">
+              {/* Catalog Filters Toolbar: Course, Year, Category, Sort By, then Search (Compact 1-line alignment) */}
+              <div className="bg-[#faf8f8] rounded-xl border border-[#d3d3d3] p-3 mb-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                   {/* 1. Course Dropdown */}
                   <div className="flex items-center gap-1.5">
                     <label htmlFor="filter-course" className="text-xs font-semibold text-gray-700">
@@ -1399,24 +1406,18 @@ export default function SelectItem() {
                     </select>
                   </div>
 
-                  {/* 3. Category Dropdown */}
+                  {/* 3. Category Dropdown (Compact short label when selected, full titles in dropdown) */}
                   <div className="flex items-center gap-1.5">
                     <label htmlFor="filter-cat" className="text-xs font-semibold text-gray-700">
                       Category:
                     </label>
-                    <select
+                    <CategoryDropdown
                       id="filter-cat"
                       value={categoryFilter}
-                      onChange={(e) => setCategoryFilter(e.target.value)}
-                      className="border border-[#d3d3d3] rounded-lg px-2.5 py-1 text-xs bg-white text-gray-800 focus:outline-none focus:ring-1 focus:ring-[#550000] cursor-pointer"
-                    >
-                      <option value="All Categories">All Categories</option>
-                      <option value="AI / ML">AI / ML</option>
-                      <option value="Web Systems">Web Systems</option>
-                      <option value="IoT">IoT</option>
-                      <option value="Cybersecurity">Cybersecurity</option>
-                      <option value="Data Science">Data Science</option>
-                    </select>
+                      onChange={(val) => setCategoryFilter(val)}
+                      isFilter={true}
+                      variant="filter-box"
+                    />
                   </div>
 
                   {/* 4. Sort By Dropdown */}
@@ -1439,7 +1440,7 @@ export default function SelectItem() {
                 </div>
 
                 {/* 5. Search input */}
-                <div className="relative w-full sm:w-60">
+                <div className="relative w-full sm:w-56 xl:w-60 shrink-0">
                   <input
                     type="text"
                     value={searchQuery}
@@ -1505,8 +1506,8 @@ export default function SelectItem() {
                                 </span>
                               </td>
                               <td className="px-4 py-3 align-top">
-                                <span className="bg-[#550000]/10 text-[#550000] border border-[#550000]/20 text-xs px-2.5 py-1 rounded-full font-medium whitespace-nowrap">
-                                  {res.category}
+                                <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#550000]/10 text-[#550000] border border-[#550000]/20 whitespace-nowrap shadow-2xs">
+                                  {getCategoryBadge(res.category)}
                                 </span>
                               </td>
                               <td className="px-4 py-3 text-center whitespace-nowrap align-top">
@@ -1874,10 +1875,14 @@ export default function SelectItem() {
               </button>
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-gray-500">
+            <div className="flex items-center gap-2 text-xs text-gray-500 flex-wrap">
               <span><strong>Author:</strong> {abstractResource.author}</span>
               <span>•</span>
               <span><strong>Year:</strong> {abstractResource.year}</span>
+              <span>•</span>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#550000]/10 text-[#550000] border border-[#550000]/20">
+                {getCategory(abstractResource.category)?.full || abstractResource.category}
+              </span>
             </div>
 
             <div className="bg-gray-50 p-4 rounded-xl text-xs text-gray-700 leading-relaxed max-h-56 overflow-y-auto">

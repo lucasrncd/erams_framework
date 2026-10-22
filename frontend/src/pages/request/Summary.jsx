@@ -172,7 +172,7 @@ const FALLBACK_RESOURCE = {
   author: "Gabriel Mendoza, Beatrice Alcantara, Kenneth Sy",
   year: "2026",
   course: "BSCS",
-  category: "AI / ML",
+  category: "Artificial Intelligence (AI), Machine Learning & Computer Vision",
   abstract:
     "This study proposes an autonomous obstacle-avoidance and path-planning system for unmanned aerial vehicles (UAVs) operating in post-disaster terrains.",
 };

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import RequestNavbar from "../../components/RequestNavbar";
 import DateTimePickerModal from "../../components/DateTimePickerModal";
@@ -81,6 +81,401 @@ function IconAlert({ className = "w-4 h-4" }) {
   );
 }
 
+function IconChevronDown({ className = "w-4 h-4" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  );
+}
+
+function IconSearch({ className = "w-4 h-4" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="8" />
+      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+    </svg>
+  );
+}
+
+function IconX({ className = "w-4 h-4" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <line x1="18" y1="6" x2="6" y2="18" />
+      <line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════
+   FACULTY DIRECTORY & SEARCHABLE COMBOBOX
+   ══════════════════════════════════════════════════════════════ */
+
+const FACULTY_DIRECTORY = [
+  {
+    course: "Computer Science",
+    professors: [
+      "Edward Cruz",
+      "Ariel Tomagan",
+      "Dolores Montesines",
+      "Francis Dela Cruz",
+      "Fernando Renegado",
+      "Jonathan Caballero",
+      "Jasmin Niguidula",
+      "Jan Eilbert Lee",
+    ],
+  },
+  {
+    course: "Information System",
+    professors: [
+      "Peragrino Amador, Jr.",
+      "Jerico Pastoril",
+      "Priscilla Bator",
+      "Maria Carmela Francisco",
+    ],
+  },
+  {
+    course: "Information Technology",
+    professors: [
+      "May Garcia",
+      "Sareno Julius",
+      "Darwin Vargas",
+      "Mary Joy Vinas",
+      "Ellani Visconde",
+      "Wellanie Percil",
+      "Mhona Liza Paragas",
+    ],
+  },
+  {
+    course: "Part-Timer",
+    professors: [
+      "Michael Nerisma",
+      "Vic Estember",
+      "Austria Ronn Kevin",
+      "Ongco Giralyn",
+    ],
+  },
+];
+
+const ALL_PROFESSORS = FACULTY_DIRECTORY.flatMap((group) => group.professors);
+
+/**
+ * Searchable Combobox for Endorsing Professor selection.
+ * Enforces strict selection from FACULTY_DIRECTORY with real-time filtering,
+ * visual category dividers, and accessible outside-click / keyboard handling.
+ */
+function ProfessorCombobox({ id = "equip-professor", value = "", onChange, error }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [inputValue, setInputValue] = useState(value || "");
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const containerRef = useRef(null);
+  const inputRef = useRef(null);
+
+  // Sync internal input text when value prop changes
+  useEffect(() => {
+    setInputValue(value || "");
+  }, [value]);
+
+  // Filter directory based on typed search query (case-insensitive substring match)
+  const filteredDirectory = useMemo(() => {
+    const query = inputValue.trim().toLowerCase();
+
+    // When the input exactly matches the selected professor, show the full directory so the user can browse
+    const isBrowsingWithSelected = Boolean(value && inputValue === value);
+
+    if (!query || isBrowsingWithSelected) {
+      return FACULTY_DIRECTORY;
+    }
+
+    return FACULTY_DIRECTORY.map((group) => {
+      const matchingProfs = group.professors.filter((prof) =>
+        prof.toLowerCase().includes(query)
+      );
+      return {
+        ...group,
+        professors: matchingProfs,
+      };
+    }).filter((group) => group.professors.length > 0);
+  }, [inputValue, value]);
+
+  // Flat list of currently visible professors for arrow-key navigation
+  const visibleProfessors = useMemo(() => {
+    return filteredDirectory.flatMap((group) => group.professors);
+  }, [filteredDirectory]);
+
+  // Outside click & strict selection enforcement
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (containerRef.current && !containerRef.current.contains(event.target)) {
+        if (isOpen) {
+          // Check if typed text strictly matches a recognized professor name (case-insensitive)
+          const recognized = ALL_PROFESSORS.find(
+            (p) => p.toLowerCase() === inputValue.trim().toLowerCase()
+          );
+          if (recognized) {
+            onChange(recognized);
+            setInputValue(recognized);
+          } else {
+            // Revert back to the previously selected valid professor (or reset to empty "")
+            setInputValue(value || "");
+          }
+          setIsOpen(false);
+          setHighlightedIndex(-1);
+        }
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isOpen, inputValue, value, onChange]);
+
+  const handleSelect = (profName) => {
+    onChange(profName);
+    setInputValue(profName);
+    setIsOpen(false);
+    setHighlightedIndex(-1);
+  };
+
+  const handleClear = (e) => {
+    e.stopPropagation();
+    onChange("");
+    setInputValue("");
+    setHighlightedIndex(-1);
+    inputRef.current?.focus();
+  };
+
+  const handleInputChange = (e) => {
+    // Keep typed query internal; do NOT set raw input into form state
+    setInputValue(e.target.value);
+    setHighlightedIndex(-1);
+    if (!isOpen) {
+      setIsOpen(true);
+    }
+  };
+
+  const handleFocus = () => {
+    setIsOpen(true);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (!isOpen) {
+        setIsOpen(true);
+      } else if (visibleProfessors.length > 0) {
+        setHighlightedIndex((prev) =>
+          prev < visibleProfessors.length - 1 ? prev + 1 : 0
+        );
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (isOpen && visibleProfessors.length > 0) {
+        setHighlightedIndex((prev) =>
+          prev > 0 ? prev - 1 : visibleProfessors.length - 1
+        );
+      }
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (isOpen) {
+        if (highlightedIndex >= 0 && highlightedIndex < visibleProfessors.length) {
+          handleSelect(visibleProfessors[highlightedIndex]);
+        } else {
+          // Strictly check recognized professor
+          const recognized = ALL_PROFESSORS.find(
+            (p) => p.toLowerCase() === inputValue.trim().toLowerCase()
+          );
+          if (recognized) {
+            handleSelect(recognized);
+          } else {
+            // Revert back
+            setInputValue(value || "");
+            setIsOpen(false);
+          }
+        }
+      }
+    } else if (e.key === "Escape") {
+      if (isOpen) {
+        e.preventDefault();
+        setInputValue(value || "");
+        setIsOpen(false);
+        setHighlightedIndex(-1);
+      }
+    } else if (e.key === "Tab") {
+      if (isOpen) {
+        const recognized = ALL_PROFESSORS.find(
+          (p) => p.toLowerCase() === inputValue.trim().toLowerCase()
+        );
+        if (recognized) {
+          onChange(recognized);
+          setInputValue(recognized);
+        } else {
+          setInputValue(value || "");
+        }
+        setIsOpen(false);
+        setHighlightedIndex(-1);
+      }
+    }
+  };
+
+  return (
+    <div ref={containerRef} className="relative w-full">
+      {/* Input container matching project inputs (location, subject, purpose) */}
+      <div
+        onClick={() => {
+          if (!isOpen) {
+            setIsOpen(true);
+            inputRef.current?.focus();
+          }
+        }}
+        className={`w-full px-3.5 py-2.5 bg-white border rounded-sm text-sm text-gray-800 focus-within:ring-2 focus-within:ring-[#550000] transition-colors flex items-center justify-between gap-2 cursor-text ${
+          error ? "border-red-500 bg-red-50/20" : "border-[#d3d3d3]"
+        }`}
+      >
+        <input
+          ref={inputRef}
+          id={id}
+          type="text"
+          role="combobox"
+          aria-expanded={isOpen}
+          aria-haspopup="listbox"
+          aria-autocomplete="list"
+          autoComplete="off"
+          value={inputValue}
+          onChange={handleInputChange}
+          onFocus={handleFocus}
+          onKeyDown={handleKeyDown}
+          placeholder="Select Professor"
+          className="w-full bg-transparent border-0 outline-none p-0 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-0"
+        />
+
+        {/* Action icons */}
+        <div className="flex items-center gap-1 shrink-0 text-gray-400">
+          {Boolean(value || inputValue) && (
+            <button
+              type="button"
+              onClick={handleClear}
+              tabIndex={-1}
+              aria-label="Clear professor selection"
+              className="p-1 rounded-full text-gray-400 hover:text-[#550000] hover:bg-gray-100 transition-colors cursor-pointer"
+            >
+              <IconX className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsOpen((prev) => {
+                const next = !prev;
+                if (next) inputRef.current?.focus();
+                return next;
+              });
+            }}
+            tabIndex={-1}
+            aria-label={isOpen ? "Close professor dropdown" : "Open professor dropdown"}
+            className="p-0.5 text-gray-400 hover:text-[#550000] transition-colors cursor-pointer"
+          >
+            <IconChevronDown
+              className={`w-4 h-4 transition-transform duration-200 ${
+                isOpen ? "rotate-180 text-[#550000]" : ""
+              }`}
+            />
+          </button>
+        </div>
+      </div>
+
+      {/* Dropdown / Popover Panel */}
+      {isOpen && (
+        <div
+          role="listbox"
+          aria-label="Faculty Directory"
+          className="absolute left-0 right-0 z-50 mt-1.5 max-h-60 overflow-y-auto bg-white border border-[#d3d3d3] rounded-xl shadow-xl p-2 space-y-2 animate-fade-in"
+        >
+          {filteredDirectory.length === 0 ? (
+            <div className="py-6 px-4 text-center text-xs text-[#666666] flex flex-col items-center justify-center gap-1.5 select-none">
+              <IconAlert className="w-4 h-4 text-gray-400" />
+              <span>No matching professor found</span>
+            </div>
+          ) : (
+            filteredDirectory.map((group) => (
+              <div key={group.course} className="space-y-1">
+                {/* Visual Sticky Divider / Header */}
+                <div className="sticky top-0 z-10 text-xs font-bold text-[#550000] bg-[#f7f3f3] px-3 py-1.5 rounded-md mb-1 uppercase tracking-wider select-none shadow-2xs">
+                  {group.course}
+                </div>
+
+                {/* Professor List */}
+                <div role="group" aria-label={group.course} className="space-y-0.5">
+                  {group.professors.map((prof) => {
+                    const isSelected = value === prof;
+                    const isHighlighted =
+                      highlightedIndex >= 0 &&
+                      visibleProfessors[highlightedIndex] === prof;
+
+                    return (
+                      <div
+                        key={prof}
+                        role="option"
+                        aria-selected={isSelected}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          handleSelect(prof);
+                        }}
+                        className={`px-3.5 py-2 text-sm rounded-lg cursor-pointer transition-colors flex items-center justify-between ${
+                          isSelected
+                            ? "bg-[#550000] text-white font-semibold"
+                            : isHighlighted
+                            ? "bg-[#550000]/10 text-[#550000]"
+                            : "text-[#222222] hover:bg-[#550000]/10 hover:text-[#550000]"
+                        }`}
+                      >
+                        <span>{prof}</span>
+                        {isSelected && (
+                          <IconCheck className="w-3.5 h-3.5 text-white shrink-0 ml-2" />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ══════════════════════════════════════════════════════════════
    DROPDOWN CONSTANTS
    ══════════════════════════════════════════════════════════════ */
@@ -158,7 +553,10 @@ export default function RequestInfo() {
     incomingForm.location || incomingForm.roomLocation || ""
   );
   const [endorsingProf, setEndorsingProf] = useState(
-    incomingForm.endorsingProfessor || incomingForm.endorsingProf || ""
+    incomingForm.endorsing_professor ||
+      incomingForm.endorsingProfessor ||
+      incomingForm.endorsingProf ||
+      ""
   );
 
   // Resource specific fields
@@ -244,7 +642,12 @@ export default function RequestInfo() {
   const isScheduleValid = Boolean(startSchedule && endSchedule);
   const isModeValid =
     itemType === "equipment"
-      ? Boolean(subject.trim() && roomLocation.trim() && endorsingProf.trim())
+      ? Boolean(
+          subject.trim() &&
+            roomLocation.trim() &&
+            endorsingProf.trim() &&
+            ALL_PROFESSORS.includes(endorsingProf.trim())
+        )
       : Boolean(address.trim());
 
   const isFormComplete = Boolean(
@@ -272,7 +675,11 @@ export default function RequestInfo() {
     if (itemType === "equipment") {
       if (!subject.trim()) newErrors.subject = "Subject / Event Title is required.";
       if (!roomLocation.trim()) newErrors.roomLocation = "Location / Room is required.";
-      if (!endorsingProf.trim()) newErrors.endorsingProf = "Endorsing Professor is required.";
+      if (!endorsingProf.trim()) {
+        newErrors.endorsingProf = "Endorsing Professor is required.";
+      } else if (!ALL_PROFESSORS.includes(endorsingProf.trim())) {
+        newErrors.endorsingProf = "Please select a valid professor from the list.";
+      }
     } else {
       if (!address.trim()) newErrors.address = "Current Address is required.";
     }
@@ -330,6 +737,7 @@ export default function RequestInfo() {
               subject: subject.trim(),
               location: roomLocation.trim(),
               endorsingProfessor: endorsingProf.trim(),
+              endorsing_professor: endorsingProf.trim(),
             }
           : {
               address: address.trim(),
@@ -355,6 +763,8 @@ export default function RequestInfo() {
           },
           roomLocation,
           endorsingProf,
+          endorsingProfessor: endorsingProf,
+          endorsing_professor: endorsingProf,
         },
       },
     });
@@ -600,7 +1010,7 @@ export default function RequestInfo() {
                   )}
                 </div>
 
-                {/* Endorsing Professor */}
+                {/* Endorsing Professor Searchable Combobox */}
                 <div className="flex flex-col gap-1.5">
                   <label
                     htmlFor="equip-professor"
@@ -608,18 +1018,14 @@ export default function RequestInfo() {
                   >
                     Endorsing Professor <span className="text-[#a12f2f]">*</span>
                   </label>
-                  <input
+                  <ProfessorCombobox
                     id="equip-professor"
-                    type="text"
                     value={endorsingProf}
-                    onChange={(e) => {
-                      setEndorsingProf(e.target.value);
+                    onChange={(prof) => {
+                      setEndorsingProf(prof);
                       setErrors((prev) => ({ ...prev, endorsingProf: null }));
                     }}
-                    placeholder="ex. Prof. Juan Dela Cruz"
-                    className={`w-full rounded-sm border px-3.5 py-2.5 text-sm text-gray-800 placeholder-gray-400 bg-white focus:outline-none focus:ring-2 focus:ring-[#550000] transition-colors ${
-                      errors.endorsingProf ? "border-red-500 bg-red-50/20" : "border-[#d3d3d3]"
-                    }`}
+                    error={errors.endorsingProf}
                   />
                   {errors.endorsingProf && (
                     <span className="text-xs text-red-600 font-medium flex items-center gap-1">

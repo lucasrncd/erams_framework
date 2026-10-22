@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCategoryBadge } from '../../constants/categories';
 
 /**
  * ResourceTableRow Component
@@ -9,7 +10,7 @@ import React from 'react';
  * - Title & Author: bold dark title, muted gray author underneath
  * - Year: centered text-xs text-[#444444]
  * - Course: bg-[#f0f0f0] text-[#333333] px-2.5 py-1 rounded-md text-xs font-semibold
- * - Category: bg-[#550000]/10 text-[#550000] px-3 py-1 rounded-full text-xs font-semibold
+ * - Category: red capsule badge with shortened category
  * - Action: capsule outline button "Edit Details"
  */
 export default function ResourceTableRow({ item, onEdit }) {
@@ -44,8 +45,8 @@ export default function ResourceTableRow({ item, onEdit }) {
 
       {/* 5. Category */}
       <td className="py-4 px-4 text-center whitespace-nowrap">
-        <span className="inline-block bg-[#550000]/10 text-[#550000] px-3 py-1 rounded-full text-xs font-semibold">
-          {item.category}
+        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#550000]/10 text-[#550000] border border-[#550000]/20 whitespace-nowrap shadow-2xs">
+          {getCategoryBadge(item.category)}
         </span>
       </td>
 

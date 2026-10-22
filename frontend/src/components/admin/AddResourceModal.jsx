@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { RESOURCE_CATEGORIES } from '../../constants/categories';
+import CategoryDropdown from '../CategoryDropdown';
 
 /**
  * AddResourceModal Component
@@ -7,7 +9,7 @@ import React, { useState, useEffect } from 'react';
  * Strict specifications:
  * - Read-only / auto-assigned ID field with placeholder "Resource's ID"
  * - Course dropdown with BSCS, BSIT, BSIS options
- * - Category placeholder "e.g: AI / ML"
+ * - Category select dropdown with 5 official categories
  * - Dark maroon Save button: bg-[#550000] hover:bg-[#3a0000] text-white text-xs font-bold px-6 py-2.5 rounded-full
  * - Outline Cancel button
  * - No Remove button in footer
@@ -59,13 +61,17 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
       alert('Please add a title for the learning resource.');
       return;
     }
+    if (!formData.category.trim()) {
+      alert('Please select a category for the learning resource.');
+      return;
+    }
 
     onAdd({
       ...formData,
       title: formData.title.trim(),
       authors: formData.authors.trim() || 'Unknown Author',
       year: formData.year.trim() || new Date().getFullYear().toString(),
-      category: formData.category.trim() || 'General',
+      category: formData.category.trim() || RESOURCE_CATEGORIES[0].full,
       course: formData.course || 'BSCS',
       abstract: formData.abstract.trim(),
     });
@@ -248,13 +254,13 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
               >
                 Category:
               </label>
-              <input
+              <CategoryDropdown
                 id="add-category"
-                type="text"
                 value={formData.category}
-                onChange={(e) => handleChange('category', e.target.value)}
-                placeholder="e.g: AI / ML"
-                className="w-full text-base font-bold text-[#111111] bg-transparent focus:outline-none placeholder:font-normal placeholder:text-[#999999]"
+                onChange={(val) => handleChange('category', val)}
+                variant="modal"
+                isFilter={false}
+                placeholder="Select Category"
               />
             </div>
           </div>

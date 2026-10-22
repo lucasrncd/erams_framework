@@ -1,5 +1,12 @@
 import { useState, useMemo, useEffect } from "react";
 import Navbar from "../../components/Navbar";
+import CategoryDropdown from "../../components/CategoryDropdown";
+import {
+  RESOURCE_CATEGORIES,
+  getCategoryBadge,
+  getCategory,
+  matchesCategory,
+} from "../../constants/categories";
 
 /* ══════════════════════════════════════════════════════════════
    INLINE SVG ICONS (zero external dependencies)
@@ -286,7 +293,7 @@ const MOCK_RESOURCES = [
     author: "Gabriel Mendoza, Beatrice Alcantara, Kenneth Sy",
     year: "2026",
     course: "BSCS",
-    category: "AI / ML",
+    category: "Artificial Intelligence (AI), Machine Learning & Computer Vision",
     abstract:
       "This study proposes an autonomous obstacle-avoidance and path-planning system for unmanned aerial vehicles (UAVs) operating in post-disaster terrains. Incorporating reinforcement learning and edge-accelerated LiDAR processing, the platform achieves robust waypoint navigation under zero-GPS conditions with real-time survivor heat-mapping.",
   },
@@ -296,7 +303,7 @@ const MOCK_RESOURCES = [
     author: "Sophia Rodriguez, Ethan Vance, Chloe Mercado",
     year: "2025",
     course: "BSCS",
-    category: "AI / ML",
+    category: "Artificial Intelligence (AI), Machine Learning & Computer Vision",
     abstract:
       "This study presents an automated, deep learning-based diagnostic system for early detection and classification of foliar diseases in agricultural crops. Utilizing convolutional neural network (CNN) architectures trained on over 15,000 augmented leaf images, the proposed mobile framework achieves a 96.8% classification accuracy across 14 plant conditions. The system features offline inference capabilities and an interactive remediation recommendation module for smallholder farmers, significantly reducing response latency and crop yield loss.",
   },
@@ -306,7 +313,7 @@ const MOCK_RESOURCES = [
     author: "Christian David, Monica Lopez, Sean Patrick Tan",
     year: "2025",
     course: "BSIT",
-    category: "Cybersecurity",
+    category: "E-Commerce, Point of Sale (POS) & Online Booking/Service Platforms",
     abstract:
       "This project introduces a peer-to-peer renewable energy trading protocol utilizing smart contracts and localized consensus mechanisms. The platform enables solar microgrid owners to auction surplus wattage directly to neighboring facilities with sub-second settlement and zero transaction intermediaries.",
   },
@@ -316,7 +323,7 @@ const MOCK_RESOURCES = [
     author: "Marcus Chen, Andrea Del Rosario, Rafael Gomez",
     year: "2024",
     course: "BSIT",
-    category: "IoT",
+    category: "Internet of Things (IoT), Robotics, Biometrics & Geolocation Systems",
     abstract:
       "This research details the design and deployment of an interconnected campus-wide Internet of Things (IoT) sensor mesh to monitor, analyze, and optimize real-time energy consumption across university facilities. Built with ESP32 edge microcontrollers, MQTT publish-subscribe messaging, and time-series analytics pipelines, the system identifies anomalous peak consumption patterns and provides automated HVAC and lighting scheduling, demonstrating an average 18.4% reduction in overall departmental electricity usage.",
   },
@@ -326,7 +333,7 @@ const MOCK_RESOURCES = [
     author: "Alyssa Nicole Perez, Kevin Morales, Bea Navarro",
     year: "2024",
     course: "BSIS",
-    category: "Data Science",
+    category: "Interactive Media, E-Learning, Game Development & AR/VR",
     abstract:
       "Student attrition poses operational and educational challenges for academic institutions. This research develops a prognostic retention analytics platform employing extreme gradient boosting (XGBoost) algorithms on multi-semester academic records, attendance metrics, and socioeconomic indicators. With a receiver operating characteristic (AUC-ROC) score of 0.91, the platform identifies at-risk students before midterm evaluations and provides academic advisors with actionable early intervention triggers.",
   },
@@ -336,7 +343,7 @@ const MOCK_RESOURCES = [
     author: "Julian Bautista, Kimberly Tan, Joshua Alvarez",
     year: "2023",
     course: "BSCS",
-    category: "Cybersecurity",
+    category: "Management Information Systems (MIS) & Organizational Automation",
     abstract:
       "Academic document tampering and fraudulent diploma dissemination present persistent challenges to higher education institutions. This project introduces a decentralized, tamper-proof credential verification system leveraging Ethereum smart contracts and decentralized identifiers (DIDs). The architecture allows universities to cryptographically sign degree certificates while enabling employers to verify student achievements instantly without intermediary fees or single points of failure.",
   },
@@ -346,7 +353,7 @@ const MOCK_RESOURCES = [
     author: "Nicole Angela Cruz, Ryan James Diaz, Samantha Lim",
     year: "2023",
     course: "BSIS",
-    category: "Web Systems",
+    category: "E-Commerce, Point of Sale (POS) & Online Booking/Service Platforms",
     abstract:
       "This investigation details the architecture and evaluation of an integrated clinical triage and telemedicine portal designed for community healthcare centers. By integrating real-time queue simulation and secure WebRTC video consultations, clinic patient waiting intervals were reduced by 42% while sustaining high physician utilization rates.",
   },
@@ -356,7 +363,7 @@ const MOCK_RESOURCES = [
     author: "Dominic Santos, Patricia Cruz, Liam Gabriel",
     year: "2022",
     course: "BSIT",
-    category: "Web Systems",
+    category: "Management Information Systems (MIS) & Organizational Automation",
     abstract:
       "Effective disaster response demands resilient, fault-tolerant logistics dispatching capable of handling sudden traffic spikes during emergencies. This study implements a containerized, cloud-native microservices architecture on Kubernetes with Redis caching and asynchronous message queues. Stress testing under simulated 50,000 concurrent requests demonstrated sub-second response times and zero message drop rate, validating the framework's operational reliability during crisis situations.",
   },
@@ -366,7 +373,7 @@ const MOCK_RESOURCES = [
     author: "Elijah Soriano, Janelle Aquino, Miguel Ramos",
     year: "2022",
     course: "BSCS",
-    category: "AI / ML",
+    category: "Artificial Intelligence (AI), Machine Learning & Computer Vision",
     abstract:
       "This capstone project introduces a real-time vision-based translation pipeline converting American Sign Language (ASL) gestures into audible synthesized speech and textual output. Utilizing MediaPipe holistic hand landmark detection and bidirectional LSTM networks, the system operates at 32 frames per second on commodity webcams, achieving an 89.2% sentence-level recognition rate across 50 conversational everyday phrases.",
   },
@@ -655,10 +662,17 @@ const EQUIPMENT_PODS = [
    BADGE COMPONENTS
    ══════════════════════════════════════════════════════════════ */
 
-function CategoryBadge({ category }) {
+function CategoryBadge({ category, full = false }) {
+  const label = full
+    ? (getCategory(category)?.full || category)
+    : getCategoryBadge(category);
   return (
-    <span className="bg-[#550000]/10 text-[#550000] border border-[#550000]/20 text-xs px-2.5 py-1 rounded-full font-medium whitespace-nowrap">
-      {category}
+    <span
+      className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#550000]/10 text-[#550000] border border-[#550000]/20 shadow-2xs ${
+        full ? "" : "whitespace-nowrap"
+      }`}
+    >
+      {label}
     </span>
   );
 }
@@ -716,10 +730,7 @@ export default function Catalog() {
   const availableYears = ["2026", "2025", "2024", "2023", "2022"];
   const availableCourses = ["BSCS", "BSIT", "BSIS"];
 
-  const availableCategories = useMemo(() => {
-    const cats = Array.from(new Set(MOCK_RESOURCES.map((r) => r.category)));
-    return cats.sort();
-  }, []);
+  const availableCategories = RESOURCE_CATEGORIES;
 
   // Filtered & Sorted resources
   const filteredResources = useMemo(() => {
@@ -732,7 +743,7 @@ export default function Catalog() {
       }
       if (
         resourceCategory !== "All Categories" &&
-        res.category !== resourceCategory
+        !matchesCategory(res.category, resourceCategory)
       ) {
         return false;
       }
@@ -742,7 +753,9 @@ export default function Catalog() {
         const matchAuthor = res.author.toLowerCase().includes(query);
         const matchId = res.id.toLowerCase().includes(query);
         const matchCourse = res.course.toLowerCase().includes(query);
-        const matchCategory = res.category.toLowerCase().includes(query);
+        const matchCategory =
+          (res.category || "").toLowerCase().includes(query) ||
+          (getCategoryBadge(res.category) || "").toLowerCase().includes(query);
         if (
           !matchTitle &&
           !matchAuthor &&
@@ -941,12 +954,10 @@ export default function Catalog() {
             ───────────────────────────────────── */}
         {activeTab === "resources" && (
           <section className="flex flex-col gap-5" aria-label="Resources Catalog Section">
-            {/* Filter & Sort Bar (Matching Equipments Design) */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white rounded-2xl border border-[#d3d3d3] p-4 shadow-sm">
+            {/* Filter & Sort Bar (Compact Horizontal Alignment) */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white rounded-2xl border border-[#d3d3d3] p-3.5 sm:p-4 shadow-sm">
               {/* Filter Dropdowns */}
-              <div className="flex flex-wrap items-center gap-2.5">
-                
-
+              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                 {/* Course Dropdown */}
                 <div className="flex items-center gap-1.5">
                   <label
@@ -995,7 +1006,7 @@ export default function Catalog() {
                   </select>
                 </div>
 
-                {/* Category Dropdown */}
+                {/* Category Dropdown (Compact short label when selected, full titles in dropdown) */}
                 <div className="flex items-center gap-1.5">
                   <label
                     htmlFor="filter-category"
@@ -1003,20 +1014,13 @@ export default function Catalog() {
                   >
                     Category:
                   </label>
-                  <select
+                  <CategoryDropdown
                     id="filter-category"
                     value={resourceCategory}
-                    onChange={(e) => setResourceCategory(e.target.value)}
-                    className="border border-[#d3d3d3] rounded-xl px-2.5 py-1.5 text-xs bg-[#f7f3f3] text-[#222222] font-medium focus:ring-2 focus:ring-[#a12f2f] focus:outline-none cursor-pointer"
-                    aria-label="Filter by research category"
-                  >
-                    <option value="All Categories">All Categories</option>
-                    {availableCategories.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setResourceCategory(val)}
+                    isFilter={true}
+                    variant="filter-rounded"
+                  />
                 </div>
 
                 {/* Sort By Dropdown */}
@@ -1043,7 +1047,7 @@ export default function Catalog() {
               </div>
 
               {/* Search Box */}
-              <div className="relative w-full lg:w-72">
+              <div className="relative w-full lg:w-64 xl:w-72 shrink-0">
                 <input
                   id="resource-search-input"
                   type="text"
@@ -1492,7 +1496,7 @@ export default function Catalog() {
                     {selectedResource.id}
                   </span>
                   <CourseBadge course={selectedResource.course} />
-                  <CategoryBadge category={selectedResource.category} />
+                  <CategoryBadge category={selectedResource.category} full />
                 </div>
                 <h2
                   id="modal-abstract-title"
