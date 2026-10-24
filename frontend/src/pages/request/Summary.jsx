@@ -135,7 +135,7 @@ function IconClose({ className = "w-5 h-5" }) {
 }
 
 /* ══════════════════════════════════════════════════════════════
-   EQUIPMENT LOOKUP DICTIONARY
+   EQUIPMENT LOOKUP DICTIONARY & MODEL SPECIFICATIONS
    ══════════════════════════════════════════════════════════════ */
 const EQUIPMENT_TITLES = {
   "interactive-board": "Interactive Board",
@@ -148,6 +148,149 @@ const EQUIPMENT_TITLES = {
   "electric-fan": "Electric Fan",
 };
 
+const EQUIPMENT_MODEL_DETAILS = {
+  // Interactive Board
+  "IB-2026-1": {
+    name: "Promethean ActivPanel 75\" 4K Pro",
+    specs: "75\" 4K UHD Ultra-HD, 20-Point Multi-Touch, Stylus Pen, Android & Windows OS compatible, HDMI/USB-C",
+  },
+  // Smart TV
+  "STV-2026-1": {
+    name: "Samsung 55\" Crystal UHD 4K (CU7000)",
+    specs: "3840x2160 4K UHD, HDR10+, 3x HDMI, 2x USB, Wireless Screen Mirroring & DeX support",
+  },
+  "STV-2026-2": {
+    name: "LG 65\" UHD Commercial Display (UR7800)",
+    specs: "65\" 4K UHD Display, Quad Core 4K Processor, Apple AirPlay 2 & Miracast, HDMI 2.1 eARC",
+  },
+  "STV-2026-3": {
+    name: "TCL 43\" Digital Presentation Display (43S450G)",
+    specs: "43\" 4K UHD Google TV, Dolby Audio, Bluetooth 5.0, Chromecast built-in, 3x HDMI",
+  },
+  // Projector
+  "PRJ-2026-A": {
+    name: "Epson EB-X06 3LCD Multimedia Projector",
+    specs: "3600 Lumens Brightness, XGA (1024x768), 3LCD 3-Chip Technology, 16,000:1 Contrast, HDMI/VGA",
+  },
+  "PRJ-2026-B": {
+    name: "ViewSonic PA503W WXGA Projector",
+    specs: "3800 Lumens, WXGA (1280x800), SuperColor Technology, 22,000:1 Contrast, HDMI/VGA Inputs",
+  },
+  "PRJ-2026-C": {
+    name: "Acer X1123HP SVGA DLP Projector",
+    specs: "3600 Lumens, HDMI/VGA, XGA Resolution",
+  },
+  // Chair
+  "CHR-2026-BLK": {
+    name: "Black Ergonomic Mesh Stacking Chair",
+    specs: "Breathable lumbar mesh back, contoured cushioned foam seat, chrome steel frame, integrated armrests",
+  },
+  "CHR-2026-WHT": {
+    name: "White Conference Sled Chair",
+    specs: "High-impact polypropylene white shell, sled-base chrome steel legs, non-marking protective floor glides",
+  },
+  "CHR-2026-CRM": {
+    name: "Cream Stacking Event Chair",
+    specs: "High-density stackable up to 12 chairs high, padded cream vinyl upholstery, powder-coated steel frame",
+  },
+  // Table
+  "TBL-2026-LAB": {
+    name: "Standard Lab Workstation Table",
+    specs: "150cm x 75cm x 75cm, Chemical-resistant heavy laminate top, dual cable grommets, steel box-beam frame",
+  },
+  "TBL-2026-CNF": {
+    name: "Foldable Conference Utility Table",
+    specs: "180cm x 60cm x 74cm, High-density blow-molded polyethylene top, heavy-duty folding steel legs with locking rings",
+  },
+  // HDMI Cable
+  "HDMI-2026-1.5M": {
+    name: "HDMI 1.5m 4K High-Speed Cable",
+    specs: "1.5 meters, HDMI 2.0 18Gbps Bandwidth, 4K@60Hz HDR, 24K Gold-Plated Connectors, Nylon Braided",
+  },
+  "HDMI-2026-3M": {
+    name: "HDMI 3m 4K Extended Reach Cable",
+    specs: "3.0 meters, HDMI 2.0 4K UHD, Triple-Shielded Oxygen-Free Copper, Molded Strain-Relief Boots",
+  },
+  "HDMI-2026-5M": {
+    name: "HDMI 5m High-Speed Long-Run Cable",
+    specs: "5.0 meters, 4K UHD 60Hz, Dual Ferrite Cores for EMI/RFI Noise Suppression, Flexible PVC Jacket",
+  },
+  "HDMI-2026-10M": {
+    name: "HDMI 10m Heavy Duty Reel Cable",
+    specs: "10.0 meters, Integrated Active Signal Booster Chipset, Heavy-Duty Armored Sheath for Stage/Auditorium",
+  },
+  "HDMI-2026-USBC": {
+    name: "Type-C to HDMI 4K Adapter Cable (2m)",
+    specs: "2.0 meters, USB Type-C (Thunderbolt 3/4 compatible) to HDMI Male, 4K@60Hz Plug-and-Play, Aluminum Shell",
+  },
+  "HDMI-01": {
+    name: "HDMI 1.5m 4K High-Speed Cable",
+    specs: "1.5 meters, HDMI 2.0 18Gbps Bandwidth, 4K@60Hz HDR, 24K Gold-Plated Connectors, Nylon Braided",
+  },
+  // Extension Cord
+  "EXT-2026-3G": {
+    name: "3-Gang 3m Universal Extension Strip",
+    specs: "3 Universal Grounded Outlets, 3-Meter Cord, 10A / 2500W Max, Individual Illuminated Safety Switches",
+  },
+  "EXT-2026-4G": {
+    name: "4-Gang 5m Heavy Duty Wheel Reel",
+    specs: "4 Universal Grounded Sockets, 5-Meter Heavy-Gauge Cord, Resettable Thermal Breaker, High-Impact Reel Frame",
+  },
+  "EXT-2026-6G": {
+    name: "6-Gang Surge Protector Power Strip",
+    specs: "6 Grounded Outlets + 2 USB-A Charging Ports, 1050 Joules Surge Protection, Overload Switch, 3m Cable",
+  },
+  // Electric Fan
+  "EF-2026-IND": {
+    name: "Industrial Stand Fan 18\"",
+    specs: "18-inch Precision Aluminum Blades, 3-Speed Rotary Control, 90° Wide Oscillation, Height-Adjustable Heavy Steel Pole",
+  },
+  "EF-2026-WAL": {
+    name: "Wall-Mounted Oscillating Fan 16\"",
+    specs: "16-inch Aerodynamic Blades, Dual Pull-String Speed & Oscillation Control, Thermal Fuse Motor Safety",
+  },
+  "EF-2026-DSK": {
+    name: "Desk Turbo Air Circulator 12\"",
+    specs: "12-inch Deep-Pitch Aerodynamic Grill, 3-Speed Quiet Induction Motor, 90° Vertical Tilt Head",
+  },
+};
+
+function resolveEquipmentDetails(id, rawItem) {
+  let modelCode = rawItem?.modelCode || "";
+  let modelName = rawItem?.modelName || "";
+  let specs = rawItem?.specs || rawItem?.specification || "";
+
+  if (!modelCode && rawItem?.model) {
+    if (rawItem.model.includes(" : ")) {
+      const parts = rawItem.model.split(" : ");
+      modelCode = parts[0].trim();
+      if (!modelName) modelName = parts.slice(1).join(" : ").trim();
+    } else if (rawItem.model.includes(" - ")) {
+      const parts = rawItem.model.split(" - ");
+      modelCode = parts[0].trim();
+      if (!modelName) modelName = parts.slice(1).join(" - ").trim();
+    } else {
+      modelCode = rawItem.model.trim();
+    }
+  }
+
+  const lookup =
+    EQUIPMENT_MODEL_DETAILS[modelCode] ||
+    EQUIPMENT_MODEL_DETAILS[rawItem?.model] ||
+    null;
+
+  if (lookup) {
+    if (!modelName) modelName = lookup.name;
+    if (!specs) specs = lookup.specs;
+  }
+
+  if (!modelCode) modelCode = "STD-01";
+  if (!modelName) modelName = rawItem?.title || EQUIPMENT_TITLES[id] || "Standard Unit";
+  if (!specs) specs = "3600 Lumens, HDMI/VGA, XGA Resolution";
+
+  return { modelCode, modelName, specs };
+}
+
 /* ══════════════════════════════════════════════════════════════
    FALLBACK MOCK DATA (renders smoothly if navigated directly)
    ══════════════════════════════════════════════════════════════ */
@@ -155,13 +298,19 @@ const FALLBACK_EQUIPMENTS = {
   projector: {
     selected: true,
     title: "Projector",
-    model: "PRJ-2026-A",
+    model: "PRJ-2026-C",
+    modelCode: "PRJ-2026-C",
+    modelName: "Acer X1123HP SVGA DLP Projector",
+    specs: "3600 Lumens, HDMI/VGA, XGA Resolution",
     quantity: 1,
   },
   "hdmi-cable": {
     selected: true,
     title: "HDMI Cable",
-    model: "HDMI-01",
+    model: "HDMI-2026-1.5M",
+    modelCode: "HDMI-2026-1.5M",
+    modelName: "HDMI 1.5m 4K High-Speed Cable",
+    specs: "1.5 meters, HDMI 2.0 18Gbps Bandwidth, 4K@60Hz HDR, 24K Gold-Plated Connectors, Nylon Braided",
     quantity: 1,
   },
 };
@@ -301,22 +450,32 @@ export default function Summary() {
     if (rawEquipments && Object.keys(rawEquipments).length > 0) {
       equipmentList = Object.entries(rawEquipments)
         .filter(([, item]) => item && item.selected && item.quantity > 0)
-        .map(([id, item]) => ({
-          id,
-          name: item.title || EQUIPMENT_TITLES[id] || id,
-          model: item.model || "Default Model",
-          quantity: item.quantity || 1,
-        }));
+        .map(([id, item]) => {
+          const details = resolveEquipmentDetails(id, item);
+          return {
+            id,
+            name: item.title || EQUIPMENT_TITLES[id] || id,
+            modelCode: details.modelCode,
+            modelName: details.modelName,
+            specs: details.specs,
+            quantity: item.quantity || 1,
+          };
+        });
     }
 
     // Fallback if empty
     if (equipmentList.length === 0) {
-      equipmentList = Object.entries(FALLBACK_EQUIPMENTS).map(([id, item]) => ({
-        id,
-        name: item.title || EQUIPMENT_TITLES[id] || id,
-        model: item.model,
-        quantity: item.quantity,
-      }));
+      equipmentList = Object.entries(FALLBACK_EQUIPMENTS).map(([id, item]) => {
+        const details = resolveEquipmentDetails(id, item);
+        return {
+          id,
+          name: item.title || EQUIPMENT_TITLES[id] || id,
+          modelCode: details.modelCode,
+          modelName: details.modelName,
+          specs: details.specs,
+          quantity: item.quantity,
+        };
+      });
     }
   }
 
@@ -373,6 +532,28 @@ export default function Summary() {
   // 4. Navigation Handlers
   const handleBackToStep2 = () => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    const persistentFormData = {
+      purpose: formDetails.rawPurpose || formDetails.purpose || location.state?.formData?.purpose || "",
+      rawPurpose: formDetails.rawPurpose || formDetails.purpose || location.state?.formData?.rawPurpose || "",
+      otherPurpose: formDetails.otherPurpose || location.state?.formData?.otherPurpose || "",
+      subject: formDetails.subject || location.state?.formData?.subject || "",
+      location: formDetails.location || formDetails.roomLocation || location.state?.formData?.location || "",
+      roomLocation: formDetails.location || formDetails.roomLocation || location.state?.formData?.roomLocation || "",
+      endorsingProfessor: formDetails.endorsingProfessor || formDetails.endorsingProf || formDetails.endorsing_professor || location.state?.formData?.endorsingProfessor || "",
+      endorsingProf: formDetails.endorsingProfessor || formDetails.endorsingProf || formDetails.endorsing_professor || location.state?.formData?.endorsingProf || "",
+      endorsing_professor: formDetails.endorsingProfessor || formDetails.endorsingProf || formDetails.endorsing_professor || location.state?.formData?.endorsing_professor || "",
+      course: formDetails.section?.course || formDetails.course || location.state?.formData?.course || "",
+      yearLevel: formDetails.section?.yearLevel || formDetails.yearLevel || location.state?.formData?.yearLevel || "",
+      block: formDetails.section?.block || formDetails.block || location.state?.formData?.block || "",
+      address: formDetails.address || location.state?.formData?.address || "",
+      startSchedule: formDetails.schedule?.start || location.state?.formData?.startSchedule || null,
+      endSchedule: formDetails.schedule?.end || location.state?.formData?.endSchedule || null,
+      startOfUse: formDetails.schedule?.start || location.state?.formData?.startOfUse || null,
+      endOfUse: formDetails.schedule?.end || location.state?.formData?.endOfUse || null,
+      schedule: formDetails.schedule || location.state?.formData?.schedule,
+      section: formDetails.section || location.state?.formData?.section,
+    };
+
     navigate("/request/info", {
       state: {
         ...location.state,
@@ -380,6 +561,7 @@ export default function Summary() {
         selectedEquipments: rawEquipments || FALLBACK_EQUIPMENTS,
         selectedResource,
         formDetails,
+        formData: persistentFormData,
       },
     });
   };
@@ -392,19 +574,28 @@ export default function Summary() {
         itemType,
         selectedEquipments: rawEquipments || FALLBACK_EQUIPMENTS,
         selectedResource,
+        formDetails,
+        formData: location.state?.formData || formDetails,
       },
     });
   };
 
   const handleNextStep4 = () => {
     if (!isFinalized) return;
-    // Step 4 is not in scope yet as per instructions.
-    // Display informative dialog / alert placeholder.
-    setShowStep4Modal(true);
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    navigate("/request/terms", {
+      state: {
+        ...location.state,
+        itemType,
+        selectedEquipments: rawEquipments || FALLBACK_EQUIPMENTS,
+        selectedResource,
+        formDetails,
+      },
+    });
   };
 
   return (
-    <div className="bg-[#f7f3f3] min-h-screen pb-12 font-['Poppins',sans-serif] text-[#222222]">
+    <div className="bg-[#f7f3f3] min-h-screen pb-12 font-sans text-[#222222]">
       {/* ═══════════════════════════════════════
           1. TOP NAVBAR
           ═══════════════════════════════════════ */}
@@ -498,14 +689,32 @@ export default function Summary() {
                 →
               </span>
 
-              {/* Step 4: Small border circle with NO text / label */}
-              <li className="flex items-center" aria-hidden="true" title="Step 4: Confirmation (Pending)">
-                <div
+              {/* Step 4: Terms & Conditions */}
+              <li className="flex items-center gap-1.5 opacity-80" title="Step 4: Terms & Conditions">
+                <button
+                  type="button"
                   id="stepper-step-4"
-                  className="w-7 h-7 text-xs text-[#999999] border border-[#d3d3d3] flex items-center justify-center rounded-full bg-white"
+                  disabled={!isFinalized}
+                  onClick={handleNextStep4}
+                  className={`w-7 h-7 text-xs flex items-center justify-center rounded-full border transition-colors ${
+                    isFinalized
+                      ? "text-[#550000] border-[#550000] bg-white hover:bg-[#550000] hover:text-white cursor-pointer shadow-2xs"
+                      : "text-[#666666] border-[#d3d3d3] bg-white cursor-not-allowed"
+                  }`}
+                  aria-label="Go to Step 4: Terms & Conditions"
                 >
                   4
-                </div>
+                </button>
+                <span
+                  onClick={isFinalized ? handleNextStep4 : undefined}
+                  className={`text-xs ${
+                    isFinalized
+                      ? "font-semibold text-[#550000] hover:underline cursor-pointer"
+                      : "text-[#666666]"
+                  }`}
+                >
+                  Terms &amp; Conditions
+                </span>
               </li>
             </ol>
           </nav>
@@ -540,8 +749,8 @@ export default function Summary() {
                     Selected Items
                   </h2>
 
-                  <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-[#550000]/10 text-[#550000] border border-[#550000]/20">
-                    [ {itemType.toUpperCase()} ]
+                  <span className="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-[#550000]/10 text-[#550000] border border-[#550000]/20">
+                    {itemType === "equipment" ? "EQUIPMENT" : "RESOURCE"}
                   </span>
                 </div>
 
@@ -556,31 +765,26 @@ export default function Summary() {
                       {equipmentList.map((item) => (
                         <div
                           key={item.id}
-                          className="p-3 bg-[#f7f3f3] border border-[#d3d3d3] rounded-xl flex items-center justify-between transition-all hover:border-gray-400"
+                          className="border border-[#d3d3d3] rounded-2xl bg-white p-5 flex flex-col gap-1.5 transition-all hover:border-gray-400"
                         >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-8 h-8 rounded-lg bg-white border border-[#d3d3d3] flex items-center justify-center text-[#550000] shrink-0 shadow-2xs">
-                              <IconBox className="w-4 h-4" />
-                            </div>
-                            <div className="min-w-0">
-                              <h4 className="text-sm font-semibold text-[#222222] truncate m-0">
-                                {item.name}
-                              </h4>
-                              <div className="flex items-center gap-1.5 mt-0.5">
-                                <span className="text-[11px] font-mono font-medium text-[#550000] bg-white px-2 py-0.5 rounded border border-[#d3d3d3]">
-                                  {item.model}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="text-right shrink-0 pl-3">
-                            <span className="text-xs text-[#666666] block">
-                              Qty
+                          {/* Line 1 (Horizontal Row / Flex justify-between) */}
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-sm text-[#222222]">
+                              {item.name} · {item.modelCode}
                             </span>
-                            <span className="text-sm font-bold text-[#550000]">
+                            <span className="font-bold text-sm text-[#222222]">
                               {item.quantity} {item.quantity === 1 ? "unit" : "units"}
                             </span>
+                          </div>
+
+                          {/* Line 2 */}
+                          <div className="text-xs font-semibold text-[#550000]">
+                            {item.modelName}
+                          </div>
+
+                          {/* Line 3 */}
+                          <div className="text-xs text-[#666666] leading-relaxed">
+                            {item.specs}
                           </div>
                         </div>
                       ))}
@@ -590,19 +794,17 @@ export default function Summary() {
                   /* Resource Item Display */
                   <div className="flex flex-col gap-3">
                     <p className="text-xs text-[#666666] m-0 mb-1">
-                      Selected academic manuscript / research document:
+                      Selected learning resource / thesis book:
                     </p>
 
                     {selectedResource && (
-                      <div className="p-4 bg-[#f7f3f3] border border-[#d3d3d3] rounded-xl flex flex-col gap-3 relative overflow-hidden">
-                        <div className="absolute top-0 left-0 w-1.5 h-full bg-[#550000]" />
-                        
+                      <div className="border border-[#d3d3d3] rounded-2xl bg-white p-5 flex flex-col gap-3 relative">
                         <div className="flex items-start justify-between gap-2">
-                          <span className="text-[10px] font-mono font-bold text-[#550000] uppercase tracking-wider bg-white px-2 py-0.5 rounded border border-[#d3d3d3]">
+                          <span className="text-[10px] font-bold text-[#550000] uppercase tracking-wider bg-white px-2 py-0.5 rounded border border-[#d3d3d3]">
                             {selectedResource.id}
                           </span>
-                          <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                            1 unit (Policy limit)
+                          <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                            1 unit
                           </span>
                         </div>
 
@@ -694,7 +896,7 @@ export default function Summary() {
               </div>
 
               {/* Stacked Key-Value List */}
-              <div className="bg-[#f7f3f3] border border-[#d3d3d3] rounded-xl p-4 flex flex-col gap-3.5">
+              <div className="bg-white border border-[#d3d3d3] rounded-2xl p-6 flex flex-col gap-3.5">
                 {/* Purpose */}
                 <div className="border-b border-gray-200/80 pb-2.5">
                   <span className="text-xs font-semibold text-[#666666] uppercase tracking-wider block">
@@ -864,7 +1066,7 @@ export default function Summary() {
                   : "bg-[#550000] hover:bg-[#3a0000] text-white cursor-pointer hover:shadow-md active:scale-98"
               }`}
             >
-              Next: Step 4 →
+              Next: Terms and Condition →
             </button>
           </div>
         </main>

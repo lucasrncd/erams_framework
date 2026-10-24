@@ -10,6 +10,7 @@ import Catalog            from '../pages/user/Catalog';
 import SelectItem         from '../pages/request/SelectItem';
 import RequestInfo        from '../pages/request/RequestInfo';
 import Summary            from '../pages/request/Summary';
+import TermsAndConditions from '../pages/request/TermsAndConditions';
 import ConnectionTest     from '../pages/ConnectionTest';
 import AdminRoutes        from './AdminRoutes';
 
@@ -96,6 +97,12 @@ export default function AppRoutes() {
       <Route path="/request/summary" element={<Summary />} />
       {/* Convenience alias: /request/step-3 → /request/summary */}
       <Route path="/request/step-3" element={<Navigate to="/request/summary" replace />} />
+
+      {/* ── Request Flow (Step 4) ── */}
+      {/* Canonical: /request/terms */}
+      <Route path="/request/terms" element={<TermsAndConditions />} />
+      {/* Convenience alias: /request/step-4 → /request/terms */}
+      <Route path="/request/step-4" element={<Navigate to="/request/terms" replace />} />
 
       {/* ── Admin Module ── */}
       {/* Convenience redirect: /admin → /admin/dashboard */}

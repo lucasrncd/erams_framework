@@ -670,7 +670,6 @@ export default function SelectItem() {
     "Audio/Visual",
     "Furniture",
     "Cables & Power",
-    "Available Only",
   ];
 
   // Filtered equipment pods matching Equipment Catalog
@@ -684,10 +683,6 @@ export default function SelectItem() {
       }
       if (equipmentFilterTag === "Cables & Power" && pod.category !== "Cables & Power") {
         return false;
-      }
-      if (equipmentFilterTag === "Available Only") {
-        const hasAvailable = pod.models.some((m) => m.availableUnits > 0);
-        if (!hasAvailable) return false;
       }
 
       if (equipmentSearch.trim() !== "") {
@@ -826,6 +821,7 @@ export default function SelectItem() {
         model: `${chosenModel.code} : ${chosenModel.name}`,
         modelCode: chosenModel.code,
         modelName: chosenModel.name,
+        specs: chosenModel.specs,
         quantity: finalQty,
         maxQty: maxLimit,
       },
@@ -878,6 +874,8 @@ export default function SelectItem() {
         itemType,
         selectedEquipments: itemType === "equipment" ? selectedEquipments : undefined,
         selectedResource: itemType === "resource" ? selectedResource : undefined,
+        formData: location.state?.formData,
+        formDetails: location.state?.formDetails || location.state?.formData,
       },
     });
   };
@@ -889,7 +887,7 @@ export default function SelectItem() {
       : "Select Resource";
 
   return (
-    <div className="bg-[#f7f3f3] min-h-screen pb-12 font-['Poppins',sans-serif] text-[#222222]">
+    <div className="bg-[#f7f3f3] min-h-screen pb-12 font-sans text-[#222222]">
       {/* ═══════════════════════════════════════
           1. DEDICATED TOP BAR (RequestNavbar)
           Copies the exact structure and CSS of Dashboard Navbar,
@@ -960,11 +958,14 @@ export default function SelectItem() {
 
                 <span className="text-gray-300 font-bold text-xs" aria-hidden="true">→</span>
 
-                {/* Step 4: Small border circle with NO text / label */}
-                <li className="flex items-center opacity-60" title="Step 4: Confirmation / QR">
+                {/* Step 4: Terms & Conditions */}
+                <li className="flex items-center gap-1.5 opacity-60" title="Step 4: Terms & Conditions">
                   <div className="w-7 h-7 text-xs text-[#999999] border border-[#d3d3d3] flex items-center justify-center rounded-full bg-white">
                     4
                   </div>
+                  <span className="text-xs text-[#999999]">
+                    Terms &amp; Conditions
+                  </span>
                 </li>
               </ol>
             </nav>

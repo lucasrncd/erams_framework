@@ -1,7 +1,7 @@
 /* ================================================================
    ERAMS LOGIN PAGE — LoginPage.css
    Full-page centered layout. No split card.
-   Font: Poppins (loaded globally via index.html)
+   Font: Google Sans (loaded globally via index.html)
    ================================================================ */
 
 /* ── Page wrapper ── */
@@ -13,7 +13,7 @@
   min-height: 100vh;
   width: 100%;
   overflow: hidden;
-  font-family: 'Poppins', system-ui, sans-serif;
+  font-family: var(--font-main, "Google Sans", sans-serif);
   /* Rich dark-red gradient base: deep burgundy to warm wine-black */
   background: radial-gradient(ellipse 120% 90% at 75% 25%, #3a040c 0%, #1e0206 50%, #0d0002 100%);
 }
@@ -161,7 +161,7 @@
   gap: 0.5rem;
   padding: 0.78rem 1.25rem;
   border-radius: 10px;
-  font-family: 'Poppins', system-ui, sans-serif;
+  font-family: var(--font-main, "Google Sans", sans-serif);
   font-size: 0.92rem;
   font-weight: 600;
   letter-spacing: 0.01em;

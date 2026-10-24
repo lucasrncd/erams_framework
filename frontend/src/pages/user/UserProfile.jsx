@@ -217,7 +217,7 @@ export default function UserProfile({ initialData = DEFAULT_PROFILE }) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f7f3f3] text-[#222222] font-['Poppins',sans-serif]">
+    <div className="min-h-screen flex flex-col bg-[#f7f3f3] text-[#222222] font-sans">
       {/* ═══════════════════════════════════════
           A. NAVBAR
           ═══════════════════════════════════════ */}

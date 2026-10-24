@@ -536,50 +536,116 @@ export default function RequestInfo() {
     location.state?.items?.resource ||
     null;
 
-  // Restore form details if navigating back from Step 3
-  const incomingForm = location.state?.formDetails || {};
+  // Restore form details if navigating back from Step 3 or returning from Step 1
+  const incomingForm = location.state?.formData || location.state?.formDetails || {};
+
+  // Normalize schedule helper for saved or passed datetime objects
+  const normalizeSchedule = (sched) => {
+    if (!sched) return null;
+    const dateStr = sched.dateString || sched.date || "";
+    const timeStr = sched.timeString || sched.time || "";
+    const display =
+      sched.displayString ||
+      sched.display ||
+      (dateStr && timeStr ? `${dateStr} • ${timeStr}` : "");
+    return {
+      ...sched,
+      dateString: dateStr,
+      timeString: timeStr,
+      displayString: display,
+    };
+  };
+
+  // Extract initial purpose and otherPurpose with fallback handling
+  let initialPurpose =
+    location.state?.formData?.purpose ??
+    location.state?.formData?.rawPurpose ??
+    incomingForm.rawPurpose ??
+    incomingForm.purpose ??
+    "";
+  let initialOtherPurpose =
+    location.state?.formData?.otherPurpose ??
+    incomingForm.otherPurpose ??
+    "";
+
+  if (initialPurpose && initialPurpose.startsWith("Others")) {
+    if (!initialOtherPurpose && initialPurpose.includes(":")) {
+      initialOtherPurpose = initialPurpose.replace(/^Others:\s*/, "");
+    }
+    initialPurpose = "Others";
+  }
 
   // Form Fields State
-  const [purpose, setPurpose] = useState(
-    incomingForm.rawPurpose || incomingForm.purpose || ""
-  );
-  const [otherPurpose, setOtherPurpose] = useState(
-    incomingForm.otherPurpose || ""
-  );
+  const [purpose, setPurpose] = useState(initialPurpose);
+  const [otherPurpose, setOtherPurpose] = useState(initialOtherPurpose);
 
   // Equipment specific fields
-  const [subject, setSubject] = useState(incomingForm.subject || "");
+  const [subject, setSubject] = useState(
+    location.state?.formData?.subject || incomingForm.subject || ""
+  );
   const [roomLocation, setRoomLocation] = useState(
-    incomingForm.location || incomingForm.roomLocation || ""
+    location.state?.formData?.location ||
+      location.state?.formData?.roomLocation ||
+      incomingForm.location ||
+      incomingForm.roomLocation ||
+      ""
   );
   const [endorsingProf, setEndorsingProf] = useState(
-    incomingForm.endorsing_professor ||
+    location.state?.formData?.endorsing_professor ||
+      location.state?.formData?.endorsingProfessor ||
+      location.state?.formData?.endorsingProf ||
+      incomingForm.endorsing_professor ||
       incomingForm.endorsingProfessor ||
       incomingForm.endorsingProf ||
       ""
   );
 
   // Resource specific fields
-  const [address, setAddress] = useState(incomingForm.address || "");
+  const [address, setAddress] = useState(
+    location.state?.formData?.address || incomingForm.address || ""
+  );
 
   // Common Section Breakdown
   const [course, setCourse] = useState(
-    incomingForm.section?.course || COURSES[0]
+    location.state?.formData?.course ||
+      location.state?.formData?.section?.course ||
+      incomingForm.section?.course ||
+      incomingForm.course ||
+      COURSES[0]
   );
   const [yearLevel, setYearLevel] = useState(
-    incomingForm.section?.yearLevel || YEAR_LEVELS[0]
+    location.state?.formData?.yearLevel ||
+      location.state?.formData?.section?.yearLevel ||
+      incomingForm.section?.yearLevel ||
+      incomingForm.yearLevel ||
+      YEAR_LEVELS[0]
   );
   const [block, setBlock] = useState(
-    incomingForm.section?.block || BLOCKS[0]
+    location.state?.formData?.block ||
+      location.state?.formData?.section?.block ||
+      incomingForm.section?.block ||
+      incomingForm.block ||
+      BLOCKS[0]
   );
 
   // Date & Time states
-  // Format: { rawDate, dateString, formattedDate, timeString, displayString }
-  const [startSchedule, setStartSchedule] = useState(
-    incomingForm.schedule?.start || null
+  const [startSchedule, setStartSchedule] = useState(() =>
+    normalizeSchedule(
+      location.state?.formData?.startSchedule ||
+        location.state?.formData?.startOfUse ||
+        location.state?.formData?.schedule?.start ||
+        incomingForm.schedule?.start ||
+        null
+    )
   );
-  const [endSchedule, setEndSchedule] = useState(
-    incomingForm.schedule?.end || null
+  const [endSchedule, setEndSchedule] = useState(() =>
+    normalizeSchedule(
+      location.state?.formData?.endSchedule ||
+        location.state?.formData?.endOfUse ||
+        location.state?.formData?.schedule?.end ||
+        incomingForm.schedule?.end ||
+        null
+    )
   );
 
   // Modal control
@@ -625,11 +691,43 @@ export default function RequestInfo() {
   // Navigate back to Step 1 preserving state
   const handleBack = () => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    const currentFormData = {
+      purpose,
+      rawPurpose: purpose,
+      otherPurpose,
+      subject,
+      location: roomLocation,
+      roomLocation,
+      endorsingProfessor: endorsingProf,
+      endorsingProf,
+      endorsing_professor: endorsingProf,
+      course,
+      yearLevel,
+      block,
+      address,
+      startSchedule,
+      endSchedule,
+      startOfUse: startSchedule,
+      endOfUse: endSchedule,
+      schedule: {
+        start: startSchedule,
+        end: endSchedule,
+      },
+      section: {
+        course,
+        yearLevel,
+        block,
+      },
+    };
+
     navigate("/request", {
       state: {
+        ...location.state,
         itemType,
         selectedEquipments,
         selectedResource,
+        formData: currentFormData,
+        formDetails: currentFormData,
       },
     });
   };
@@ -746,6 +844,35 @@ export default function RequestInfo() {
       submittedAt: new Date().toISOString(),
     };
 
+    const currentFormData = {
+      purpose: purpose === "Others" ? `Others: ${otherPurpose.trim()}` : purpose,
+      rawPurpose: purpose,
+      otherPurpose: otherPurpose.trim(),
+      subject: subject.trim(),
+      location: roomLocation.trim(),
+      roomLocation: roomLocation.trim(),
+      endorsingProfessor: endorsingProf.trim(),
+      endorsingProf: endorsingProf.trim(),
+      endorsing_professor: endorsingProf.trim(),
+      course,
+      yearLevel,
+      block,
+      address: address.trim(),
+      startSchedule,
+      endSchedule,
+      startOfUse: startSchedule,
+      endOfUse: endSchedule,
+      schedule: {
+        start: startSchedule,
+        end: endSchedule,
+      },
+      section: {
+        course,
+        yearLevel,
+        block,
+      },
+    };
+
     console.log("=== REQUEST FLOW STEP 2 PAYLOAD ===", payload);
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     navigate("/request/summary", {
@@ -753,6 +880,7 @@ export default function RequestInfo() {
         ...payload,
         selectedEquipments,
         selectedResource,
+        formData: currentFormData,
         formDetails: {
           ...payload.formDetails,
           rawPurpose: purpose,
@@ -761,17 +889,18 @@ export default function RequestInfo() {
             start: startSchedule,
             end: endSchedule,
           },
-          roomLocation,
-          endorsingProf,
-          endorsingProfessor: endorsingProf,
-          endorsing_professor: endorsingProf,
+          roomLocation: roomLocation.trim(),
+          location: roomLocation.trim(),
+          endorsingProf: endorsingProf.trim(),
+          endorsingProfessor: endorsingProf.trim(),
+          endorsing_professor: endorsingProf.trim(),
         },
       },
     });
   };
 
   return (
-    <div className="bg-[#f7f3f3] min-h-screen pb-12 font-['Poppins',sans-serif] text-[#222222]">
+    <div className="bg-[#f7f3f3] min-h-screen pb-12 font-sans text-[#222222]">
       {/* ═══════════════════════════════════════
           1. TOP NAVBAR
           ═══════════════════════════════════════ */}
@@ -846,11 +975,14 @@ export default function RequestInfo() {
 
               <span className="text-gray-300 font-bold text-xs" aria-hidden="true">→</span>
 
-              {/* Step 4: Small outline circle with NO text / label */}
-              <li className="flex items-center" aria-hidden="true">
+              {/* Step 4: Terms & Conditions */}
+              <li className="flex items-center gap-1.5 opacity-60" title="Step 4: Terms & Conditions">
                 <div className="w-7 h-7 text-xs text-[#999999] border border-[#d3d3d3] flex items-center justify-center rounded-full bg-white">
                   4
                 </div>
+                <span className="text-xs text-[#999999]">
+                  Terms &amp; Conditions
+                </span>
               </li>
             </ol>
           </nav>
