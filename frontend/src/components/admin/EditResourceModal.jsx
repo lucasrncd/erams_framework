@@ -24,6 +24,7 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
   });
 
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showCodeTooltip, setShowCodeTooltip] = useState(false);
 
   useEffect(() => {
     if (resource) {
@@ -38,6 +39,7 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
         abstract: resource.abstract || '',
       });
       setConfirmDelete(false);
+      setShowCodeTooltip(false);
     }
   }, [resource, isOpen]);
 
@@ -168,7 +170,7 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
             />
           </div>
 
-          {/* 2. Author(s) & Publication Year (2-Column Grid) */}
+          {/* 2. Author(s) & Category (2-Column Grid — Category swapped above Year) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Author(s) pod */}
             <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all">
@@ -188,13 +190,71 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
               />
             </div>
 
-            {/* Publication Year pod */}
+            {/* Category Field (Swapped with Publication Year to appear on top) */}
+            <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all">
+              <label
+                htmlFor="edit-category"
+                className="text-xs font-semibold text-[#222222] block mb-1"
+              >
+                Category:
+              </label>
+              <CategoryDropdown
+                id="edit-category"
+                value={formData.category}
+                onChange={(val) => handleChange('category', val)}
+                variant="modal"
+                isFilter={false}
+              />
+            </div>
+          </div>
+
+          {/* 3. Metadata Row: strictly Resource Code -> Year -> Course */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {/* 1. Resource Code (Read-only / uneditable with hover tooltip bubble) */}
+            <div
+              className="relative group p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent opacity-90 transition-all cursor-not-allowed"
+              onMouseEnter={() => setShowCodeTooltip(true)}
+              onMouseLeave={() => setShowCodeTooltip(false)}
+            >
+              {/* Floating Tooltip Bubble */}
+              <div
+                role="tooltip"
+                className={`absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 z-30 whitespace-nowrap bg-black/85 text-white text-xs px-2.5 py-1 rounded-md shadow-md pointer-events-none transition-all duration-150 ${
+                  showCodeTooltip
+                    ? 'opacity-100 visible -translate-y-0.5'
+                    : 'opacity-0 invisible translate-y-0.5'
+                } group-hover:opacity-100 group-hover:visible group-focus-within:opacity-100 group-focus-within:visible`}
+              >
+                Cannot be edited
+                <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-[1px] border-4 border-transparent border-t-black/85" />
+              </div>
+
+              <label
+                htmlFor="edit-id"
+                className="text-xs font-semibold text-[#222222] block mb-1 cursor-not-allowed select-none"
+              >
+                Resource Code:
+              </label>
+              <input
+                id="edit-id"
+                type="text"
+                value={formData.id}
+                readOnly
+                disabled
+                onFocus={() => setShowCodeTooltip(true)}
+                onBlur={() => setShowCodeTooltip(false)}
+                className="w-full text-base font-bold text-[#666666] font-mono cursor-not-allowed select-none bg-transparent focus:outline-none"
+                title="Resource code cannot be edited"
+              />
+            </div>
+
+            {/* 2. Year (Publication Year moved below) */}
             <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all">
               <label
                 htmlFor="edit-year"
                 className="text-xs font-semibold text-[#222222] block mb-1"
               >
-                Publication Year:
+                Year:
               </label>
               <input
                 id="edit-year"
@@ -205,30 +265,8 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
                 className="w-full bg-transparent text-base font-bold text-[#111111] focus:outline-none placeholder:font-normal placeholder:text-[#999999]"
               />
             </div>
-          </div>
 
-          {/* 3. Metadata Row (ID, Course, Category) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {/* ID Field (Read-only / cannot be modified) */}
-            <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent opacity-90 transition-all">
-              <label
-                htmlFor="edit-id"
-                className="text-xs font-semibold text-[#222222] block mb-1"
-              >
-                ID:
-              </label>
-              <input
-                id="edit-id"
-                type="text"
-                value={formData.id}
-                readOnly
-                disabled
-                className="w-full text-base font-bold text-[#666666] font-mono cursor-not-allowed select-none bg-transparent focus:outline-none"
-                title="Resource ID cannot be modified"
-              />
-            </div>
-
-            {/* Course Field */}
+            {/* 3. Course */}
             <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all">
               <label
                 htmlFor="edit-course"
@@ -246,23 +284,6 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
                 <option value="BSIT">BSIT</option>
                 <option value="BSIS">BSIS</option>
               </select>
-            </div>
-
-            {/* Category Field */}
-            <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all">
-              <label
-                htmlFor="edit-category"
-                className="text-xs font-semibold text-[#222222] block mb-1"
-              >
-                Category:
-              </label>
-              <CategoryDropdown
-                id="edit-category"
-                value={formData.category}
-                onChange={(val) => handleChange('category', val)}
-                variant="modal"
-                isFilter={false}
-              />
             </div>
           </div>
 

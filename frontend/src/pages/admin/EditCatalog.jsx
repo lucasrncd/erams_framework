@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import AdminSidebar from '../../components/admin/AdminSidebar';
 import EditResourceModal from '../../components/admin/EditResourceModal';
 import AddResourceModal from '../../components/admin/AddResourceModal';
@@ -401,6 +401,25 @@ export default function EditCatalog() {
       });
   }, [resources, selectedCourse, selectedYear, selectedCategory, sortOption, searchQuery]);
 
+  // ── Resource Pagination States ──
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10); // Options: 5, 10, 15, 20
+
+  // Filter Reset Safety: Reset currentPage back to 1 when search or filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedCourse, selectedYear, selectedCategory, sortOption]);
+
+  const totalRecords = filteredResources.length;
+  const totalPages = Math.ceil(totalRecords / itemsPerPage) || 1;
+
+  // Derive slice for the table body
+  const paginatedResources = useMemo(() => {
+    const validCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
+    const startIndex = (validCurrentPage - 1) * itemsPerPage;
+    return filteredResources.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredResources, currentPage, itemsPerPage, totalPages]);
+
   const isResourceFilterModified =
     searchQuery.trim() !== '' ||
     selectedCourse !== 'All Courses' ||
@@ -413,6 +432,7 @@ export default function EditCatalog() {
     setSelectedCategory('All Categories');
     setSortOption('Title: A to Z');
     setSearchQuery('');
+    setCurrentPage(1);
   };
 
   /* ──────────────────────────────────────────────────────────
@@ -927,7 +947,7 @@ export default function EditCatalog() {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search by title, author, or ID"
+                    placeholder="Search by title, author, or Code..."
                     className="w-full border border-[#d3d3d3] rounded-full pl-9 pr-4 py-1.5 text-xs bg-white text-[#222222] placeholder-[#999999] focus:ring-1 focus:ring-[#550000] focus:border-[#550000] focus:outline-none transition-all"
                   />
                 </div>
@@ -965,7 +985,7 @@ export default function EditCatalog() {
                 <table className="w-full border-collapse text-left">
                   <thead>
                     <tr className="bg-[#550000] text-white uppercase text-xs font-bold tracking-wider">
-                      <th className="py-3.5 px-4 text-left font-bold w-32">ID</th>
+                      <th className="py-3.5 px-4 text-left font-bold w-32">CODE</th>
                       <th className="py-3.5 px-4 text-left font-bold">TITLE & AUTHOR</th>
                       <th className="py-3.5 px-4 text-center font-bold w-24">YEAR</th>
                       <th className="py-3.5 px-4 text-center font-bold w-28">COURSE</th>
@@ -974,8 +994,8 @@ export default function EditCatalog() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredResources.length > 0 ? (
-                      filteredResources.map((item) => (
+                    {paginatedResources.length > 0 ? (
+                      paginatedResources.map((item) => (
                         <ResourceTableRow
                           key={item.id}
                           item={item}
@@ -1003,6 +1023,98 @@ export default function EditCatalog() {
                     )}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Bottom Table Pagination Footer */}
+              <div className="border-t border-[#f0f0f0] bg-white px-6 py-4 flex flex-col md:flex-row items-center justify-between gap-4 select-none">
+                {/* Left: Records and Position Indicator */}
+                <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-[#444444]">
+                  <span className="font-medium">
+                    Page <strong className="text-[#550000] font-bold">{currentPage}</strong> of{" "}
+                    <strong className="text-[#222222] font-bold">{totalPages}</strong>
+                  </span>
+                  <span className="text-[#d3d3d3]">•</span>
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#f7f3f3] text-[#666666] border border-[#d3d3d3]">
+                    {String(totalRecords).padStart(3, "0")} records
+                  </span>
+                </div>
+
+                {/* Center / Right: Page Selector & Navigation Buttons */}
+                <div className="flex flex-wrap items-center gap-3">
+                  {/* Page-size Selector */}
+                  <div className="flex items-center gap-1.5 text-xs text-[#666666]">
+                    <label htmlFor="items-per-page-admin" className="font-medium hidden sm:inline">
+                      Show:
+                    </label>
+                    <select
+                      id="items-per-page-admin"
+                      value={itemsPerPage}
+                      onChange={(e) => {
+                        const newSize = Number(e.target.value);
+                        setItemsPerPage(newSize);
+                        const newTotalPages = Math.ceil(totalRecords / newSize) || 1;
+                        setCurrentPage((prev) => Math.min(prev, newTotalPages));
+                      }}
+                      className="border border-[#d3d3d3] hover:border-[#550000] rounded-full px-2.5 py-1 bg-white text-xs font-semibold text-[#222222] focus:outline-none cursor-pointer"
+                      aria-label="Items per page"
+                    >
+                      <option value={5}>5 rows</option>
+                      <option value={10}>10 rows</option>
+                      <option value={15}>15 rows</option>
+                      <option value={20}>20 rows</option>
+                    </select>
+                  </div>
+
+                  {/* Page Jump / Page Selector Dropdown */}
+                  <div className="flex items-center gap-2 text-xs text-[#666666]">
+                    <label htmlFor="page-select-admin" className="font-medium hidden sm:inline">
+                      Go to:
+                    </label>
+                    <select
+                      id="page-select-admin"
+                      value={currentPage}
+                      onChange={(e) => setCurrentPage(Number(e.target.value))}
+                      className="border border-[#d3d3d3] hover:border-[#550000] rounded-full px-3 py-1 bg-white text-xs font-semibold text-[#222222] focus:outline-none cursor-pointer"
+                      aria-label="Jump to page"
+                    >
+                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+                        <option key={pageNum} value={pageNum}>
+                          Page {pageNum}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Prev Button */}
+                  <button
+                    type="button"
+                    disabled={currentPage <= 1}
+                    onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                    className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                      currentPage <= 1
+                        ? "border-[#d3d3d3] text-[#aaaaaa] cursor-not-allowed opacity-50"
+                        : "border-[#550000] text-[#550000] hover:bg-[#550000]/10 cursor-pointer shadow-2xs"
+                    }`}
+                    aria-label="Previous page"
+                  >
+                    ← Prev
+                  </button>
+
+                  {/* Next Button */}
+                  <button
+                    type="button"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                    className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold transition-all ${
+                      currentPage >= totalPages
+                        ? "bg-[#e8e4e4] text-[#aaaaaa] cursor-not-allowed opacity-60"
+                        : "bg-[#550000] hover:bg-[#3a0000] text-white shadow-xs cursor-pointer"
+                    }`}
+                    aria-label="Next page"
+                  >
+                    Next →
+                  </button>
+                </div>
               </div>
             </div>
           </>

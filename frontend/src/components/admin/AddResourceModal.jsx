@@ -24,6 +24,8 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
     abstract: '',
   });
 
+  const [showCodeTooltip, setShowCodeTooltip] = useState(false);
+
   // Reset form when modal opens
   useEffect(() => {
     if (isOpen) {
@@ -35,6 +37,7 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
         category: '',
         abstract: '',
       });
+      setShowCodeTooltip(false);
     }
   }, [isOpen]);
 
@@ -165,7 +168,7 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
             />
           </div>
 
-          {/* 2. Author(s) & Publication Year (2 Columns) */}
+          {/* 2. Author(s) & Category (2 Columns — Category swapped above Year) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Author(s) */}
             <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all">
@@ -185,13 +188,73 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
               />
             </div>
 
-            {/* Publication Year */}
+            {/* Category Field (Swapped with Publication Year to appear on top) */}
+            <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all">
+              <label
+                htmlFor="add-category"
+                className="text-xs font-semibold text-[#222222] block mb-1"
+              >
+                Category:
+              </label>
+              <CategoryDropdown
+                id="add-category"
+                value={formData.category}
+                onChange={(val) => handleChange('category', val)}
+                variant="modal"
+                isFilter={false}
+                placeholder="Select Category"
+              />
+            </div>
+          </div>
+
+          {/* 3. Metadata Row: strictly Resource Code -> Year -> Course */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {/* 1. Resource Code (Uneditable auto-assigned field with hover/type tooltip) */}
+            <div
+              className="relative group p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent opacity-90 transition-all cursor-not-allowed"
+              onMouseEnter={() => setShowCodeTooltip(true)}
+              onMouseLeave={() => setShowCodeTooltip(false)}
+            >
+              {/* Floating Tooltip Bubble */}
+              <div
+                role="tooltip"
+                className={`absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 z-30 whitespace-nowrap bg-black/85 text-white text-xs px-2.5 py-1 rounded-md shadow-md pointer-events-none transition-all duration-150 ${
+                  showCodeTooltip
+                    ? 'opacity-100 visible -translate-y-0.5'
+                    : 'opacity-0 invisible translate-y-0.5'
+                } group-hover:opacity-100 group-hover:visible group-focus-within:opacity-100 group-focus-within:visible`}
+              >
+                The code will be automatically assigned
+                <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-[1px] border-4 border-transparent border-t-black/85" />
+              </div>
+
+              <label
+                htmlFor="add-id"
+                className="text-xs font-semibold text-[#222222] block mb-1 cursor-not-allowed select-none"
+              >
+                Resource Code:
+              </label>
+              <input
+                id="add-id"
+                type="text"
+                readOnly
+                placeholder="Code will be automatically assigned"
+                value=""
+                onFocus={() => setShowCodeTooltip(true)}
+                onBlur={() => setShowCodeTooltip(false)}
+                onKeyDown={() => setShowCodeTooltip(true)}
+                className="w-full text-xs sm:text-sm font-semibold text-[#888888] bg-transparent cursor-not-allowed select-none font-mono focus:outline-none placeholder:font-normal placeholder:text-[#999999] placeholder:text-xs"
+                title="The code will be automatically assigned"
+              />
+            </div>
+
+            {/* 2. Year (Publication Year moved below) */}
             <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all">
               <label
                 htmlFor="add-year"
                 className="text-xs font-semibold text-[#222222] block mb-1"
               >
-                Publication Year:
+                Year:
               </label>
               <input
                 id="add-year"
@@ -202,31 +265,8 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
                 className="w-full bg-transparent text-base font-bold text-[#111111] focus:outline-none placeholder:font-normal placeholder:text-[#999999]"
               />
             </div>
-          </div>
 
-          {/* 3. Inline Metadata Row (ID, Course, Category) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {/* ID Field (Cannot be modified, auto-assigned) */}
-            <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent opacity-90 transition-all">
-              <label
-                htmlFor="add-id"
-                className="text-xs font-semibold text-[#222222] block mb-1"
-              >
-                ID:
-              </label>
-              <input
-                id="add-id"
-                type="text"
-                disabled
-                readOnly
-                placeholder="Resource's ID"
-                value=""
-                className="w-full text-base font-bold text-[#888888] bg-transparent cursor-not-allowed font-mono focus:outline-none placeholder:font-normal placeholder:text-[#999999]"
-                title="ID is auto-assigned upon creation"
-              />
-            </div>
-
-            {/* Course Dropdown */}
+            {/* 3. Course Dropdown */}
             <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all">
               <label
                 htmlFor="add-course"
@@ -244,24 +284,6 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
                 <option value="BSIT">BSIT</option>
                 <option value="BSIS">BSIS</option>
               </select>
-            </div>
-
-            {/* Category Field */}
-            <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all">
-              <label
-                htmlFor="add-category"
-                className="text-xs font-semibold text-[#222222] block mb-1"
-              >
-                Category:
-              </label>
-              <CategoryDropdown
-                id="add-category"
-                value={formData.category}
-                onChange={(val) => handleChange('category', val)}
-                variant="modal"
-                isFilter={false}
-                placeholder="Select Category"
-              />
             </div>
           </div>
 

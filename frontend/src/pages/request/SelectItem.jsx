@@ -725,6 +725,15 @@ export default function SelectItem() {
   const [sortFilter, setSortFilter] = useState("title-asc");
   const [searchQuery, setSearchQuery] = useState("");
 
+  // Pagination states for Resource view
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10); // Options: 5, 10, 15, 20
+
+  // Reset pagination to page 1 when search query or filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, courseFilter, yearFilter, categoryFilter, sortFilter]);
+
   // Equipment count calculations
   const savedEquipmentEntries = Object.entries(selectedEquipments).filter(
     ([, item]) => item && item.selected && item.quantity > 0
@@ -777,6 +786,16 @@ export default function SelectItem() {
 
     return list;
   }, [searchQuery, courseFilter, yearFilter, categoryFilter, sortFilter]);
+
+  // Total filtered records and total pages calculation
+  const totalRecords = filteredResources.length;
+  const totalPages = Math.ceil(totalRecords / itemsPerPage) || 1;
+
+  // Sliced paginated resources for table body
+  const paginatedResources = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredResources.slice(start, start + itemsPerPage);
+  }, [filteredResources, currentPage, itemsPerPage]);
 
   // Open modal for pod configuration
   const handleOpenPodModal = (pod) => {
@@ -1446,7 +1465,7 @@ export default function SelectItem() {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search title or author..."
+                    placeholder="Search title, author, or code..."
                     className="w-full border border-[#d3d3d3] rounded-lg pl-8 pr-3 py-1.5 text-xs text-gray-800 bg-white focus:outline-none focus:ring-1 focus:ring-[#550000]"
                   />
                   <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400">
@@ -1461,7 +1480,7 @@ export default function SelectItem() {
                   <table className="w-full text-left border-collapse min-w-[720px]">
                     <thead>
                       <tr className="bg-[#550000] text-white uppercase text-xs font-semibold tracking-wider">
-                        <th scope="col" className="px-4 py-3 w-28">ID</th>
+                        <th scope="col" className="px-4 py-3 w-28">CODE</th>
                         <th scope="col" className="px-4 py-3">Title &amp; Author</th>
                         <th scope="col" className="px-4 py-3 text-center w-20">Year</th>
                         <th scope="col" className="px-4 py-3 text-center w-24">Course</th>
@@ -1470,8 +1489,8 @@ export default function SelectItem() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 text-xs">
-                      {filteredResources.length > 0 ? (
-                        filteredResources.map((res) => {
+                      {paginatedResources.length > 0 ? (
+                        paginatedResources.map((res) => {
                           const isSelected = selectedResource?.id === res.id;
                           const isMuted = selectedResource !== null && !isSelected;
 
@@ -1535,6 +1554,102 @@ export default function SelectItem() {
                       )}
                     </tbody>
                   </table>
+                </div>
+
+                {/* Bottom Pagination Footer UI */}
+                <div className="border-t border-[#f0f0f0] bg-white px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 select-none">
+                  {/* Left Section: Page Indicator & Records Count */}
+                  <div className="flex items-center gap-3 text-xs sm:text-sm text-[#444444]">
+                    <span className="font-medium">
+                      Page <strong className="text-[#550000] font-bold">{currentPage}</strong> of{" "}
+                      <strong className="text-[#222222] font-bold">{totalPages}</strong>
+                    </span>
+                    <span className="text-[#d3d3d3]">•</span>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#f7f3f3] text-[#666666] border border-[#d3d3d3]">
+                      {String(totalRecords).padStart(3, "0")} records
+                    </span>
+                  </div>
+
+                  {/* Right Section: Page-size, Jump & Previous/Next Controls */}
+                  <div className="flex flex-wrap items-center gap-3">
+                    {/* Page-size Selector */}
+                    <div className="flex items-center gap-1.5 text-xs text-[#666666]">
+                      <label htmlFor="items-per-page-select" className="font-medium hidden sm:inline">
+                        Show:
+                      </label>
+                      <select
+                        id="items-per-page-select"
+                        value={itemsPerPage}
+                        onChange={(e) => {
+                          const newSize = Number(e.target.value);
+                          setItemsPerPage(newSize);
+                          const newTotalPages = Math.ceil(totalRecords / newSize) || 1;
+                          setCurrentPage((prev) => Math.min(prev, newTotalPages));
+                        }}
+                        className="border border-[#d3d3d3] hover:border-[#550000] rounded-full px-2.5 py-1 bg-white text-xs font-semibold text-[#222222] focus:outline-none cursor-pointer"
+                        aria-label="Items per page"
+                      >
+                        <option value={5}>5 rows</option>
+                        <option value={10}>10 rows</option>
+                        <option value={15}>15 rows</option>
+                        <option value={20}>20 rows</option>
+                      </select>
+                    </div>
+
+                    {/* Page Jump / Page Selector Dropdown */}
+                    <div className="flex items-center gap-2 text-xs text-[#666666]">
+                      <label htmlFor="page-select-request" className="font-medium hidden sm:inline">
+                        Go to:
+                      </label>
+                      <select
+                        id="page-select-request"
+                        value={currentPage}
+                        onChange={(e) => setCurrentPage(Number(e.target.value))}
+                        className="border border-[#d3d3d3] hover:border-[#550000] rounded-full px-3 py-1 bg-white text-xs font-semibold text-[#222222] focus:outline-none cursor-pointer"
+                        aria-label="Jump to page"
+                      >
+                        {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+                          <option key={pageNum} value={pageNum}>
+                            Page {pageNum}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Previous Button (Prev) */}
+                    <button
+                      id="btn-pagination-prev"
+                      type="button"
+                      disabled={currentPage <= 1}
+                      onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                      className={
+                        currentPage > 1
+                          ? "flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold border border-[#550000] text-[#550000] hover:bg-[#550000]/10 cursor-pointer shadow-2xs transition-all"
+                          : "border border-[#d3d3d3] text-[#aaaaaa] cursor-not-allowed opacity-50 px-4 py-1.5 rounded-full text-xs font-semibold"
+                      }
+                      aria-label="Previous page"
+                    >
+                      <span>←</span>
+                      <span>Prev</span>
+                    </button>
+
+                    {/* Next Button (Next) */}
+                    <button
+                      id="btn-pagination-next"
+                      type="button"
+                      disabled={currentPage >= totalPages}
+                      onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                      className={
+                        currentPage < totalPages
+                          ? "bg-[#550000] hover:bg-[#3a0000] text-white font-bold px-4 py-1.5 rounded-full text-xs shadow-xs cursor-pointer transition-all"
+                          : "bg-[#e8e4e4] text-[#aaaaaa] cursor-not-allowed opacity-60 px-4 py-1.5 rounded-full text-xs font-semibold"
+                      }
+                      aria-label="Next page"
+                    >
+                      <span>Next</span>
+                      <span>→</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
