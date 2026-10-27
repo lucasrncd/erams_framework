@@ -35,6 +35,7 @@
   /* Constrain to same width as the card so they align */
   width: 100%;
   max-width: 430px;
+  margin-right: 21px;
 }
 
 .lp-header__logo {
