@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import InputField from '../components/InputField';
 import GoogleIcon from '../components/GoogleIcon';
-import LoginSuccessModal from '../components/LoginSuccessModal';
 import logo from '../assets/logo.png';
+import { supabase } from '../config/supabaseClient';
 import '../css/LoginPage.css';
 
 /**
@@ -19,8 +19,123 @@ export default function LoginPage() {
   const [lockoutSecs]                         = useState(0);
   const [errorMessage, setErrorMessage]       = useState('');
   const [isLoading, setIsLoading]             = useState(false);
-  const [isTestSuccessOpen, setIsTestSuccessOpen] = useState(false);
-  const [loggedUserData, setLoggedUserData]   = useState(null);
+
+  // Detect Google OAuth return ONLY if user initiated Google Sign-In
+  useEffect(() => {
+    const handleGoogleCallback = async () => {
+      // 1. Check if user actually initiated Google Sign-In from this browser
+      const isGoogleAuthInProgress = sessionStorage.getItem('google_auth_in_progress') === 'true';
+
+      // If NOT initiated by the user clicking the button, do NOTHING (stay on login screen)
+      if (!isGoogleAuthInProgress) {
+        return;
+      }
+
+      // 2. Clear the flag immediately to prevent re-triggering on refresh
+      sessionStorage.removeItem('google_auth_in_progress');
+
+      // 3. Inspect the session returned by Supabase
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+
+      if (sessionError || !session?.user) {
+        return;
+      }
+
+      const userEmail = session.user.email;
+      const userId = session.user.id;
+
+      try {
+        setIsLoading(true);
+
+        // Check if user exists in public.profiles
+        const { data: profile, error: profileErr } = await supabase
+          .from('profiles')
+          .select('id, email, role')
+          .eq('id', userId)
+          .maybeSingle();
+
+        if (profileErr) {
+          console.error('Profile check error:', profileErr);
+          setIsLoading(false);
+          return;
+        }
+
+        if (profile && profile.id) {
+          // CASE A: User is registered -> Dispatch OTP and route to /verify-otp
+          await supabase.auth.signInWithOtp({
+            email: userEmail,
+            options: { shouldCreateUser: false },
+          });
+
+          navigate('/verify-otp', {
+            replace: true,
+            state: { email: userEmail },
+          });
+        } else {
+          // CASE B: User is NOT registered -> Redirect to /register with modal
+          sessionStorage.setItem('google_reg_email', userEmail);
+          sessionStorage.setItem('google_reg_uid', userId);
+
+          navigate('/register', {
+            replace: true,
+            state: {
+              email: userEmail,
+              auth_user_id: userId,
+              showNotRegisteredModal: true,
+            },
+          });
+        }
+      } catch (err) {
+        console.error('OAuth profile check exception:', err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    handleGoogleCallback();
+  }, [navigate]);
+
+  const handleGoogleSignIn = async () => {
+    setErrorMessage('');
+    // Mark that the user explicitly initiated Google OAuth
+    sessionStorage.setItem('google_auth_in_progress', 'true');
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/login`,
+        queryParams: {
+          prompt: 'select_account',
+        },
+      },
+    });
+
+    if (error) {
+      sessionStorage.removeItem('google_auth_in_progress');
+      setErrorMessage('Google Sign-In failed: ' + error.message);
+    }
+  };
+
+  const handleGoogleRegister = async (e) => {
+    if (e) e.preventDefault();
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/register`,
+          queryParams: {
+            prompt: 'select_account',
+          },
+        },
+      });
+      if (error) {
+        setErrorMessage('Google Sign-In failed: ' + error.message);
+      }
+    } catch (err) {
+      console.error('Google OAuth error:', err);
+      setErrorMessage('Unable to initiate Google Sign-In.');
+    }
+  };
 
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
@@ -63,22 +178,14 @@ export default function LoginPage() {
         return;
       }
 
-      setLoggedUserData(data.user);
-      setIsTestSuccessOpen(true);
+      // Navigate to OTP verification with the resolved email in router state
+      navigate('/verify-otp', { state: { email: data.email } });
     } catch (err) {
       console.error('Login Network Error:', err);
       setErrorMessage('Could not reach backend server at http://localhost:5000. Ensure backend is running.');
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleResetTest = () => {
-    setIsTestSuccessOpen(false);
-    setLoggedUserData(null);
-    setIdentifier('');
-    setPassword('');
-    setErrorMessage('');
   };
 
   const handleForgotPassword = (e) => {
@@ -190,10 +297,14 @@ export default function LoginPage() {
 
           {/* ── Alternate Login Buttons ── */}
           <div className="lp-alts">
-            <a href="#google-auth" className="lp-btn lp-btn--outline">
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              className="lp-btn lp-btn--outline"
+            >
               <GoogleIcon size={18} />
               <span>Continue with Google</span>
-            </a>
+            </button>
             <a href="#qr-login" className="lp-btn lp-btn--outline">
               <span>Login using QR</span>
             </a>
@@ -205,7 +316,7 @@ export default function LoginPage() {
             <button
               type="button"
               className="lp-register__link"
-              onClick={() => navigate('/register')}
+              onClick={handleGoogleRegister}
             >
               Register
             </button>
@@ -213,13 +324,6 @@ export default function LoginPage() {
 
         </div>
       </main>
-
-      {/* ── Success Modal ── */}
-      <LoginSuccessModal
-        isOpen={isTestSuccessOpen}
-        userData={loggedUserData}
-        onClose={handleResetTest}
-      />
     </div>
   );
 }

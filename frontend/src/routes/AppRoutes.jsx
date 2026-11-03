@@ -13,6 +13,7 @@ import Summary            from '../pages/request/Summary';
 import TermsAndConditions from '../pages/request/TermsAndConditions';
 import ConnectionTest     from '../pages/ConnectionTest';
 import AdminRoutes        from './AdminRoutes';
+import OTPVerification    from '../pages/OTPVerification';
 
 /**
  * AppRoutes — Central route configuration for ERAMS.
@@ -20,6 +21,8 @@ import AdminRoutes        from './AdminRoutes';
  * Route map:
  *   /                    → LoginPage (redirect alias)
  *   /login               → LoginPage
+ *   /verify-otp          → OTPVerification (two-step verification)
+ *   /otp-verification    → Redirect to /verify-otp
  *   /register            → RoleSelectionPage  (role picker landing)
  *   /register/student    → StudentRegPage
  *   /register/faculty    → FacultyRegPage
@@ -46,6 +49,10 @@ export default function AppRoutes() {
 
       {/* Login */}
       <Route path="/login" element={<LoginPage />} />
+
+      {/* ── Two-Step OTP Verification ── */}
+      <Route path="/verify-otp"        element={<OTPVerification />} />
+      <Route path="/otp-verification"  element={<Navigate to="/verify-otp" replace />} />
 
       {/* ── Registration flow ── */}
       {/* Step 1: Role selection landing page */}

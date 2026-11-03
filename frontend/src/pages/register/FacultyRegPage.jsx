@@ -1,7 +1,8 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import '../../css/FacultyRegPage.css';
 import RegistrationSuccessModal from '../../components/RegistrationSuccessModal.jsx';
+import { supabase } from '../../config/supabaseClient';
 
 /* ─────────────────────────────────────────────────────────────
    Shared sub-components (mirrors StudentRegPage architecture)
@@ -411,6 +412,11 @@ function IDPhotoUpload({ preview, onPreview }) {
 ───────────────────────────────────────────────────────────── */
 export default function FacultyRegPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const [authUserId, setAuthUserId] = useState(
+    location.state?.auth_user_id || sessionStorage.getItem('google_auth_user_id') || null
+  );
 
   const [formData, setFormData] = useState({
     last_name:        '',
@@ -419,7 +425,7 @@ export default function FacultyRegPage() {
     ext_name:         '',
     id_number:        '',
     birthdate:        '',
-    email:            '',
+    email:            location.state?.email || sessionStorage.getItem('google_auth_email') || '',
     password:         '',
     confirm_password: '',
     address:          '',
@@ -433,6 +439,35 @@ export default function FacultyRegPage() {
   const [isSubmitting,  setIsSubmitting]  = useState(false);
   const [successData,   setSuccessData]   = useState(null);
   const errorRef = useRef(null);
+
+  // Sync Google OAuth session if available
+  useEffect(() => {
+    const syncGoogleAuth = async () => {
+      let email = location.state?.email || sessionStorage.getItem('google_auth_email');
+      let uid = location.state?.auth_user_id || sessionStorage.getItem('google_auth_user_id');
+
+      if (!email || !uid) {
+        try {
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) {
+            email = user.email;
+            uid = user.id;
+            sessionStorage.setItem('google_auth_email', user.email);
+            sessionStorage.setItem('google_auth_user_id', user.id);
+          }
+        } catch (err) {
+          console.error('Error fetching Supabase user in FacultyRegPage:', err);
+        }
+      }
+
+      if (uid) setAuthUserId(uid);
+      if (email) {
+        setFormData((prev) => ({ ...prev, email }));
+      }
+    };
+
+    syncGoogleAuth();
+  }, [location.state]);
 
   // Dynamic 18+ birthdate bounds
   const today = new Date();
@@ -468,9 +503,11 @@ export default function FacultyRegPage() {
 
   const handleChange = useCallback((e) => {
     const { name, value } = e.target;
+    // Prevent manual edits to email if authenticated via Google
+    if (name === 'email' && authUserId) return;
     setFormData((prev) => ({ ...prev, [name]: value }));
     setErrorMessage('');
-  }, []);
+  }, [authUserId]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -497,11 +534,14 @@ export default function FacultyRegPage() {
       { val: address, label: 'Address' },
       { val: id_number, label: 'ID Number' },
       { val: email, label: 'Email' },
-      { val: password, label: 'Password' },
-      { val: confirm_password, label: 'Confirm Password' },
       { val: department, label: 'Department' },
       { val: college, label: 'College' },
     ];
+
+    if (!authUserId) {
+      requiredChecks.push({ val: password, label: 'Password' });
+      requiredChecks.push({ val: confirm_password, label: 'Confirm Password' });
+    }
 
     const missing = requiredChecks
       .filter((item) => !item.val || !item.val.trim())
@@ -528,13 +568,26 @@ export default function FacultyRegPage() {
       setErrorMessage('Please enter a valid email address.');
       return;
     }
-    if (password.length < 8) {
-      setErrorMessage('Password must be at least 8 characters.');
-      return;
-    }
-    if (password !== confirm_password) {
-      setErrorMessage('Passwords do not match.');
-      return;
+
+    // Password validation: required for standard registration, optional if Google-authenticated
+    if (!authUserId) {
+      if (password.length < 6) {
+        setErrorMessage('Password must be at least 6 characters.');
+        return;
+      }
+      if (password !== confirm_password) {
+        setErrorMessage('Passwords do not match.');
+        return;
+      }
+    } else if (password) {
+      if (password.length < 6) {
+        setErrorMessage('Password must be at least 6 characters.');
+        return;
+      }
+      if (password !== confirm_password) {
+        setErrorMessage('Passwords do not match.');
+        return;
+      }
     }
 
     setShowModal(true);
@@ -548,8 +601,12 @@ export default function FacultyRegPage() {
     try {
       const { confirm_password, ...payload } = formData; // strip client-only field
 
-      // Normalize role to lowercase to match the Postgres user_role enum
-      const body = { ...payload, role: 'faculty' };
+      // Normalize role to lowercase and attach auth_user_id if present
+      const body = {
+        ...payload,
+        role: 'faculty',
+        auth_user_id: authUserId || undefined,
+      };
       console.log('Submitting faculty registration payload:', body);
 
       const res = await fetch('/api/auth/register', {
@@ -566,7 +623,7 @@ export default function FacultyRegPage() {
       }
 
       // Success — show Registration Test Passed modal with returned profileData
-      setSuccessData(data.user || { ...body, is_approved: null });
+      setSuccessData(data.user || { ...body });
     } catch (err) {
       if (err.name === 'TypeError') {
         console.error('Network / fetch failure:', err);
@@ -673,30 +730,65 @@ export default function FacultyRegPage() {
                   onChange={handleIdNumberChange}
                   className="uppercase tracking-wider font-mono"
                 />
-                <Field
-                  id="email"
-                  label="Email"
-                  type="email"
-                  placeholder="e.g., you@gmail.com"
-                  required
-                  {...f('email')}
-                />
+                {/* Email (Locked if authenticated via Google) */}
+                <div className="flex flex-col flex-1 min-w-0">
+                  <div className="flex items-center justify-between mb-[0.28rem]">
+                    <label
+                      htmlFor="email"
+                      className="font-[600] text-[0.72rem] uppercase tracking-[0.5px] text-[var(--text-muted)]"
+                    >
+                      Email <span className="ml-[2px] text-[var(--maroon-light)]">*</span>
+                    </label>
+                    {authUserId && (
+                      <span className="inline-flex items-center gap-1 text-[0.68rem] text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full font-semibold">
+                        <svg className="w-3 h-3 text-emerald-600" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                        </svg>
+                        Verified via Google
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative flex items-center">
+                    <input
+                      id="email"
+                      name="email"
+                      type="email"
+                      placeholder="e.g., you@gmail.com"
+                      required
+                      value={formData.email}
+                      onChange={handleChange}
+                      readOnly={Boolean(authUserId)}
+                      className={`w-full px-[0.75rem] py-[0.55rem] text-[0.87rem] border-[1.5px] rounded-[var(--radius-md)] outline-none transition-all duration-[250ms] font-[inherit] ${
+                        authUserId
+                          ? 'bg-[#f7f3f3] text-[#666666] border-[#d3d3d3] cursor-not-allowed select-none focus:ring-0 pr-8'
+                          : 'bg-white text-[var(--text-dark)] border-[var(--off-white)] focus:border-[var(--maroon-light)] focus:shadow-[0_0_0_3px_rgba(161,47,47,0.1)]'
+                      }`}
+                    />
+                    {authUserId && (
+                      <span className="absolute right-2.5 text-[#888888]" title="Locked email from Google account">
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                        </svg>
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
 
               {/* Row: Password / Confirm Password */}
               <div className="flex gap-3 mb-3 flex-col sm:flex-row">
                 <PasswordField
                   id="password"
-                  label="Password"
-                  placeholder="Min. 8 characters"
-                  required
+                  label={authUserId ? "Password (Optional)" : "Password"}
+                  placeholder={authUserId ? "Optional for direct password login" : "Min. 6 characters"}
+                  required={!authUserId}
                   {...f('password')}
                 />
                 <PasswordField
                   id="confirm_password"
-                  label="Confirm Password"
-                  placeholder="Re-enter password"
-                  required
+                  label={authUserId ? "Confirm Password (Optional)" : "Confirm Password"}
+                  placeholder={authUserId ? "Re-enter if setting password" : "Re-enter password"}
+                  required={!authUserId}
                   {...f('confirm_password')}
                 />
               </div>

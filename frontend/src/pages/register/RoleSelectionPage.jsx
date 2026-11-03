@@ -1,4 +1,6 @@
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { supabase } from '../../config/supabaseClient';
 import '../../css/RoleSelectionPage.css';
 
 /* ─────────────────────────────────────────────────────────────
@@ -92,17 +94,79 @@ function RoleCard({ icon, title, description, cta, onClick }) {
 ───────────────────────────────────────────────────────────── */
 export default function RoleSelectionPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const [googleUser, setGoogleUser] = useState(null);
+  const [showModal, setShowModal] = useState(false);
+  const [accountEmail, setAccountEmail] = useState('');
+
+  // Detect unregistered Google user redirection & show modal
+  useEffect(() => {
+    const email = location.state?.email || sessionStorage.getItem('google_reg_email') || sessionStorage.getItem('google_auth_email');
+    if (location.state?.showNotRegisteredModal && email) {
+      setShowModal(true);
+      setAccountEmail(email);
+    }
+  }, [location.state]);
+
+  useEffect(() => {
+    const fetchSession = async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+          setGoogleUser(session.user);
+          sessionStorage.setItem('google_auth_email', session.user.email);
+          sessionStorage.setItem('google_auth_user_id', session.user.id);
+        } else {
+          const storedEmail = sessionStorage.getItem('google_auth_email') || sessionStorage.getItem('google_reg_email');
+          const storedId = sessionStorage.getItem('google_auth_user_id') || sessionStorage.getItem('google_reg_uid');
+          if (storedEmail && storedId) {
+            setGoogleUser({ email: storedEmail, id: storedId });
+          }
+        }
+      } catch (err) {
+        console.error('Error retrieving Google session:', err);
+      }
+    };
+
+    fetchSession();
+
+    // Listen for auth events (e.g. hash parsed from OAuth redirect)
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
+        setGoogleUser(session.user);
+        sessionStorage.setItem('google_auth_email', session.user.email);
+        sessionStorage.setItem('google_auth_user_id', session.user.id);
+      }
+    });
+
+    return () => {
+      authListener?.subscription?.unsubscribe();
+    };
+  }, []);
+
+  const handleRoleSelect = (rolePath) => {
+    const userEmail = googleUser?.email || sessionStorage.getItem('google_auth_email') || sessionStorage.getItem('google_reg_email');
+    const userId = googleUser?.id || sessionStorage.getItem('google_auth_user_id') || sessionStorage.getItem('google_reg_uid');
+
+    navigate(rolePath, {
+      state: {
+        email: userEmail,
+        auth_user_id: userId,
+      },
+    });
+  };
 
   return (
     <div
       className="role-page-enter min-h-screen role-bg
                  flex flex-col items-center justify-center
-                 py-12 px-4 sm:px-6"
+                 py-12 px-4 sm:px-6 relative"
     >
       {/* Centered content wrapper that balances vertical & horizontal space */}
       <div className="w-full max-w-4xl mx-auto flex flex-col items-center my-auto">
         {/* ── Header Stack ── */}
-        <header className="w-full max-w-2xl mx-auto flex flex-col items-center text-center mb-10 md:mb-12">
+        <header className="w-full max-w-2xl mx-auto flex flex-col items-center text-center mb-8 md:mb-10">
           <h1
             className="text-white text-3xl sm:text-4xl md:text-5xl font-[900]
                        leading-tight tracking-tight m-0 text-center"
@@ -112,12 +176,24 @@ export default function RoleSelectionPage() {
 
           <p
             className="mt-4 text-white/80 text-sm sm:text-base leading-relaxed
-                       max-w-xl mx-auto text-center m-0"
+                       max-w-xl mx-auto text-center m-0 mb-4"
           >
             Select the role that best describes you to start your registration.
             <br className="hidden sm:inline" /> Each role has a tailored
             registration form.
           </p>
+
+          {/* Connected Google Account Badge */}
+          {googleUser?.email && (
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/25 text-xs text-white animate-fade-in shadow-sm">
+              <svg className="w-3.5 h-3.5 text-emerald-400 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+              </svg>
+              <span>
+                Registering with Google account: <strong className="font-semibold text-white">{googleUser.email}</strong>
+              </span>
+            </div>
+          )}
         </header>
 
         {/* ── Role Grid ── */}
@@ -130,7 +206,7 @@ export default function RoleSelectionPage() {
             title="Student"
             description="I am a learner enrolled in academic coursework seeking access to equipment and resources for labs and projects."
             cta="Continue as Student"
-            onClick={() => navigate("/register/student")}
+            onClick={() => handleRoleSelect("/register/student")}
           />
 
           <RoleCard
@@ -138,7 +214,7 @@ export default function RoleSelectionPage() {
             title="Faculty"
             description="I am a professor, instructor, or department personnel managing classrooms and instructional equipment."
             cta="Continue as Faculty"
-            onClick={() => navigate("/register/faculty")}
+            onClick={() => handleRoleSelect("/register/faculty")}
           />
         </main>
 
@@ -157,7 +233,61 @@ export default function RoleSelectionPage() {
           </a>
         </footer>
       </div>
+
+      {/* ── "Account Not Found" Pop-up Modal ── */}
+      {showModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
+        >
+          <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#d3d3d3] shadow-2xl max-w-md w-full p-6 sm:p-8 text-center relative">
+            {/* Top-Right 'X' Close Button */}
+            <button
+              type="button"
+              onClick={() => setShowModal(false)}
+              aria-label="Close modal"
+              className="absolute top-4 right-4 p-1.5 text-[#666666] hover:text-[#222222] hover:bg-[#f7f3f3] rounded-full transition-colors cursor-pointer"
+            >
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+
+            {/* Circular Alert Icon */}
+            <div className="w-14 h-14 mx-auto rounded-full bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center text-2xl mb-4">
+              <svg className="w-7 h-7 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            </div>
+
+            {/* Heading */}
+            <h2 className="text-2xl font-bold text-[#550000] mb-2">
+              Account Not Found
+            </h2>
+
+            {/* Subtext / Message */}
+            <p className="text-sm text-[#666666] leading-relaxed">
+              There is no registered account associated with:
+              <span className="font-semibold text-[#222222] block mt-1 break-all">
+                {accountEmail}
+              </span>
+            </p>
+            <p className="text-sm text-[#666666] mt-3 leading-relaxed">
+              Please select your role below to complete your registration first.
+            </p>
+
+            {/* Action Button */}
+            <button
+              type="button"
+              onClick={() => setShowModal(false)}
+              className="w-full py-2.5 bg-[#550000] hover:bg-[#3a0000] text-white font-semibold text-sm rounded-xl transition-all shadow-sm mt-5 cursor-pointer"
+            >
+              Continue Registration
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-
