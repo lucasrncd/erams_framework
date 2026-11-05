@@ -4,7 +4,7 @@ export const getEquipments = async (req, res) => {
   try {
     const { data, error } = await supabaseAdmin
       .from('equipment_list_tbl')
-      .select('*')
+      .select('equipment_id, equipment_name, description, category, model_code, model_name, specification, max_quantity, available_quantity, is_available')
       .order('equipment_id', { ascending: true });
 
     if (error) throw error;
