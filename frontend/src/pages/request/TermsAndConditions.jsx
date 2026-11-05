@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import RequestNavbar from "../../components/RequestNavbar";
 
@@ -176,6 +176,22 @@ export default function TermsAndConditions() {
     0;
   const [userWarnings] = useState(initialWarnings);
 
+  // User Profile & Verification Status Guard
+  const [userProfile] = useState(() => {
+    try {
+      const stored = localStorage.getItem("user_profile");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        return parsed.profile || parsed;
+      }
+    } catch (e) {
+      console.warn("Could not read user_profile", e);
+    }
+    return null;
+  });
+
+  const canBorrow = userProfile?.verification_status === "verified";
+
   // 3. Agreement state
   const [isAgreed, setIsAgreed] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -248,7 +264,7 @@ export default function TermsAndConditions() {
   };
 
   const handleSubmitRequest = () => {
-    if (!isAgreed) return;
+    if (!isAgreed || !canBorrow) return;
     console.log("Submit clicked - waiting for backend integration", {
       itemType,
       state: location.state,
@@ -712,6 +728,28 @@ export default function TermsAndConditions() {
             </div>
           </section>
 
+          {/* Verification Status Warning Banner */}
+          {!canBorrow && (
+            <div
+              role="alert"
+              className="w-full mb-4 bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-sm shadow-xs"
+            >
+              <div className="flex items-center gap-2.5">
+                <IconShieldAlert className="w-5 h-5 text-amber-600 shrink-0" />
+                <span>
+                  <strong>Account verification required:</strong> Account verification required to borrow physical equipment. Please verify your ID in Profile.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate("/user/profile")}
+                className="font-semibold text-xs px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white transition-colors shrink-0 cursor-pointer"
+              >
+                Go to Profile
+              </button>
+            </div>
+          )}
+
           {/* ═══════════════════════════════════════
               5. CENTERED BOTTOM ACTION BUTTONS
               ═══════════════════════════════════════ */}
@@ -730,10 +768,10 @@ export default function TermsAndConditions() {
             <button
               type="button"
               id="btn-terms-submit"
-              disabled={!isAgreed}
+              disabled={!isAgreed || !canBorrow}
               onClick={handleSubmitRequest}
               className={`px-8 py-2.5 rounded-xl text-sm font-semibold transition-all select-none ${
-                !isAgreed
+                !isAgreed || !canBorrow
                   ? "bg-[#d3d3d3] text-[#777777] cursor-not-allowed shadow-none"
                   : "bg-[#550000] hover:bg-[#3a0000] text-white shadow-md hover:shadow-lg active:scale-98 cursor-pointer"
               }`}

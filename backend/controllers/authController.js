@@ -239,7 +239,7 @@ export const verifyOtpCode = async (req, res) => {
     // Fetch user profile details for frontend session storage
     const { data: profile } = await supabaseAdmin
       .from('profiles')
-      .select('id, id_number, role, first_name, last_name, college, department')
+      .select('id, id_number, role, first_name, last_name, college, department, verification_status, rejection_reason')
       .eq('id', data.user.id)
       .maybeSingle();
 

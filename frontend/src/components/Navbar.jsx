@@ -1,39 +1,19 @@
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import logo from "../assets/logo.png";
 import "../css/Navbar.css";
 
 /**
- * Navbar — ERAMS shared navigation bar.
- *
- * Props:
- *   links   {Array<{ label, to }>}  Nav link definitions. Defaults to the
- *                                   standard dashboard links.
- *   onLogout  {Function}            Called when Logout is clicked.
- *                                   Defaults to navigating to /login.
- *
- * Usage:
- *   <Navbar />
- *   <Navbar links={[...]} onLogout={myHandler} />
+ * Centered navigation links — including My Profile.
+ * Active state underline automatically activates on the active route.
  */
-
 const DEFAULT_LINKS = [
   { label: "Dashboard",  to: "/user/dashboard" },
-  { label: "My Request", to: "/user/requests"  },
+  { label: "Requests", to: "/user/requests"  },
   { label: "Catalog",    to: "/user/catalog"   },
-  { label: "Profile",    to: "/user/profile"     },
+  { label: "Profile", to: "/user/profile"   },
 ];
 
-export default function Navbar({ links = DEFAULT_LINKS, onLogout }) {
-  const navigate = useNavigate();
-
-  const handleLogout = () => {
-    if (onLogout) {
-      onLogout();
-    } else {
-      navigate("/login");
-    }
-  };
-
+export default function Navbar({ links = DEFAULT_LINKS }) {
   return (
     <nav className="navbar" role="navigation" aria-label="Main navigation">
 
@@ -52,8 +32,7 @@ export default function Navbar({ links = DEFAULT_LINKS, onLogout }) {
         <span className="navbar__brand-name">ERAMS</span>
       </Link>
 
-      {/* ── Navigation Links — absolutely centered so they are always in the
-           middle of the bar regardless of logo/logout widths ── */}
+      {/* ── Navigation Links (Centered: Dashboard, My Request, Catalog, My Profile) ── */}
       <div className="navbar__links-wrap">
         <ul className="navbar__links" role="list">
           {links.map(({ label, to }) => (
@@ -72,16 +51,8 @@ export default function Navbar({ links = DEFAULT_LINKS, onLogout }) {
         </ul>
       </div>
 
-      {/* ── Logout ── */}
-      <button
-        id="btn-logout"
-        type="button"
-        className="navbar__logout"
-        onClick={handleLogout}
-        aria-label="Logout"
-      >
-        Logout
-      </button>
+      {/* ── Empty Spacer to Keep Center Nav Perfectly Centered Against Brand Logo ── */}
+      <div className="w-20 hidden md:block" aria-hidden="true" />
 
     </nav>
   );
