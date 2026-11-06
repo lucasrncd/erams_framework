@@ -282,381 +282,105 @@ function IconFan({ className = "w-6 h-6" }) {
   );
 }
 
+
+
 /* ══════════════════════════════════════════════════════════════
-   MOCK DATA: RESOURCES (Thesis Books & Academic Research)
+   EQUIPMENT ICON MAPPING (resolves DB equipment_name → SVG)
    ══════════════════════════════════════════════════════════════ */
 
-const MOCK_RESOURCES = [
-  {
-    id: "TH-2026-001",
-    title: "Adaptive Autonomous Drone Navigation for Disaster Surveillance",
-    author: "Gabriel Mendoza, Beatrice Alcantara, Kenneth Sy",
-    year: "2026",
-    course: "BSCS",
-    category: "Artificial Intelligence (AI), Machine Learning & Computer Vision",
-    abstract:
-      "This study proposes an autonomous obstacle-avoidance and path-planning system for unmanned aerial vehicles (UAVs) operating in post-disaster terrains. Incorporating reinforcement learning and edge-accelerated LiDAR processing, the platform achieves robust waypoint navigation under zero-GPS conditions with real-time survivor heat-mapping.",
-  },
-  {
-    id: "TH-2025-002",
-    title: "Automated Plant Disease Detection Using Convolutional Neural Networks",
-    author: "Sophia Rodriguez, Ethan Vance, Chloe Mercado",
-    year: "2025",
-    course: "BSCS",
-    category: "Artificial Intelligence (AI), Machine Learning & Computer Vision",
-    abstract:
-      "This study presents an automated, deep learning-based diagnostic system for early detection and classification of foliar diseases in agricultural crops. Utilizing convolutional neural network (CNN) architectures trained on over 15,000 augmented leaf images, the proposed mobile framework achieves a 96.8% classification accuracy across 14 plant conditions. The system features offline inference capabilities and an interactive remediation recommendation module for smallholder farmers, significantly reducing response latency and crop yield loss.",
-  },
-  {
-    id: "TH-2025-003",
-    title: "Blockchain-Based Microgrid Renewable Energy Trading System",
-    author: "Christian David, Monica Lopez, Sean Patrick Tan",
-    year: "2025",
-    course: "BSIT",
-    category: "E-Commerce, Point of Sale (POS) & Online Booking/Service Platforms",
-    abstract:
-      "This project introduces a peer-to-peer renewable energy trading protocol utilizing smart contracts and localized consensus mechanisms. The platform enables solar microgrid owners to auction surplus wattage directly to neighboring facilities with sub-second settlement and zero transaction intermediaries.",
-  },
-  {
-    id: "TH-2024-004",
-    title: "Campus IoT Energy Monitoring and Predictive Power Management System",
-    author: "Marcus Chen, Andrea Del Rosario, Rafael Gomez",
-    year: "2024",
-    course: "BSIT",
-    category: "Internet of Things (IoT), Robotics, Biometrics & Geolocation Systems",
-    abstract:
-      "This research details the design and deployment of an interconnected campus-wide Internet of Things (IoT) sensor mesh to monitor, analyze, and optimize real-time energy consumption across university facilities. Built with ESP32 edge microcontrollers, MQTT publish-subscribe messaging, and time-series analytics pipelines, the system identifies anomalous peak consumption patterns and provides automated HVAC and lighting scheduling, demonstrating an average 18.4% reduction in overall departmental electricity usage.",
-  },
-  {
-    id: "TH-2024-005",
-    title: "Predictive Student Retention Analytics Platform Using Gradient Boosting",
-    author: "Alyssa Nicole Perez, Kevin Morales, Bea Navarro",
-    year: "2024",
-    course: "BSIS",
-    category: "Interactive Media, E-Learning, Game Development & AR/VR",
-    abstract:
-      "Student attrition poses operational and educational challenges for academic institutions. This research develops a prognostic retention analytics platform employing extreme gradient boosting (XGBoost) algorithms on multi-semester academic records, attendance metrics, and socioeconomic indicators. With a receiver operating characteristic (AUC-ROC) score of 0.91, the platform identifies at-risk students before midterm evaluations and provides academic advisors with actionable early intervention triggers.",
-  },
-  {
-    id: "TH-2023-006",
-    title: "Decentralized Academic Credential Verification Framework on Ethereum",
-    author: "Julian Bautista, Kimberly Tan, Joshua Alvarez",
-    year: "2023",
-    course: "BSCS",
-    category: "Management Information Systems (MIS) & Organizational Automation",
-    abstract:
-      "Academic document tampering and fraudulent diploma dissemination present persistent challenges to higher education institutions. This project introduces a decentralized, tamper-proof credential verification system leveraging Ethereum smart contracts and decentralized identifiers (DIDs). The architecture allows universities to cryptographically sign degree certificates while enabling employers to verify student achievements instantly without intermediary fees or single points of failure.",
-  },
-  {
-    id: "TH-2023-007",
-    title: "Healthcare Clinic Patient Flow Optimization and Teleconsultation Portal",
-    author: "Nicole Angela Cruz, Ryan James Diaz, Samantha Lim",
-    year: "2023",
-    course: "BSIS",
-    category: "E-Commerce, Point of Sale (POS) & Online Booking/Service Platforms",
-    abstract:
-      "This investigation details the architecture and evaluation of an integrated clinical triage and telemedicine portal designed for community healthcare centers. By integrating real-time queue simulation and secure WebRTC video consultations, clinic patient waiting intervals were reduced by 42% while sustaining high physician utilization rates.",
-  },
-  {
-    id: "TH-2022-008",
-    title: "Cloud-Native Microservices Architecture for High-Volume Disaster Relief Logistics",
-    author: "Dominic Santos, Patricia Cruz, Liam Gabriel",
-    year: "2022",
-    course: "BSIT",
-    category: "Management Information Systems (MIS) & Organizational Automation",
-    abstract:
-      "Effective disaster response demands resilient, fault-tolerant logistics dispatching capable of handling sudden traffic spikes during emergencies. This study implements a containerized, cloud-native microservices architecture on Kubernetes with Redis caching and asynchronous message queues. Stress testing under simulated 50,000 concurrent requests demonstrated sub-second response times and zero message drop rate, validating the framework's operational reliability during crisis situations.",
-  },
-  {
-    id: "TH-2022-009",
-    title: "Accessible Real-Time Sign Language Translation Using Computer Vision",
-    author: "Elijah Soriano, Janelle Aquino, Miguel Ramos",
-    year: "2022",
-    course: "BSCS",
-    category: "Artificial Intelligence (AI), Machine Learning & Computer Vision",
-    abstract:
-      "This capstone project introduces a real-time vision-based translation pipeline converting American Sign Language (ASL) gestures into audible synthesized speech and textual output. Utilizing MediaPipe holistic hand landmark detection and bidirectional LSTM networks, the system operates at 32 frames per second on commodity webcams, achieving an 89.2% sentence-level recognition rate across 50 conversational everyday phrases.",
-  },
+const EQUIPMENT_ICON_MAP = {
+  "interactive board": IconBoard,
+  "smart tv": IconSmartTV,
+  projector: IconProjector,
+  chair: IconChair,
+  table: IconTable,
+  "hdmi cable": IconCable,
+  "extension cord": IconCord,
+  "electric fan": IconFan,
+  screen: IconScreen,
+};
+
+const CATEGORY_ICON_FALLBACK = {
+  "Audio / Visual": IconProjector,
+  "Audio/Visual": IconProjector,
+  Furniture: IconChair,
+  "Cable & Power": IconCable,
+  "Cables & Power": IconCable,
+};
+
+function resolveEquipmentIcon(equipmentName, category) {
+  const key = (equipmentName || "").toLowerCase();
+  if (EQUIPMENT_ICON_MAP[key]) return EQUIPMENT_ICON_MAP[key];
+  if (category && CATEGORY_ICON_FALLBACK[category]) return CATEGORY_ICON_FALLBACK[category];
+  const catKey = (category || "").toLowerCase().replace(/\s+/g, "");
+  for (const [k, icon] of Object.entries(CATEGORY_ICON_FALLBACK)) {
+    if (k.toLowerCase().replace(/\s+/g, "") === catKey) return icon;
+  }
+  return IconTool;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   EQUIPMENT ORDER
+   ══════════════════════════════════════════════════════════════ */
+
+const EQUIPMENT_ORDER = [
+  'Interactive Board',
+  'Smart TV',
+  'Projector',
+  'Chair',
+  'Table',
+  'HDMI Cable',
+  'Extension Cord',
+  'Electric Fan'
 ];
 
 /* ══════════════════════════════════════════════════════════════
-   MOCK DATA: 9 EQUIPMENT PODS WITH DETAILED MODELS
+   processEquipmentData — groups flat DB rows by equipment_name & sorts
    ══════════════════════════════════════════════════════════════ */
 
-const EQUIPMENT_PODS = [
-  {
-    id: "interactive-board",
-    name: "Interactive Board",
-    category: "Audio/Visual",
-    shortDescription: "Smart interactive presentation touchscreen display with stylus input and digital canvas tools.",
-    fullDescription: "Large-format interactive touchscreen displays engineered for active instructional seminars, defense presentations, and collaborative workshops. Supports 20-point multi-finger touch, dual-stylus input, direct HDMI/Type-C projection, and built-in interactive whiteboard canvas tools.",
-    location: "Multimedia Lab / Audio-Visual Center (AVR-1)",
-    icon: IconBoard,
-    models: [
-      {
-        code: "IB-2026-1",
-        name: "Promethean ActivPanel 75\" 4K Pro",
-        specs: "75\" 4K UHD Ultra-HD, 20-Point Multi-Touch, Stylus Pen, Android & Windows OS compatible, HDMI/USB-C",
-        availableUnits: 1,
-        totalUnits: 1,
-        status: "Available",
-      },
-    ],
-  },
-  {
-    id: "smart-tv",
-    name: "Smart TV",
-    category: "Audio/Visual",
-    shortDescription: "4K ultra-high-definition television display screen for high-clarity presentations and conference viewing.",
-    fullDescription: "High-resolution commercial displays for conference rooms, symposium showcases, and lecture halls. Equipped with wireless screen mirroring, HDMI 2.1 pass-through, and calibrated color accuracy for media-rich demonstrations.",
-    location: "AV Equipment Hub - 3rd Floor",
-    icon: IconSmartTV,
-    models: [
-      {
-        code: "STV-2026-1",
-        name: "Samsung 55\" Crystal UHD 4K (CU7000)",
-        specs: "3840x2160 4K UHD, HDR10+, 3x HDMI, 2x USB, Wireless Screen Mirroring & DeX support",
-        availableUnits: 2,
-        totalUnits: 2,
-        status: "Available",
-      },
-      {
-        code: "STV-2026-2",
-        name: "LG 65\" UHD Commercial Display (UR7800)",
-        specs: "65\" 4K UHD Display, Quad Core 4K Processor, Apple AirPlay 2 & Miracast, HDMI 2.1 eARC",
-        availableUnits: 1,
-        totalUnits: 1,
-        status: "Available",
-      },
-      {
-        code: "STV-2026-3",
-        name: "TCL 43\" Digital Presentation Display (43S450G)",
-        specs: "43\" 4K UHD Google TV, Dolby Audio, Bluetooth 5.0, Chromecast built-in, 3x HDMI",
-        availableUnits: 1,
-        totalUnits: 1,
-        status: "Available",
-      },
-    ],
-  },
-  {
-    id: "projector",
-    name: "Projector",
-    category: "Audio/Visual",
-    shortDescription: "High-definition classroom multimedia digital projectors for lecture halls, defenses, and assemblies.",
-    fullDescription: "High-lumen digital projectors capable of clear imagery under ambient daylight conditions. Suitable for thesis defenses, departmental seminars, and classroom presentations. Includes HDMI and VGA connectivity with remote control.",
-    location: "Equipment Custodian Office (AVR-1)",
-    icon: IconProjector,
-    models: [
-      {
-        code: "PRJ-2026-A",
-        name: "Epson EB-X06 3LCD Multimedia Projector",
-        specs: "3600 Lumens Brightness, XGA (1024x768), 3LCD 3-Chip Technology, 16,000:1 Contrast, HDMI/VGA",
-        availableUnits: 4,
-        totalUnits: 5,
-        status: "Available",
-      },
-      {
-        code: "PRJ-2026-B",
-        name: "ViewSonic PA503W WXGA Projector",
-        specs: "3800 Lumens, WXGA (1280x800), SuperColor Technology, 22,000:1 Contrast, HDMI/VGA Inputs",
-        availableUnits: 2,
-        totalUnits: 2,
-        status: "Available",
-      },
-      {
-        code: "PRJ-2026-C",
-        name: "Acer X1123HP SVGA DLP Projector",
-        specs: "4000 Lumens, SVGA (800x600), Acer BlueLightShield, 20,000:1 Contrast, HDMI/VGA/Composite",
-        availableUnits: 1,
-        totalUnits: 2,
-        status: "Available",
-      },
-    ],
-  },
-  {
-    id: "chair",
-    name: "Chair",
-    category: "Furniture",
-    shortDescription: "Ergonomic stackable chairs for classroom, thesis panel defense, and departmental event seating.",
-    fullDescription: "Standard institutional and event seating inventory. Stackable and lightweight for rapid arrangement during panel evaluations, student conferences, audience seating, and faculty gatherings.",
-    location: "General Logistics Warehouse / Annex Hall",
-    icon: IconChair,
-    models: [
-      {
-        code: "CHR-2026-BLK",
-        name: "Black Ergonomic Mesh Stacking Chair",
-        specs: "Breathable lumbar mesh back, contoured cushioned foam seat, chrome steel frame, integrated armrests",
-        availableUnits: 18,
-        totalUnits: 20,
-        status: "Available",
-      },
-      {
-        code: "CHR-2026-WHT",
-        name: "White Conference Sled Chair",
-        specs: "High-impact polypropylene white shell, sled-base chrome steel legs, non-marking protective floor glides",
-        availableUnits: 24,
-        totalUnits: 25,
-        status: "Available",
-      },
-      {
-        code: "CHR-2026-CRM",
-        name: "Cream Stacking Event Chair",
-        specs: "High-density stackable up to 12 chairs high, padded cream vinyl upholstery, powder-coated steel frame",
-        availableUnits: 35,
-        totalUnits: 40,
-        status: "Available",
-      },
-    ],
-  },
-  {
-    id: "table",
-    name: "Table",
-    category: "Furniture",
-    shortDescription: "Reinforced laboratory workstations and foldable utility conference tables for exhibits and defenses.",
-    fullDescription: "Robust institutional tables suited for computer laboratory equipment, panelist defense seating, workshop hardware layouts, and project exhibits.",
-    location: "General Logistics Warehouse",
-    icon: IconTable,
-    models: [
-      {
-        code: "TBL-2026-LAB",
-        name: "Standard Lab Workstation Table",
-        specs: "150cm x 75cm x 75cm, Chemical-resistant heavy laminate top, dual cable grommets, steel box-beam frame",
-        availableUnits: 8,
-        totalUnits: 10,
-        status: "Available",
-      },
-      {
-        code: "TBL-2026-CNF",
-        name: "Foldable Conference Utility Table",
-        specs: "180cm x 60cm x 74cm, High-density blow-molded polyethylene top, heavy-duty folding steel legs with locking rings",
-        availableUnits: 5,
-        totalUnits: 6,
-        status: "Available",
-      },
-    ],
-  },
-  {
-    id: "hdmi-cable",
-    name: "HDMI Cable",
-    category: "Cables & Power",
-    shortDescription: "High-speed 4K UHD video and audio connection cables across assorted lengths and interface adapters.",
-    fullDescription: "Gold-plated HDMI interconnects certified for high-bandwidth video, audio return channels, and presentation compatibility. Essential for connecting laptops to TVs and digital projectors.",
-    location: "IT Helpdesk & Tool Crib",
-    icon: IconCable,
-    models: [
-      {
-        code: "HDMI-2026-1.5M",
-        name: "HDMI 1.5m 4K High-Speed Cable",
-        specs: "1.5 meters, HDMI 2.0 18Gbps Bandwidth, 4K@60Hz HDR, 24K Gold-Plated Connectors, Nylon Braided",
-        availableUnits: 12,
-        totalUnits: 12,
-        status: "Available",
-      },
-      {
-        code: "HDMI-2026-3M",
-        name: "HDMI 3m 4K Extended Reach Cable",
-        specs: "3.0 meters, HDMI 2.0 4K UHD, Triple-Shielded Oxygen-Free Copper, Molded Strain-Relief Boots",
-        availableUnits: 9,
-        totalUnits: 10,
-        status: "Available",
-      },
-      {
-        code: "HDMI-2026-5M",
-        name: "HDMI 5m High-Speed Long-Run Cable",
-        specs: "5.0 meters, 4K UHD 60Hz, Dual Ferrite Cores for EMI/RFI Noise Suppression, Flexible PVC Jacket",
-        availableUnits: 6,
-        totalUnits: 6,
-        status: "Available",
-      },
-      {
-        code: "HDMI-2026-10M",
-        name: "HDMI 10m Heavy Duty Reel Cable",
-        specs: "10.0 meters, Integrated Active Signal Booster Chipset, Heavy-Duty Armored Sheath for Stage/Auditorium",
-        availableUnits: 3,
-        totalUnits: 3,
-        status: "Available",
-      },
-      {
-        code: "HDMI-2026-USBC",
-        name: "Type-C to HDMI 4K Adapter Cable (2m)",
-        specs: "2.0 meters, USB Type-C (Thunderbolt 3/4 compatible) to HDMI Male, 4K@60Hz Plug-and-Play, Aluminum Shell",
-        availableUnits: 7,
-        totalUnits: 8,
-        status: "Available",
-      },
-    ],
-  },
-  {
-    id: "extension-cord",
-    name: "Extension Cord",
-    category: "Cables & Power",
-    shortDescription: "Heavy-duty grounded multi-gang power reels and surge protectors for defense setups and exhibits.",
-    fullDescription: "Grounded electrical distribution cords with safety shuttered sockets, illuminated power switches, and heavy gauge copper wiring to safely power multiple computers, projectors, and fans.",
-    location: "IT Helpdesk & Tool Crib",
-    icon: IconCord,
-    models: [
-      {
-        code: "EXT-2026-3G",
-        name: "3-Gang 3m Universal Extension Strip",
-        specs: "3 Universal Grounded Outlets, 3-Meter Cord, 10A / 2500W Max, Individual Illuminated Safety Switches",
-        availableUnits: 10,
-        totalUnits: 12,
-        status: "Available",
-      },
-      {
-        code: "EXT-2026-4G",
-        name: "4-Gang 5m Heavy Duty Wheel Reel",
-        specs: "4 Universal Grounded Sockets, 5-Meter Heavy-Gauge Cord, Resettable Thermal Breaker, High-Impact Reel Frame",
-        availableUnits: 6,
-        totalUnits: 8,
-        status: "Available",
-      },
-      {
-        code: "EXT-2026-6G",
-        name: "6-Gang Surge Protector Power Strip",
-        specs: "6 Grounded Outlets + 2 USB-A Charging Ports, 1050 Joules Surge Protection, Overload Switch, 3m Cable",
-        availableUnits: 4,
-        totalUnits: 5,
-        status: "Available",
-      },
-    ],
-  },
-  {
-    id: "electric-fan",
-    name: "Electric Fan",
-    category: "Furniture",
-    shortDescription: "High-velocity multi-speed oscillating floor, wall, and circulator fans for event climate control.",
-    fullDescription: "Heavy-duty electric cooling fans designed to maintain comfortable air circulation during campus events, project exhibitions, and large lecture assemblies.",
-    location: "General Logistics Warehouse",
-    icon: IconFan,
-    models: [
-      {
-        code: "EF-2026-IND",
-        name: "Industrial Stand Fan 18\"",
-        specs: "18-inch Precision Aluminum Blades, 3-Speed Rotary Control, 90° Wide Oscillation, Height-Adjustable Heavy Steel Pole",
-        availableUnits: 7,
-        totalUnits: 8,
-        status: "Available",
-      },
-      {
-        code: "EF-2026-WAL",
-        name: "Wall-Mounted Oscillating Fan 16\"",
-        specs: "16-inch Aerodynamic Blades, Dual Pull-String Speed & Oscillation Control, Thermal Fuse Motor Safety",
-        availableUnits: 4,
-        totalUnits: 4,
-        status: "Available",
-      },
-      {
-        code: "EF-2026-DSK",
-        name: "Desk Turbo Air Circulator 12\"",
-        specs: "12-inch Deep-Pitch Aerodynamic Grill, 3-Speed Quiet Induction Motor, 90° Vertical Tilt Head",
-        availableUnits: 5,
-        totalUnits: 6,
-        status: "Available",
-      },
-    ],
-  },
-];
+const processEquipmentData = (rows) => {
+  const map = new Map();
+
+  rows.forEach((row) => {
+    const name = row.equipment_name?.trim();
+    if (!name) return;
+
+    if (!map.has(name)) {
+      map.set(name, {
+        equipment_name: name,
+        description: row.description || '',
+        category: row.category || 'General',
+        models: []
+      });
+    }
+
+    map.get(name).models.push({
+      equipment_id: row.equipment_id,
+      model_code: row.model_code,
+      model_name: row.model_name,
+      specification: row.specification,
+      available_quantity: row.available_quantity ?? row.max_quantity ?? 0
+    });
+  });
+
+  return Array.from(map.values())
+    .map((item) => ({
+      ...item,
+      totalQuantity: item.models.reduce((sum, m) => sum + (Number(m.available_quantity) || 0), 0)
+    }))
+    .sort((a, b) => {
+      const idxA = EQUIPMENT_ORDER.findIndex(
+        (o) => o.toLowerCase() === (a.equipment_name || '').toLowerCase()
+      );
+      const idxB = EQUIPMENT_ORDER.findIndex(
+        (o) => o.toLowerCase() === (b.equipment_name || '').toLowerCase()
+      );
+      if (idxA === -1 && idxB === -1) return a.equipment_name.localeCompare(b.equipment_name);
+      if (idxA === -1) return 1;
+      if (idxB === -1) return -1;
+      return idxA - idxB;
+    });
+};
 
 /* ══════════════════════════════════════════════════════════════
    BADGE COMPONENTS
@@ -664,7 +388,7 @@ const EQUIPMENT_PODS = [
 
 function CategoryBadge({ category, full = false }) {
   const label = full
-    ? (getCategory(category)?.full || category)
+    ? getCategory(category)?.full || category
     : getCategoryBadge(category);
   return (
     <span
@@ -689,13 +413,43 @@ function CourseBadge({ course }) {
    MAIN CATALOG COMPONENT
    ══════════════════════════════════════════════════════════════ */
 
+/* ══════════════════════════════════════════════════════════════
+   MODULE-LEVEL IN-MEMORY CACHE (persists across tab navigation)
+   ══════════════════════════════════════════════════════════════ */
+
+let cachedResources = null;
+let cachedEquipments = null;
+let lastResourcesFetchTime = 0;
+let lastEquipmentsFetchTime = 0;
+const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes cache lifetime
+
 export default function Catalog() {
   // Active view: 'resources' | 'equipments'
   const [activeTab, setActiveTab] = useState("resources");
 
-  // Modal states
+  // Live state, loading, and connection status
+  const [resources, setResources] = useState(() => cachedResources || []);
+  const [isLoadingResources, setIsLoadingResources] = useState(() => !cachedResources);
+  const [isResourceBackendOff, setIsResourceBackendOff] = useState(false);
+
+  // Filters & Search
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCourse, setSelectedCourse] = useState("All Courses");
+  const [selectedYear, setSelectedYear] = useState("All Years");
+  const [selectedCategory, setSelectedCategory] = useState("All Categories");
+  const [titleSort, setTitleSort] = useState("A to Z");
+  const [yearSort, setYearSort] = useState("Newest");
+  const [activeSortType, setActiveSortType] = useState("title");
+
+  // Modal & Pagination
   const [selectedResource, setSelectedResource] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+
+  // Equipment Modal state
   const [selectedEquipment, setSelectedEquipment] = useState(null);
+
+  const closeModal = () => setSelectedResource(null);
 
   // Close modals with Escape key & disable body scroll
   useEffect(() => {
@@ -719,113 +473,264 @@ export default function Catalog() {
     };
   }, [selectedResource, selectedEquipment]);
 
-  // ── Resource filters ──
-  const [resourceSearch, setResourceSearch] = useState("");
-  const [resourceCourse, setResourceCourse] = useState("All Courses");
-  const [resourceYear, setResourceYear] = useState("All Years");
-  const [resourceCategory, setResourceCategory] = useState("All Categories");
-  const [resourceSort, setResourceSort] = useState("title-asc");
+  // Fetch real resource data from backend on mount (with module-level TTL cache)
+  useEffect(() => {
+    let cancelled = false;
+    const now = Date.now();
 
-  // Years 2022 to 2026
-  const availableYears = ["2026", "2025", "2024", "2023", "2022"];
-  const availableCourses = ["BSCS", "BSIT", "BSIS"];
+    // Use cache if still fresh
+    if (cachedResources && now - lastResourcesFetchTime < CACHE_DURATION) {
+      setResources(cachedResources);
+      setIsLoadingResources(false);
+      setIsResourceBackendOff(false);
+      return;
+    }
+
+    const fetchResources = async () => {
+      setIsLoadingResources(true);
+      try {
+        let res;
+        try {
+          res = await fetch("http://localhost:5000/api/resources");
+        } catch {
+          res = await fetch("/api/resources");
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const result = await res.json();
+        if (!cancelled) {
+          if (result.success && Array.isArray(result.data)) {
+            cachedResources = result.data;
+            lastResourcesFetchTime = Date.now();
+            setResources(result.data);
+            setIsResourceBackendOff(false);
+          } else {
+            throw new Error(result.error || "Failed to load learning resources");
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setIsResourceBackendOff(true);
+          setResources([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingResources(false);
+        }
+      }
+    };
+
+    fetchResources();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Available Filter Options
+  const availableYears = useMemo(() => {
+    const yearsSet = new Set(["2026", "2025", "2024", "2023", "2022"]);
+    resources.forEach((r) => {
+      if (r.year) yearsSet.add(String(r.year));
+    });
+    return Array.from(yearsSet).sort((a, b) => Number(b) - Number(a));
+  }, [resources]);
+
+  const availableCourses = useMemo(() => {
+    const courseSet = new Set(["BSCS", "BSIT", "BSIS"]);
+    resources.forEach((r) => {
+      if (r.course) courseSet.add(r.course);
+    });
+    return Array.from(courseSet);
+  }, [resources]);
 
   const availableCategories = RESOURCE_CATEGORIES;
 
-  // Filtered & Sorted resources
-  const filteredResources = useMemo(() => {
-    let list = MOCK_RESOURCES.filter((res) => {
-      if (resourceCourse !== "All Courses" && res.course !== resourceCourse) {
-        return false;
-      }
-      if (resourceYear !== "All Years" && res.year !== resourceYear) {
-        return false;
-      }
-      if (
-        resourceCategory !== "All Categories" &&
-        !matchesCategory(res.category, resourceCategory)
-      ) {
-        return false;
-      }
-      if (resourceSearch.trim() !== "") {
-        const query = resourceSearch.toLowerCase();
-        const matchTitle = res.title.toLowerCase().includes(query);
-        const matchAuthor = res.author.toLowerCase().includes(query);
-        const matchId = res.id.toLowerCase().includes(query);
-        const matchCourse = res.course.toLowerCase().includes(query);
-        const matchCategory =
-          (res.category || "").toLowerCase().includes(query) ||
-          (getCategoryBadge(res.category) || "").toLowerCase().includes(query);
-        if (
-          !matchTitle &&
-          !matchAuthor &&
-          !matchId &&
-          !matchCourse &&
-          !matchCategory
-        ) {
-          return false;
-        }
-      }
-      return true;
+  // 1. Filtered and Sorted Resources (Executes strictly BEFORE pagination)
+  const processedResources = useMemo(() => {
+    if (!Array.isArray(resources)) return [];
+
+    // Step 1: Filter
+    const filtered = resources.filter((item) => {
+      // Search query: check title, authors, resource_code, course, category
+      const query = searchQuery.trim().toLowerCase();
+      const matchesSearch =
+        !query ||
+        (item.title && item.title.toLowerCase().includes(query)) ||
+        (item.authors && item.authors.toLowerCase().includes(query)) ||
+        (item.author && item.author.toLowerCase().includes(query)) ||
+        (item.resource_code && item.resource_code.toLowerCase().includes(query)) ||
+        (item.course && item.course.toLowerCase().includes(query)) ||
+        (item.category && item.category.toLowerCase().includes(query));
+
+      // Course filter
+      const matchesCourse =
+        selectedCourse === "All Courses" ||
+        !selectedCourse ||
+        (item.course && item.course.trim().toLowerCase() === selectedCourse.trim().toLowerCase());
+
+      // Year filter (from the Year dropdown)
+      const matchesYear =
+        selectedYear === "All Years" ||
+        !selectedYear ||
+        String(item.year).trim() === String(selectedYear).trim();
+
+      // Category filter (match full name or shortened text)
+      const isCategoryMatch =
+        selectedCategory === "All Categories" ||
+        !selectedCategory ||
+        (item.category && item.category.trim().toLowerCase() === selectedCategory.trim().toLowerCase()) ||
+        matchesCategory(item.category, selectedCategory);
+
+      return matchesSearch && matchesCourse && matchesYear && isCategoryMatch;
     });
 
-    list = [...list].sort((a, b) => {
-      if (resourceSort === "title-asc") return a.title.localeCompare(b.title);
-      if (resourceSort === "title-desc") return b.title.localeCompare(a.title);
-      if (resourceSort === "year-asc") return Number(a.year) - Number(b.year);
-      if (resourceSort === "year-desc") return Number(b.year) - Number(a.year);
+    // Step 2: Sort the FULL filtered array
+    return filtered.sort((a, b) => {
+      // If Title sort is active
+      if (activeSortType === "title" || (titleSort && !yearSort)) {
+        const cleanTitle = (str) =>
+          (str || "").replace(/^[^a-zA-Z0-9]+/, "").trim() || (str || "").trim();
+        const titleA = cleanTitle(a.title);
+        const titleB = cleanTitle(b.title);
+
+        if (titleSort === "Z to A") {
+          const diff = titleB.localeCompare(titleA, undefined, { sensitivity: "base" });
+          if (diff !== 0) return diff;
+        } else {
+          const diff = titleA.localeCompare(titleB, undefined, { sensitivity: "base" });
+          if (diff !== 0) return diff;
+        }
+        return (Number(b.year) || 0) - (Number(a.year) || 0);
+      }
+
+      // If Year sort is active
+      if (activeSortType === "year" || (yearSort && !titleSort)) {
+        const yearA = Number(a.year) || 0;
+        const yearB = Number(b.year) || 0;
+
+        if (yearSort === "Oldest") {
+          const diff = yearA - yearB;
+          if (diff !== 0) return diff;
+        } else {
+          const diff = yearB - yearA; // Newest first
+          if (diff !== 0) return diff;
+        }
+        const cleanTitle = (str) =>
+          (str || "").replace(/^[^a-zA-Z0-9]+/, "").trim() || (str || "").trim();
+        return cleanTitle(a.title).localeCompare(cleanTitle(b.title), undefined, { sensitivity: "base" });
+      }
+
       return 0;
     });
-
-    return list;
   }, [
-    resourceSearch,
-    resourceCourse,
-    resourceYear,
-    resourceCategory,
-    resourceSort,
+    resources,
+    searchQuery,
+    selectedCourse,
+    selectedYear,
+    selectedCategory,
+    activeSortType,
+    titleSort,
+    yearSort,
   ]);
 
-  // ── Resource Pagination States ──
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10); // Options: 5, 10, 15, 20
+  // Backward compatibility alias
+  const filteredResources = processedResources;
 
-  // Filter Reset Safety: Reset currentPage back to 1 when search or filters change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [
-    resourceSearch,
-    resourceCourse,
-    resourceYear,
-    resourceCategory,
-    resourceSort,
-  ]);
-
-  const totalRecords = filteredResources.length;
+  // Step 3: Paginate strictly AFTER sorting
+  const totalRecords = processedResources.length;
   const totalPages = Math.ceil(totalRecords / itemsPerPage) || 1;
 
   // Derive slice for the table body
   const paginatedResources = useMemo(() => {
     const validCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
     const startIndex = (validCurrentPage - 1) * itemsPerPage;
-    return filteredResources.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredResources, currentPage, itemsPerPage, totalPages]);
+    return processedResources.slice(startIndex, startIndex + itemsPerPage);
+  }, [processedResources, currentPage, itemsPerPage, totalPages]);
+
+  // Reset currentPage back to 1 whenever any filter or sort change occurs
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    searchQuery,
+    selectedCourse,
+    selectedYear,
+    selectedCategory,
+    activeSortType,
+    titleSort,
+    yearSort,
+  ]);
 
   const handleResetResourceFilters = () => {
-    setResourceSearch("");
-    setResourceCourse("All Courses");
-    setResourceYear("All Years");
-    setResourceCategory("All Categories");
-    setResourceSort("title-asc");
+    setSearchQuery("");
+    setSelectedCourse("All Courses");
+    setSelectedYear("All Years");
+    setSelectedCategory("All Categories");
+    setTitleSort("A to Z");
+    setYearSort("Newest");
+    setActiveSortType("title");
     setCurrentPage(1);
   };
 
   const isResourceFiltered =
-    resourceCourse !== "All Courses" ||
-    resourceYear !== "All Years" ||
-    resourceCategory !== "All Categories" ||
-    resourceSort !== "title-asc" ||
-    resourceSearch.trim() !== "";
+    selectedCourse !== "All Courses" ||
+    selectedYear !== "All Years" ||
+    selectedCategory !== "All Categories" ||
+    activeSortType !== "title" ||
+    titleSort !== "A to Z" ||
+    yearSort !== "Newest" ||
+    searchQuery.trim() !== "";
+
+  // ── Equipment API state ──
+  const [equipments, setEquipments] = useState(() => cachedEquipments || []);
+  const [isEquipmentBackendOff, setIsEquipmentBackendOff] = useState(false);
+  const [isEquipmentLoading, setIsEquipmentLoading] = useState(() => !cachedEquipments);
+
+  // Fetch equipment data from the Express backend on mount (with module-level TTL cache)
+  useEffect(() => {
+    let cancelled = false;
+    const now = Date.now();
+
+    // Use cache if still fresh
+    if (cachedEquipments && now - lastEquipmentsFetchTime < CACHE_DURATION) {
+      setEquipments(cachedEquipments);
+      setIsEquipmentLoading(false);
+      setIsEquipmentBackendOff(false);
+      return;
+    }
+
+    const fetchEquipments = async () => {
+      setIsEquipmentLoading(true);
+      try {
+        let res;
+        try {
+          res = await fetch("http://localhost:5000/api/equipments");
+        } catch {
+          res = await fetch("/api/equipments");
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        if (!cancelled) {
+          if (json.success && Array.isArray(json.data)) {
+            const processed = processEquipmentData(json.data);
+            cachedEquipments = processed;
+            lastEquipmentsFetchTime = Date.now();
+            setEquipments(processed);
+            setIsEquipmentBackendOff(false);
+          } else {
+            throw new Error(json.error || "Unexpected response");
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setIsEquipmentBackendOff(true);
+          setEquipments([]);
+        }
+      } finally {
+        if (!cancelled) setIsEquipmentLoading(false);
+      }
+    };
+    fetchEquipments();
+    return () => { cancelled = true; };
+  }, []);
 
   // ── Equipment filters ──
   const [equipmentSearch, setEquipmentSearch] = useState("");
@@ -833,53 +738,49 @@ export default function Catalog() {
 
   const equipmentCategories = [
     "All",
-    "Audio/Visual",
+    "Audio / Visual",
     "Furniture",
-    "Cables & Power",
+    "Cable & Power",
   ];
 
-  // Filtered equipment pods
+  // Filtered equipment groups
   const filteredEquipments = useMemo(() => {
-    return EQUIPMENT_PODS.filter((pod) => {
+    return equipments.filter((item) => {
       // Category tag filter
-      if (equipmentFilterTag === "Audio/Visual" && pod.category !== "Audio/Visual") {
-        return false;
-      }
-      if (equipmentFilterTag === "Furniture" && pod.category !== "Furniture") {
-        return false;
-      }
-      if (equipmentFilterTag === "Cables & Power" && pod.category !== "Cables & Power") {
-        return false;
+      if (equipmentFilterTag !== "All") {
+        const itemCat = (item.category || "").trim().toLowerCase();
+        const filterCat = equipmentFilterTag.trim().toLowerCase();
+        const normalizeCat = (str) =>
+          str.replace(/\s+/g, "").replace(/cables/g, "cable");
+        if (
+          itemCat !== filterCat &&
+          normalizeCat(itemCat) !== normalizeCat(filterCat)
+        ) {
+          return false;
+        }
       }
 
       // Search query filter (matches name, description, category, model codes & specs)
       if (equipmentSearch.trim() !== "") {
         const query = equipmentSearch.toLowerCase();
-        const matchName = pod.name.toLowerCase().includes(query);
-        const matchCategory = pod.category.toLowerCase().includes(query);
-        const matchShortDesc = pod.shortDescription.toLowerCase().includes(query);
-        const matchFullDesc = pod.fullDescription.toLowerCase().includes(query);
-        const matchModels = pod.models.some(
+        const matchName = item.equipment_name.toLowerCase().includes(query);
+        const matchCategory = (item.category || "").toLowerCase().includes(query);
+        const matchDesc = (item.description || "").toLowerCase().includes(query);
+        const matchModels = item.models.some(
           (m) =>
-            m.code.toLowerCase().includes(query) ||
-            m.name.toLowerCase().includes(query) ||
-            m.specs.toLowerCase().includes(query)
+            (m.model_code || "").toLowerCase().includes(query) ||
+            (m.model_name || "").toLowerCase().includes(query) ||
+            (m.specification || "").toLowerCase().includes(query),
         );
 
-        if (
-          !matchName &&
-          !matchCategory &&
-          !matchShortDesc &&
-          !matchFullDesc &&
-          !matchModels
-        ) {
+        if (!matchName && !matchCategory && !matchDesc && !matchModels) {
           return false;
         }
       }
 
       return true;
     });
-  }, [equipmentSearch, equipmentFilterTag]);
+  }, [equipments, equipmentSearch, equipmentFilterTag]);
 
   const handleResetEquipmentFilters = () => {
     setEquipmentSearch("");
@@ -897,7 +798,6 @@ export default function Catalog() {
           MAIN CONTENT CONTAINER
           ═══════════════════════════════════════ */}
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6">
-
         {/* ─────────────────────────────────────
             B. HEADER BANNER + VIEW SWITCHER
             Contains title on the left and Switch (res/equip) on the right
@@ -915,7 +815,8 @@ export default function Catalog() {
               Catalog
             </h1>
             <p className="text-sm text-[#666666] mt-1 font-normal m-0 leading-relaxed">
-              Explore available academic thesis books, research resources, and instructional equipment.
+              Explore available academic thesis books, research resources, and
+              instructional equipment.
             </p>
           </div>
 
@@ -945,7 +846,7 @@ export default function Catalog() {
                     : "bg-white text-[#666666] border border-[#d3d3d3]"
                 }`}
               >
-                {MOCK_RESOURCES.length}
+                {isResourceBackendOff ? "0" : resources.length}
               </span>
             </button>
 
@@ -969,7 +870,7 @@ export default function Catalog() {
                     : "bg-white text-[#666666] border border-[#d3d3d3]"
                 }`}
               >
-                {EQUIPMENT_PODS.length}
+                {isEquipmentBackendOff ? "0" : equipments.length}
               </span>
             </button>
           </div>
@@ -979,95 +880,103 @@ export default function Catalog() {
             VIEW 1: RESOURCES (Thesis Books & Papers)
             ───────────────────────────────────── */}
         {activeTab === "resources" && (
-          <section className="flex flex-col gap-5" aria-label="Resources Catalog Section">
+          <section
+            className="flex flex-col gap-5"
+            aria-label="Resources Catalog Section"
+          >
             {/* Filter & Sort Bar (Compact Horizontal Alignment) */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white rounded-2xl border border-[#d3d3d3] p-3.5 sm:p-4 shadow-sm">
               {/* Filter Dropdowns */}
-              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-                {/* Course Dropdown */}
-                <div className="flex items-center gap-1.5">
-                  <label
-                    htmlFor="filter-course"
-                    className="text-xs font-semibold text-[#666666]"
-                  >
-                    Course:
-                  </label>
+              <div className="flex flex-wrap items-center gap-3">
+                {/* 1. Course Filter */}
+                <div className="flex items-center gap-1.5 text-xs text-[#666666]">
+                  <label htmlFor="course-filter" className="font-medium">Course:</label>
                   <select
-                    id="filter-course"
-                    value={resourceCourse}
-                    onChange={(e) => setResourceCourse(e.target.value)}
-                    className="border border-[#d3d3d3] rounded-xl px-2.5 py-1.5 text-xs bg-[#f7f3f3] text-[#222222] font-medium focus:ring-2 focus:ring-[#a12f2f] focus:outline-none cursor-pointer"
-                    aria-label="Filter by course"
+                    id="course-filter"
+                    value={selectedCourse}
+                    onChange={(e) => { setSelectedCourse(e.target.value); setCurrentPage(1); }}
+                    className="border border-[#d3d3d3] rounded-full px-3 py-1.5 text-xs bg-white text-[#222222] focus:outline-none focus:border-[#550000] cursor-pointer"
                   >
                     <option value="All Courses">All Courses</option>
                     {availableCourses.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
+                      <option key={c} value={c}>{c}</option>
                     ))}
                   </select>
                 </div>
 
-                {/* Year Dropdown */}
-                <div className="flex items-center gap-1.5">
-                  <label
-                    htmlFor="filter-year"
-                    className="text-xs font-semibold text-[#666666]"
-                  >
-                    Year:
-                  </label>
+                {/* 2. Publication Year Filter */}
+                <div className="flex items-center gap-1.5 text-xs text-[#666666]">
+                  <label htmlFor="year-filter" className="font-medium">Year:</label>
                   <select
-                    id="filter-year"
-                    value={resourceYear}
-                    onChange={(e) => setResourceYear(e.target.value)}
-                    className="border border-[#d3d3d3] rounded-xl px-2.5 py-1.5 text-xs bg-[#f7f3f3] text-[#222222] font-medium focus:ring-2 focus:ring-[#a12f2f] focus:outline-none cursor-pointer"
-                    aria-label="Filter by publication year"
+                    id="year-filter"
+                    value={selectedYear}
+                    onChange={(e) => { setSelectedYear(e.target.value); setCurrentPage(1); }}
+                    className="border border-[#d3d3d3] rounded-full px-3 py-1.5 text-xs bg-white text-[#222222] focus:outline-none focus:border-[#550000] cursor-pointer"
                   >
                     <option value="All Years">All Years</option>
                     {availableYears.map((yr) => (
-                      <option key={yr} value={yr}>
-                        {yr}
-                      </option>
+                      <option key={yr} value={yr}>{yr}</option>
                     ))}
                   </select>
                 </div>
 
-                {/* Category Dropdown (Compact short label when selected, full titles in dropdown) */}
-                <div className="flex items-center gap-1.5">
-                  <label
-                    htmlFor="filter-category"
-                    className="text-xs font-semibold text-[#666666]"
+                {/* 3. Category Filter */}
+                <div className="flex items-center gap-1.5 text-xs text-[#666666]">
+                  <label htmlFor="category-filter" className="font-medium">Category:</label>
+                  <select
+                    id="category-filter"
+                    value={selectedCategory}
+                    onChange={(e) => { setSelectedCategory(e.target.value); setCurrentPage(1); }}
+                    className="border border-[#d3d3d3] rounded-full px-3 py-1.5 text-xs bg-white text-[#222222] focus:outline-none focus:border-[#550000] cursor-pointer"
                   >
-                    Category:
-                  </label>
-                  <CategoryDropdown
-                    id="filter-category"
-                    value={resourceCategory}
-                    onChange={(val) => setResourceCategory(val)}
-                    isFilter={true}
-                    variant="filter-rounded"
-                  />
+                    <option value="All Categories">All Categories</option>
+                    <option value="AI / ML & Vision">AI / ML & Vision</option>
+                    <option value="MIS & Automation">MIS & Automation</option>
+                    <option value="E-Commerce & POS">E-Commerce & POS</option>
+                    <option value="IoT & Robotics">IoT & Robotics</option>
+                    <option value="Media & AR/VR">Media & AR/VR</option>
+                  </select>
                 </div>
 
-                {/* Sort By Dropdown */}
-                <div className="flex items-center gap-1.5">
-                  <label
-                    htmlFor="filter-sort"
-                    className="text-xs font-semibold text-[#666666]"
-                  >
-                    Sort By:
-                  </label>
+                {/* 4. Sort by Group with Divider */}
+                <div className="flex items-center gap-2 text-xs text-[#666666]">
+                  <span className="font-medium">Sort by:</span>
+
+                  {/* Title Sort */}
                   <select
-                    id="filter-sort"
-                    value={resourceSort}
-                    onChange={(e) => setResourceSort(e.target.value)}
-                    className="border border-[#d3d3d3] rounded-xl px-2.5 py-1.5 text-xs bg-[#f7f3f3] text-[#222222] font-medium focus:ring-2 focus:ring-[#a12f2f] focus:outline-none cursor-pointer"
-                    aria-label="Sort resources"
+                    id="title-sort"
+                    value={titleSort}
+                    onChange={(e) => {
+                      setTitleSort(e.target.value);
+                      setActiveSortType('title');
+                      setCurrentPage(1);
+                    }}
+                    className={`border rounded-full px-3 py-1.5 text-xs bg-white cursor-pointer focus:outline-none ${
+                      activeSortType === 'title' ? 'border-[#550000] text-[#550000] font-semibold' : 'border-[#d3d3d3] text-[#222222]'
+                    }`}
                   >
-                    <option value="title-asc">Title: A to Z</option>
-                    <option value="title-desc">Title: Z to A</option>
-                    <option value="year-asc">Year: Oldest to Latest</option>
-                    <option value="year-desc">Year: Latest to Oldest</option>
+                    <option value="A to Z">A to Z</option>
+                    <option value="Z to A">Z to A</option>
+                  </select>
+
+                  {/* Divider */}
+                  <span className="text-[#d3d3d3] font-light">|</span>
+
+                  {/* Year Sort */}
+                  <select
+                    id="year-sort"
+                    value={yearSort}
+                    onChange={(e) => {
+                      setYearSort(e.target.value);
+                      setActiveSortType('year');
+                      setCurrentPage(1);
+                    }}
+                    className={`border rounded-full px-3 py-1.5 text-xs bg-white cursor-pointer focus:outline-none ${
+                      activeSortType === 'year' ? 'border-[#550000] text-[#550000] font-semibold' : 'border-[#d3d3d3] text-[#222222]'
+                    }`}
+                  >
+                    <option value="Newest">Newest</option>
+                    <option value="Oldest">Oldest</option>
                   </select>
                 </div>
               </div>
@@ -1077,8 +986,8 @@ export default function Catalog() {
                 <input
                   id="resource-search-input"
                   type="text"
-                  value={resourceSearch}
-                  onChange={(e) => setResourceSearch(e.target.value)}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search by title, author, or Code..."
                   className="w-full border border-[#d3d3d3] rounded-xl pl-9 pr-9 py-2 text-xs sm:text-sm bg-white text-[#222222] placeholder-gray-400 focus:ring-2 focus:ring-[#a12f2f] focus:outline-none transition-all"
                   aria-label="Search resources"
@@ -1086,10 +995,10 @@ export default function Catalog() {
                 <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
                   <IconSearch />
                 </div>
-                {resourceSearch && (
+                {searchQuery && (
                   <button
                     type="button"
-                    onClick={() => setResourceSearch("")}
+                    onClick={() => setSearchQuery("")}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer p-0.5"
                     aria-label="Clear search text"
                   >
@@ -1100,207 +1009,250 @@ export default function Catalog() {
             </div>
 
             {/* Sub-bar: Results Count Indicator */}
-            <div className="flex items-center justify-between text-xs text-[#666666] px-1">
-              <span>
-                Showing <strong className="text-[#222222]">{filteredResources.length}</strong> of {MOCK_RESOURCES.length} resources
+            {!isResourceBackendOff && !isLoadingResources && (
+              <div className="flex items-center justify-between text-xs text-[#666666] px-1">
+                <span>
+                  Showing{" "}
+                  <strong className="text-[#222222]">
+                    {filteredResources.length}
+                  </strong>{" "}
+                  of {resources.length} resources
+                  {isResourceFiltered && (
+                    <span className="ml-1 text-[#550000] font-semibold">
+                      (Filtered)
+                    </span>
+                  )}
+                </span>
                 {isResourceFiltered && (
-                  <span className="ml-1 text-[#550000] font-semibold">(Filtered)</span>
+                  <button
+                    type="button"
+                    onClick={handleResetResourceFilters}
+                    className="font-semibold text-[#550000] hover:text-[#a12f2f] underline cursor-pointer"
+                  >
+                    Reset all filters
+                  </button>
                 )}
-              </span>
-              {isResourceFiltered && (
-                <button
-                  type="button"
-                  onClick={handleResetResourceFilters}
-                  className="font-semibold text-[#550000] hover:text-[#a12f2f] underline cursor-pointer"
-                >
-                  Reset all filters
-                </button>
-              )}
-            </div>
+              </div>
+            )}
 
-            {/* Resources Table Card */}
-            <div className="bg-white rounded-2xl border border-[#d3d3d3] shadow-sm overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse min-w-[850px]">
-                  <thead>
-                    <tr className="bg-[#3a0000] text-white uppercase text-xs font-semibold tracking-wider border-b border-[#3a0000]">
-                      <th scope="col" className="px-5 py-3.5 w-28">
-                        CODE
-                      </th>
-                      <th scope="col" className="px-5 py-3.5">
-                        Title &amp; Author
-                      </th>
-                      <th scope="col" className="px-5 py-3.5 text-center w-24">
-                        Year
-                      </th>
-                      <th scope="col" className="px-5 py-3.5 text-center w-24">
-                        Course
-                      </th>
-                      <th scope="col" className="px-5 py-3.5 w-36">
-                        Category
-                      </th>
-                      <th scope="col" className="px-5 py-3.5 text-center w-36">
-                        Action
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#f0f0f0]">
-                    {paginatedResources.length > 0 ? (
-                      paginatedResources.map((res) => (
-                        <tr
-                          key={res.id}
-                          className="border-b border-[#f0f0f0] hover:bg-[#faf8f8] transition-colors"
-                        >
-                          <td className="px-5 py-4 text-sm font-semibold text-[#550000] whitespace-nowrap align-top">
-                            {res.id}
-                          </td>
-                          <td className="px-5 py-4 align-top">
-                            <div className="font-semibold text-[#222222] text-sm leading-snug">
-                              {res.title}
+            {/* Offline Fallback State (Strict Condition) */}
+            {isResourceBackendOff ? (
+              <div className="flex justify-center items-center py-20">
+                <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-red-50 border border-red-200 text-red-700 text-sm font-semibold shadow-xs">
+                  <span>⚠️ Cannot retrieve learning resources. Server connection offline.</span>
+                </div>
+              </div>
+            ) : isLoadingResources ? (
+              <div className="flex justify-center items-center py-20">
+                <div className="flex flex-col items-center gap-3">
+                  <div className="w-8 h-8 border-3 border-[#550000] border-t-transparent rounded-full animate-spin" />
+                  <span className="text-sm text-[#666666] font-medium">Loading learning resources…</span>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-white rounded-2xl border border-[#d3d3d3] shadow-sm overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse min-w-[850px]">
+                    <thead>
+                      <tr className="bg-[#3a0000] text-white uppercase text-xs font-semibold tracking-wider border-b border-[#3a0000]">
+                        <th scope="col" className="px-5 py-3.5 w-28">
+                          CODE
+                        </th>
+                        <th scope="col" className="px-5 py-3.5">
+                          Title &amp; Author
+                        </th>
+                        <th scope="col" className="px-5 py-3.5 text-center w-24">
+                          Year
+                        </th>
+                        <th scope="col" className="px-5 py-3.5 text-center w-24">
+                          Course
+                        </th>
+                        <th scope="col" className="px-5 py-3.5 w-36">
+                          Category
+                        </th>
+                        <th scope="col" className="px-5 py-3.5 text-center w-36">
+                          Action
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#f0f0f0]">
+                      {paginatedResources.length > 0 ? (
+                        paginatedResources.map((res) => (
+                          <tr
+                            key={res.resource_id || res.id || res.resource_code}
+                            className="border-b border-[#f0f0f0] hover:bg-[#faf8f8] transition-colors"
+                          >
+                            <td className="px-5 py-4 text-sm font-semibold text-[#550000] whitespace-nowrap align-top">
+                              {res.resource_code || res.id}
+                            </td>
+                            <td className="px-5 py-4 align-top">
+                              <div className="font-semibold text-[#222222] text-sm leading-snug">
+                                {res.title}
+                              </div>
+                              <div className="text-xs text-[#666666] mt-1 font-normal">
+                                {res.authors || res.author}
+                              </div>
+                            </td>
+                            <td className="px-5 py-4 text-sm text-center text-[#222222] whitespace-nowrap align-top">
+                              {res.year}
+                            </td>
+                            <td className="px-5 py-4 text-center align-top">
+                              <CourseBadge course={res.course} />
+                            </td>
+                            <td className="px-5 py-4 align-top">
+                              <CategoryBadge category={res.category} />
+                            </td>
+                            <td className="px-5 py-4 text-center whitespace-nowrap align-top">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedResource(res)}
+                                className="border border-[#550000] text-[#550000] hover:bg-[#550000] hover:text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                                aria-label={`View abstract for ${res.title}`}
+                              >
+                                View Abstract
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td colSpan={6} className="px-6 py-12 text-center">
+                            <div className="flex flex-col items-center justify-center gap-2">
+                              <IconEmpty />
+                              <p className="text-base font-semibold text-[#222222] m-0">
+                                No resources found
+                              </p>
+                              <p className="text-xs text-[#666666] m-0">
+                                Try adjusting your keyword search or changing the
+                                course, year, or category filter.
+                              </p>
+                              <button
+                                type="button"
+                                onClick={handleResetResourceFilters}
+                                className="mt-2 text-xs font-semibold text-[#550000] hover:underline cursor-pointer"
+                              >
+                                Clear all filters
+                              </button>
                             </div>
-                            <div className="text-xs text-[#666666] mt-1 font-normal">
-                              {res.author}
-                            </div>
-                          </td>
-                          <td className="px-5 py-4 text-sm text-center text-[#222222] whitespace-nowrap align-top">
-                            {res.year}
-                          </td>
-                          <td className="px-5 py-4 text-center align-top">
-                            <CourseBadge course={res.course} />
-                          </td>
-                          <td className="px-5 py-4 align-top">
-                            <CategoryBadge category={res.category} />
-                          </td>
-                          <td className="px-5 py-4 text-center whitespace-nowrap align-top">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedResource(res)}
-                              className="border border-[#550000] text-[#550000] hover:bg-[#550000] hover:text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
-                              aria-label={`View abstract for ${res.title}`}
-                            >
-                              View Abstract
-                            </button>
                           </td>
                         </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan={6} className="px-6 py-12 text-center">
-                          <div className="flex flex-col items-center justify-center gap-2">
-                            <IconEmpty />
-                            <p className="text-base font-semibold text-[#222222] m-0">
-                              No resources found
-                            </p>
-                            <p className="text-xs text-[#666666] m-0">
-                              Try adjusting your keyword search or changing the course, year, or category filter.
-                            </p>
-                            <button
-                              type="button"
-                              onClick={handleResetResourceFilters}
-                              className="mt-2 text-xs font-semibold text-[#550000] hover:underline cursor-pointer"
-                            >
-                              Clear all filters
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Bottom Table Pagination Footer */}
-              <div className="border-t border-[#f0f0f0] bg-white px-6 py-4 flex flex-col md:flex-row items-center justify-between gap-4 select-none">
-                {/* Left: Records and Position Indicator */}
-                <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-[#444444]">
-                  <span className="font-medium">
-                    Page <strong className="text-[#550000] font-bold">{currentPage}</strong> of{" "}
-                    <strong className="text-[#222222] font-bold">{totalPages}</strong>
-                  </span>
-                  <span className="text-[#d3d3d3]">•</span>
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#f7f3f3] text-[#666666] border border-[#d3d3d3]">
-                    {String(totalRecords).padStart(3, "0")} records
-                  </span>
+                      )}
+                    </tbody>
+                  </table>
                 </div>
 
-                {/* Center / Right: Page Selector & Navigation Buttons */}
-                <div className="flex flex-wrap items-center gap-3">
-                  {/* Page-size Selector */}
-                  <div className="flex items-center gap-1.5 text-xs text-[#666666]">
-                    <label htmlFor="items-per-page" className="font-medium hidden sm:inline">
-                      Show:
-                    </label>
-                    <select
-                      id="items-per-page"
-                      value={itemsPerPage}
-                      onChange={(e) => {
-                        const newSize = Number(e.target.value);
-                        setItemsPerPage(newSize);
-                        const newTotalPages = Math.ceil(totalRecords / newSize) || 1;
-                        setCurrentPage((prev) => Math.min(prev, newTotalPages));
-                      }}
-                      className="border border-[#d3d3d3] hover:border-[#550000] rounded-full px-2.5 py-1 bg-white text-xs font-semibold text-[#222222] focus:outline-none cursor-pointer"
-                      aria-label="Items per page"
-                    >
-                      <option value={5}>5 rows</option>
-                      <option value={10}>10 rows</option>
-                      <option value={15}>15 rows</option>
-                      <option value={20}>20 rows</option>
-                    </select>
+                {/* Bottom Table Pagination Footer */}
+                <div className="border-t border-[#f0f0f0] bg-white px-6 py-4 flex flex-col md:flex-row items-center justify-between gap-4 select-none">
+                  {/* Left: Records and Position Indicator */}
+                  <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-[#444444]">
+                    <span className="font-medium">
+                      Page{" "}
+                      <strong className="text-[#550000] font-bold">
+                        {currentPage}
+                      </strong>{" "}
+                      of{" "}
+                      <strong className="text-[#222222] font-bold">
+                        {totalPages}
+                      </strong>
+                    </span>
+                    <span className="text-[#d3d3d3]">•</span>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#f7f3f3] text-[#666666] border border-[#d3d3d3]">
+                      {String(totalRecords).padStart(3, "0")} records
+                    </span>
                   </div>
 
-                  {/* Page Jump / Page Selector Dropdown */}
-                  <div className="flex items-center gap-2 text-xs text-[#666666]">
-                    <label htmlFor="page-select" className="font-medium hidden sm:inline">
-                      Go to:
-                    </label>
-                    <select
-                      id="page-select"
-                      value={currentPage}
-                      onChange={(e) => setCurrentPage(Number(e.target.value))}
-                      className="border border-[#d3d3d3] hover:border-[#550000] rounded-full px-3 py-1 bg-white text-xs font-semibold text-[#222222] focus:outline-none cursor-pointer"
-                      aria-label="Jump to page"
+                  {/* Center / Right: Page Selector & Navigation Buttons */}
+                  <div className="flex flex-wrap items-center gap-3">
+                    {/* Page-size Selector */}
+                    <div className="flex items-center gap-1.5 text-xs text-[#666666]">
+                      <label
+                        htmlFor="items-per-page"
+                        className="font-medium hidden sm:inline"
+                      >
+                        Show:
+                      </label>
+                      <select
+                        id="items-per-page"
+                        value={itemsPerPage}
+                        onChange={(e) => {
+                          const newSize = Number(e.target.value);
+                          setItemsPerPage(newSize);
+                          const newTotalPages =
+                            Math.ceil(totalRecords / newSize) || 1;
+                          setCurrentPage((prev) => Math.min(prev, newTotalPages));
+                        }}
+                        className="border border-[#d3d3d3] hover:border-[#550000] rounded-full px-2.5 py-1 bg-white text-xs font-semibold text-[#222222] focus:outline-none cursor-pointer"
+                        aria-label="Items per page"
+                      >
+                        <option value={5}>5 rows</option>
+                        <option value={10}>10 rows</option>
+                        <option value={15}>15 rows</option>
+                        <option value={20}>20 rows</option>
+                      </select>
+                    </div>
+
+                    {/* Page Jump / Page Selector Dropdown */}
+                    <div className="flex items-center gap-2 text-xs text-[#666666]">
+                      <label
+                        htmlFor="page-select"
+                        className="font-medium hidden sm:inline"
+                      >
+                        Go to:
+                      </label>
+                      <select
+                        id="page-select"
+                        value={currentPage}
+                        onChange={(e) => setCurrentPage(Number(e.target.value))}
+                        className="border border-[#d3d3d3] hover:border-[#550000] rounded-full px-3 py-1 bg-white text-xs font-semibold text-[#222222] focus:outline-none cursor-pointer"
+                        aria-label="Jump to page"
+                      >
+                        {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                          (pageNum) => (
+                            <option key={pageNum} value={pageNum}>
+                              Page {pageNum}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    </div>
+
+                    {/* Prev Button */}
+                    <button
+                      type="button"
+                      disabled={currentPage <= 1}
+                      onClick={() =>
+                        setCurrentPage((prev) => Math.max(prev - 1, 1))
+                      }
+                      className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                        currentPage <= 1
+                          ? "border-[#d3d3d3] text-[#aaaaaa] cursor-not-allowed opacity-50"
+                          : "border-[#550000] text-[#550000] hover:bg-[#550000]/10 cursor-pointer shadow-2xs"
+                      }`}
+                      aria-label="Previous page"
                     >
-                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
-                        <option key={pageNum} value={pageNum}>
-                          Page {pageNum}
-                        </option>
-                      ))}
-                    </select>
+                      ← Prev
+                    </button>
+
+                    {/* Next Button */}
+                    <button
+                      type="button"
+                      disabled={currentPage >= totalPages}
+                      onClick={() =>
+                        setCurrentPage((prev) => Math.min(prev + 1, totalPages))
+                      }
+                      className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold transition-all ${
+                        currentPage >= totalPages
+                          ? "bg-[#e8e4e4] text-[#aaaaaa] cursor-not-allowed opacity-60"
+                          : "bg-[#550000] hover:bg-[#3a0000] text-white shadow-xs cursor-pointer"
+                      }`}
+                      aria-label="Next page"
+                    >
+                      Next →
+                    </button>
                   </div>
-
-                  {/* Prev Button */}
-                  <button
-                    type="button"
-                    disabled={currentPage <= 1}
-                    onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-                    className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold border transition-all ${
-                      currentPage <= 1
-                        ? "border-[#d3d3d3] text-[#aaaaaa] cursor-not-allowed opacity-50"
-                        : "border-[#550000] text-[#550000] hover:bg-[#550000]/10 cursor-pointer shadow-2xs"
-                    }`}
-                    aria-label="Previous page"
-                  >
-                    ← Prev
-                  </button>
-
-                  {/* Next Button */}
-                  <button
-                    type="button"
-                    disabled={currentPage >= totalPages}
-                    onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
-                    className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold transition-all ${
-                      currentPage >= totalPages
-                        ? "bg-[#e8e4e4] text-[#aaaaaa] cursor-not-allowed opacity-60"
-                        : "bg-[#550000] hover:bg-[#3a0000] text-white shadow-xs cursor-pointer"
-                    }`}
-                    aria-label="Next page"
-                  >
-                    Next →
-                  </button>
                 </div>
               </div>
-            </div>
+            )}
           </section>
         )}
 
@@ -1309,7 +1261,10 @@ export default function Catalog() {
             Directly modeled after SelectItem.jsx
             ───────────────────────────────────── */}
         {activeTab === "equipments" && (
-          <section className="flex flex-col gap-5" aria-label="Equipments Catalog Section">
+          <section
+            className="flex flex-col gap-5"
+            aria-label="Equipments Catalog Section"
+          >
             {/* 3A. Search & Quick Category Filter Bar */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white rounded-2xl border border-[#d3d3d3] p-4 shadow-sm">
               {/* Quick Category / Availability filter tags */}
@@ -1363,7 +1318,8 @@ export default function Catalog() {
                   )}
                 </div>
 
-                {(equipmentFilterTag !== "All" || equipmentSearch.trim() !== "") && (
+                {(equipmentFilterTag !== "All" ||
+                  equipmentSearch.trim() !== "") && (
                   <button
                     id="btn-clear-equipment-filters"
                     type="button"
@@ -1377,102 +1333,122 @@ export default function Catalog() {
             </div>
 
             {/* Sub-bar: Results Count & Active Filters Indicator */}
-            <div className="flex items-center justify-between text-xs text-[#666666] px-1">
-              <span>
-                Showing <strong className="text-[#222222]">{filteredEquipments.length}</strong> of {EQUIPMENT_PODS.length} equipment items
-                {equipmentFilterTag !== "All" && (
-                  <span className="ml-1 text-[#550000] font-semibold">({equipmentFilterTag})</span>
+            {!isEquipmentBackendOff && !isEquipmentLoading && (
+              <div className="flex items-center justify-between text-xs text-[#666666] px-1">
+                <span>
+                  Showing{" "}
+                  <strong className="text-[#222222]">
+                    {filteredEquipments.length}
+                  </strong>{" "}
+                  of {equipments.length} equipment items
+                  {equipmentFilterTag !== "All" && (
+                    <span className="ml-1 text-[#550000] font-semibold">
+                      ({equipmentFilterTag})
+                    </span>
+                  )}
+                </span>
+                {(equipmentSearch || equipmentFilterTag !== "All") && (
+                  <button
+                    type="button"
+                    onClick={handleResetEquipmentFilters}
+                    className="font-semibold text-[#550000] hover:text-[#a12f2f] underline cursor-pointer"
+                  >
+                    Reset filters
+                  </button>
                 )}
-              </span>
-              {(equipmentSearch || equipmentFilterTag !== "All") && (
-                <button
-                  type="button"
-                  onClick={handleResetEquipmentFilters}
-                  className="font-semibold text-[#550000] hover:text-[#a12f2f] underline cursor-pointer"
-                >
-                  Reset filters
-                </button>
-              )}
-            </div>
+              </div>
+            )}
 
-            {/* 3B & 3C. 4x4 Equipment Pod Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
-              {filteredEquipments.length > 0 ? (
-                filteredEquipments.map((pod) => {
-                  const PodIcon = pod.icon;
-                  const totalUnits = pod.models.reduce(
-                    (sum, m) => sum + (m.totalUnits || 0),
-                    0
-                  );
-                  const availableUnits = pod.models.reduce(
-                    (sum, m) => sum + (m.availableUnits || 0),
-                    0
-                  );
-
-                  return (
-                    <div
-                      key={pod.id}
-                      id={`pod-${pod.id}`}
-                      className="bg-white border border-[#d3d3d3] rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-[#a12f2f] transition-all flex flex-col justify-between h-full group"
-                    >
-                      <div>
-                        {/* Icon */}
-                        <div className="bg-[#f7f3f3] text-[#550000] p-3 rounded-xl inline-flex items-center justify-center w-12 h-12 mb-3 group-hover:bg-[#550000]/10 transition-colors shrink-0">
-                          <PodIcon className="w-6 h-6" />
-                        </div>
-
-                        {/* Title */}
-                        <h3 className="text-lg font-bold text-[#222222] mb-3 group-hover:text-[#550000] transition-colors leading-tight">
-                          {pod.name}
-                        </h3>
-
-                        {/* Replaced description place: 1 Model  Total: X Units */}
-                        <div className="flex items-center justify-between mt-1 mb-5">
-                          <span className="bg-gray-100 text-[#222222] border border-[#d3d3d3] px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap">
-                            {pod.models.length} {pod.models.length === 1 ? "Model" : "Models"}
-                          </span>
-                          <span className="text-xs font-medium text-[#444444] whitespace-nowrap">
-                            Total: {totalUnits} {totalUnits === 1 ? "Unit" : "Units"}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Card Footer / Action */}
-                      <div className="mt-auto pt-2">
-                        <button
-                          id={`btn-show-details-${pod.id}`}
-                          type="button"
-                          onClick={() => setSelectedEquipment(pod)}
-                          className="w-full py-2.5 px-4 rounded-xl border border-[#550000] text-[#550000] hover:bg-[#550000] hover:text-white font-semibold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
-                        >
-                          <span>Show Details</span>
-                          <span>→</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
-              ) : (
-                <div className="col-span-full bg-white rounded-2xl border border-[#d3d3d3] p-12 text-center">
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <IconEmpty />
-                    <h3 className="text-base font-semibold text-[#222222] m-0">
-                      No equipment found
-                    </h3>
-                    <p className="text-xs text-[#666666] m-0 max-w-md">
-                      No equipment matches your search query &quot;{equipmentSearch}&quot; or the active category filter.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleResetEquipmentFilters}
-                      className="mt-2 text-xs font-semibold text-[#550000] hover:underline cursor-pointer"
-                    >
-                      Clear all filters
-                    </button>
-                  </div>
+            {/* Offline Fallback State / Loading / Equipment Pod Grid */}
+            {isEquipmentBackendOff ? (
+              <div className="flex justify-center items-center py-20">
+                <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-red-50 border border-red-200 text-red-700 text-sm font-semibold shadow-xs">
+                  <span>⚠️ Cannot retrieve equipment. Server connection offline.</span>
                 </div>
-              )}
-            </div>
+              </div>
+            ) : isEquipmentLoading ? (
+              <div className="col-span-full flex items-center justify-center py-16">
+                <div className="flex flex-col items-center gap-3">
+                  <div className="w-8 h-8 border-3 border-[#550000] border-t-transparent rounded-full animate-spin" />
+                  <span className="text-sm text-[#666666] font-medium">Loading equipment…</span>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+                {filteredEquipments.length > 0 ? (
+                  filteredEquipments.map((item) => {
+                    const PodIcon = resolveEquipmentIcon(item.equipment_name, item.category);
+                    const modelCount = item.models.length;
+                    const modelLabel = item.models.length === 1 ? "Model" : "Models";
+                    const totalQty = item.totalQuantity;
+                    const unitLabel = item.totalQuantity === 1 ? "Unit" : "Units";
+
+                    return (
+                      <div
+                        key={item.equipment_name}
+                        id={`pod-${item.equipment_name.toLowerCase().replace(/\s+/g, "-")}`}
+                        className="bg-white border border-[#d3d3d3] rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-[#a12f2f] transition-all flex flex-col justify-between h-full group"
+                      >
+                        <div>
+                          {/* Icon */}
+                          <div className="bg-[#f7f3f3] text-[#550000] p-3 rounded-xl inline-flex items-center justify-center w-12 h-12 mb-3 group-hover:bg-[#550000]/10 transition-colors shrink-0">
+                            <PodIcon className="w-6 h-6" />
+                          </div>
+
+                          {/* Title */}
+                          <h3 className="text-lg font-bold text-[#222222] mb-3 group-hover:text-[#550000] transition-colors leading-tight">
+                            {item.equipment_name}
+                          </h3>
+
+                          {/* Model count & Total units badges */}
+                          <div className="flex items-center justify-between mt-1 mb-5">
+                            <span className="bg-gray-100 text-[#222222] border border-[#d3d3d3] px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap">
+                              {modelCount} {modelLabel}
+                            </span>
+                            <span className="text-xs font-medium text-[#444444] whitespace-nowrap">
+                              Total: {totalQty} {unitLabel}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Card Footer / Action */}
+                        <div className="mt-auto pt-2">
+                          <button
+                            id={`btn-show-details-${item.equipment_name.toLowerCase().replace(/\s+/g, "-")}`}
+                            type="button"
+                            onClick={() => setSelectedEquipment(item)}
+                            className="w-full py-2.5 px-4 rounded-xl border border-[#550000] text-[#550000] hover:bg-[#550000] hover:text-white font-semibold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
+                          >
+                            <span>Show Details</span>
+                            <span>→</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="col-span-full bg-white rounded-2xl border border-[#d3d3d3] p-12 text-center">
+                    <div className="flex flex-col items-center justify-center gap-2">
+                      <IconEmpty />
+                      <h3 className="text-base font-semibold text-[#222222] m-0">
+                        No equipment found
+                      </h3>
+                      <p className="text-xs text-[#666666] m-0 max-w-md">
+                        No equipment matches your search query &quot;
+                        {equipmentSearch}&quot; or the active category filter.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleResetEquipmentFilters}
+                        className="mt-2 text-xs font-semibold text-[#550000] hover:underline cursor-pointer"
+                      >
+                        Clear all filters
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </section>
         )}
       </main>
@@ -1503,7 +1479,7 @@ export default function Catalog() {
               <div className="text-2xl font-bold text-[#550000] flex items-center gap-3">
                 <div className="w-12 h-12 rounded-2xl bg-[#f7f3f3] text-[#550000] border border-[#d3d3d3] flex items-center justify-center shrink-0">
                   {(() => {
-                    const SelectedIcon = selectedEquipment.icon;
+                    const SelectedIcon = resolveEquipmentIcon(selectedEquipment.equipment_name, selectedEquipment.category);
                     return <SelectedIcon className="w-6 h-6" />;
                   })()}
                 </div>
@@ -1512,7 +1488,7 @@ export default function Catalog() {
                     id="modal-equipment-title"
                     className="text-2xl font-bold text-[#550000] m-0 leading-tight"
                   >
-                    {selectedEquipment.name}
+                    {selectedEquipment.equipment_name}
                   </h2>
                   <span className="text-xs text-[#666666] font-medium block mt-0.5">
                     Category: {selectedEquipment.category}
@@ -1532,47 +1508,59 @@ export default function Catalog() {
               </button>
             </div>
 
-            {/* General Equipment Description at the Top */}
-            <div className="bg-[#f7f3f3] border border-[#d3d3d3] rounded-2xl p-4 sm:p-5 mb-6">
-              <h3 className="text-xs font-bold text-[#222222] uppercase tracking-wider mb-2">
+            {/* Section 1: Equipment Description */}
+            <div className="bg-[#f4f4f4] rounded-2xl p-4 sm:p-5 border border-[#e5e5e5] mb-4">
+              <h3 className="text-xs font-bold text-[#666666] uppercase tracking-wider mb-2">
                 EQUIPMENT DESCRIPTION
               </h3>
               <p className="text-xs sm:text-sm text-[#444444] leading-relaxed m-0 text-justify">
-                {selectedEquipment.fullDescription}
+                {selectedEquipment.description || "No description provided."}
               </p>
             </div>
 
-            {/* Models List Section (STRICT: NOT A DROPDOWN) */}
+            {/* Section 2: Available Models & Specifications (STRICT: NOT A DROPDOWN) */}
             <div className="mb-6">
-              <h3 className="text-xs sm:text-sm font-bold text-[#222222] uppercase tracking-wider mb-3">
+              <h3 className="text-xs sm:text-sm font-bold text-[#666666] uppercase tracking-wider mb-3">
                 AVAILABLE MODELS &amp; SPECIFICATIONS
               </h3>
 
-              <div className="space-y-3">
-                {selectedEquipment.models.map((mod) => (
-                  <div
-                    key={mod.code}
-                    className="bg-[#f7f3f3] border border-[#d3d3d3] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-[#a12f2f]/60 transition-colors"
-                  >
-                    {/* Left / Info Column: Code : Name (colon) & Specs */}
-                    <div className="flex-1 pr-0 sm:pr-4">
-                      <div className="text-sm font-bold text-[#222222] leading-snug">
-                        {mod.code} : {mod.name}
+              {selectedEquipment.models && selectedEquipment.models.length > 0 ? (
+                <div className="space-y-2">
+                  {selectedEquipment.models.map((mod, idx) => (
+                    <div
+                      key={mod.model_code || idx}
+                      className="bg-[#f7f3f3] border border-[#d3d3d3] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2 hover:border-[#a12f2f]/60 transition-colors"
+                    >
+                      {/* Left Info: Code : Name & Specs */}
+                      <div className="flex-1 pr-0 sm:pr-4">
+                        <div className="text-sm font-bold text-[#222222] leading-snug">
+                          {mod.model_code
+                            ? `${mod.model_code} : ${mod.model_name || ""}`
+                            : mod.model_name || "Equipment Model"}
+                        </div>
+                        {mod.specification && (
+                          <div className="text-xs text-[#666666] mt-1 leading-relaxed">
+                            {mod.specification}
+                          </div>
+                        )}
                       </div>
-                      <div className="text-xs text-[#666666] mt-1 leading-relaxed">
-                        {mod.specs}
-                      </div>
-                    </div>
 
-                    {/* Right / Stock Capsule: 1 Unit in light gray capsule with dark black text */}
-                    <div className="flex items-center justify-end shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#d3d3d3]/50">
-                      <span className="bg-gray-100 text-[#222222] border border-[#d3d3d3] px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap">
-                        {mod.availableUnits} {mod.availableUnits === 1 ? "Unit" : "Units"}
-                      </span>
+                      {/* Right Stock Pill */}
+                      <div className="flex items-center justify-end shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#d3d3d3]/50">
+                        <span className="bg-gray-100 text-[#222222] border border-[#d3d3d3] px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap">
+                          {`${mod.available_quantity ?? 0} Unit${Number(mod.available_quantity) > 1 ? "s" : ""}`}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="bg-[#f7f3f3] border border-[#d3d3d3] rounded-2xl p-6 text-center">
+                  <p className="text-sm text-[#666666] m-0">
+                    No models available for this equipment.
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Modal Footer */}
@@ -1581,7 +1569,7 @@ export default function Catalog() {
                 id="btn-footer-close-equipment-modal"
                 type="button"
                 onClick={() => setSelectedEquipment(null)}
-                className="bg-[#550000] hover:bg-[#3a0000] text-white px-6 py-2.5 rounded-full font-semibold text-xs transition-all shadow-sm cursor-pointer"
+                className="bg-[#550000] text-white px-8 py-2.5 rounded-full font-bold text-sm hover:bg-[#3a0000] transition-all shadow-sm cursor-pointer"
               >
                 Close
               </button>
@@ -1599,79 +1587,95 @@ export default function Catalog() {
           aria-modal="true"
           aria-labelledby="modal-abstract-title"
           className="fixed inset-0 z-[1000] flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm transition-opacity animate-fade-in"
-          onClick={() => setSelectedResource(null)}
+          onClick={closeModal}
         >
           {/* Modal Card Surface */}
           <div
-            className="bg-white rounded-2xl border border-[#d3d3d3] shadow-2xl w-full max-w-2xl p-6 sm:p-7 relative flex flex-col gap-4 text-left max-h-[85vh] overflow-y-auto my-auto"
+            className="bg-white rounded-3xl p-6 sm:p-8 max-w-2xl w-full shadow-2xl relative"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Header: Resource Title, ID Badge & Close Button */}
-            <div className="flex items-start justify-between gap-4 pb-2">
-              <div className="flex-1">
-                <div className="flex items-center gap-2 mb-2 flex-wrap">
-                  <span className="text-xs font-bold px-2.5 py-0.5 rounded bg-[#550000] text-white">
-                    {selectedResource.id}
-                  </span>
-                  <CourseBadge course={selectedResource.course} />
-                  <CategoryBadge category={selectedResource.category} full />
-                </div>
-                <h2
-                  id="modal-abstract-title"
-                  className="text-lg sm:text-xl font-bold text-[#550000] leading-snug m-0"
-                >
-                  {selectedResource.title}
-                </h2>
+            {/* 1. Top Badges & Publication Year Row */}
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <div className="flex items-center gap-2 flex-wrap">
+                {/* Resource Code Badge */}
+                <span className="bg-[#550000] text-white text-xs font-bold px-3 py-1 rounded-md">
+                  {selectedResource.resource_code || selectedResource.id}
+                </span>
+
+                {/* Course Badge */}
+                <span className="bg-[#f0f0f0] text-[#333333] text-xs font-semibold px-2.5 py-1 rounded-md">
+                  {selectedResource.course}
+                </span>
+
+                {/* Publication Year (Moved to Top) */}
+                <span className="text-xs font-bold text-[#444444] px-2 py-1">
+                  {selectedResource.year}
+                </span>
               </div>
 
-              {/* Close Button */}
+              {/* Close (✕) Button */}
               <button
                 id="btn-close-modal"
                 type="button"
-                onClick={() => setSelectedResource(null)}
-                className="text-gray-400 hover:text-gray-700 p-1.5 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer shrink-0"
-                aria-label="Close abstract modal"
+                onClick={closeModal}
+                className="text-[#888888] hover:text-[#222222] transition-colors p-1 cursor-pointer"
+                aria-label="Close modal"
               >
-                <IconClose />
+                ✕
               </button>
             </div>
 
-            {/* Metadata Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-[#550000] bg-[#f7f3f3] p-3.5 rounded-xl border border-[#d3d3d3]/60">
+            {/* 2. Resource Title */}
+            <h2
+              id="modal-abstract-title"
+              className="text-xl sm:text-2xl font-bold text-[#550000] leading-snug mb-5"
+            >
+              {selectedResource.title}
+            </h2>
+
+            {/* 3. Gray Info Box (Author & Category) */}
+            <div className="bg-[#f7f3f3] rounded-2xl p-4 sm:p-5 mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Author(s) */}
               <div>
-                <span className="text-[#666666] font-medium block">Author(s):</span>
-                <span className="font-semibold text-[#222222] block mt-0.5 text-sm">
-                  {selectedResource.author}
+                <span className="text-xs font-semibold text-[#666666] block mb-1">
+                  Author(s):
                 </span>
+                <p className="text-sm font-semibold text-[#222222] leading-snug">
+                  {selectedResource.authors || selectedResource.author}
+                </p>
               </div>
+
+              {/* Category / Catalog (Moved into Info Box for Space) */}
               <div>
-                <span className="text-[#666666] font-medium block">Publication Year:</span>
-                <span className="font-semibold text-[#222222] block mt-0.5 text-sm">
-                  {selectedResource.year}
+                <span className="text-xs font-semibold text-[#666666] block mb-1">
+                  Category:
                 </span>
+                <p className="text-sm font-semibold text-[#550000] leading-snug">
+                  {selectedResource.category}
+                </p>
               </div>
             </div>
 
             {/* Divider */}
-            <hr className="border-t border-[#d3d3d3] m-0" />
+            <div className="border-t border-[#e5e5e5] mb-5" />
 
-            {/* Abstract Body */}
-            <div>
+            {/* 4. Abstract Body */}
+            <div className="mb-6">
               <h3 className="text-xs font-bold text-[#666666] uppercase tracking-wider mb-2">
-                Abstract
+                ABSTRACT
               </h3>
-              <p className="text-sm leading-relaxed text-[#444444] max-h-60 overflow-y-auto pr-2 m-0 text-justify">
-                {selectedResource.abstract}
-              </p>
+              <div className="max-h-60 overflow-y-auto pr-3 text-xs sm:text-sm text-[#444444] leading-relaxed border-t border-b border-[#e5e5e5] py-3 my-4">
+                {selectedResource.abstract || 'No abstract available for this resource.'}
+              </div>
             </div>
 
-            {/* Footer */}
-            <div className="flex items-center justify-end pt-3 border-t border-[#f0f0f0]">
+            {/* 5. Modal Footer Action */}
+            <div className="flex justify-end pt-2">
               <button
                 id="btn-footer-close-modal"
                 type="button"
-                onClick={() => setSelectedResource(null)}
-                className="bg-[#550000] hover:bg-[#3a0000] text-white px-5 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer shadow-sm"
+                onClick={closeModal}
+                className="bg-[#550000] hover:bg-[#3a0000] text-white text-xs font-bold px-6 py-2.5 rounded-full transition-all shadow-sm cursor-pointer"
               >
                 Close
               </button>
@@ -1679,6 +1683,7 @@ export default function Catalog() {
           </div>
         </div>
       )}
+
     </div>
   );
 }

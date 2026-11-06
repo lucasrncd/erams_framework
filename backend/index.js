@@ -3,6 +3,8 @@ import cors from "cors";
 import dotenv from "dotenv";
 
 import authRoutes from "./routes/authRoutes.js";
+import equipmentRoutes from "./routes/equipmentRoutes.js";
+import resourceRoutes from "./routes/resourceRoutes.js";
 
 dotenv.config();
 
@@ -22,6 +24,8 @@ app.use(express.json());
 
 // ── Routes ──────────────────────────────────────────────────────────────────
 app.use("/api/auth", authRoutes);
+app.use("/api/equipments", equipmentRoutes);
+app.use("/api/resources", resourceRoutes);
 
 // Health check endpoint
 app.get("/api/health", (_req, res) => {
