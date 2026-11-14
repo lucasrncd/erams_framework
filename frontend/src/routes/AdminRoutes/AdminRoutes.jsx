@@ -1,5 +1,6 @@
-import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import AdminNotifications from '../../components/admin/AdminNotifications';
+import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import Dashboard   from '../../pages/admin/Dashboard';
 import Resources   from '../../pages/admin/Resources';
 import Equipments  from '../../pages/admin/Equipments';
@@ -21,7 +22,24 @@ import Waitlist    from '../../pages/admin/Waitlist';
  *   *                   → Fallback redirect to /admin/dashboard
  */
 export default function AdminRoutes() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    const expired = () => navigate('/login', { replace: true, state: { sessionExpired: true } });
+    const changedElsewhere = (event) => {
+      if (event.key === null || event.key === 'erams_session_id'
+        || (event.key === 'erams_access_token' && !event.newValue)) expired();
+    };
+    window.addEventListener('erams:session-expired', expired);
+    window.addEventListener('storage', changedElsewhere);
+    return () => {
+      window.removeEventListener('erams:session-expired', expired);
+      window.removeEventListener('storage', changedElsewhere);
+    };
+  }, [navigate]);
+  if (!localStorage.getItem('erams_access_token')) return <Navigate to="/login" replace state={{ sessionExpired: true }} />;
   return (
+    <>
+    <AdminNotifications />
     <Routes>
       <Route index element={<Navigate to="/admin/dashboard" replace />} />
       <Route path="dashboard"    element={<Dashboard />} />
@@ -32,5 +50,6 @@ export default function AdminRoutes() {
       <Route path="waitlist"     element={<Waitlist />} />
       <Route path="*"            element={<Navigate to="/admin/dashboard" replace />} />
     </Routes>
+    </>
   );
 }

@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { notifyError } from '../../services/adminNotifications';
+import { useState, useEffect, useRef } from 'react';
 
 /**
  * AddEquipmentModal Component
@@ -7,9 +8,12 @@ import React, { useState, useEffect } from 'react';
  * specifications, and stock quantities.
  */
 export default function AddEquipmentModal({ isOpen, onClose, onAdd }) {
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const close = () => { if (!savingRef.current) onClose(); };
   const [formData, setFormData] = useState({
     name: '',
-    category: 'Audio/Visual',
+    category: 'Audio / Visual',
     description: '',
     models: [
       {
@@ -25,6 +29,8 @@ export default function AddEquipmentModal({ isOpen, onClose, onAdd }) {
   // Reset form when modal opens
   useEffect(() => {
     if (isOpen) {
+      // Reset the draft whenever the add dialog opens.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFormData({
         name: '',
         category: 'Audio/Visual',
@@ -45,7 +51,7 @@ export default function AddEquipmentModal({ isOpen, onClose, onAdd }) {
   // Handle ESC key to close modal
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && isOpen && !savingRef.current) {
         onClose();
       }
     };
@@ -93,35 +99,45 @@ export default function AddEquipmentModal({ isOpen, onClose, onAdd }) {
     }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (savingRef.current) return;
     if (!formData.name.trim()) {
-      alert('Please provide an Equipment Name.');
+      notifyError('Please provide an Equipment Name.');
       return;
     }
 
-    onAdd({
-      ...formData,
-      name: formData.name.trim(),
-      category: formData.category || 'Audio/Visual',
-      description: formData.description.trim(),
-      models: formData.models
-        .filter((m) => m.name.trim() || m.modelCode.trim() || m.specification.trim())
-        .map((m) => ({
-          ...m,
-          modelCode: m.modelCode?.trim() || '',
-          name: m.name?.trim() || m.modelCode?.trim() || 'Standard Model',
-          specification: m.specification.trim(),
-          quantity: Math.max(0, Number(m.quantity) || 1),
-        })),
-    });
-    onClose();
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      await onAdd({
+        ...formData,
+        name: formData.name.trim(),
+        category: formData.category || 'Audio/Visual',
+        description: formData.description.trim(),
+        models: formData.models
+          .filter((m) => m.name.trim() || m.modelCode.trim() || m.specification.trim())
+          .map((m) => ({
+            ...m,
+            modelCode: m.modelCode?.trim() || '',
+            name: m.name?.trim() || m.modelCode?.trim() || 'Standard Model',
+            specification: m.specification.trim(),
+            quantity: Math.max(0, Number(m.quantity ?? 1)),
+          })),
+      });
+      onClose();
+    } catch (error) {
+      notifyError(error.message || "Unable to save. Please try again.");
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   };
 
   return (
     <div
       className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in"
-      onClick={onClose}
+      onClick={close}
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-equipment-modal-title"
@@ -164,7 +180,8 @@ export default function AddEquipmentModal({ isOpen, onClose, onAdd }) {
           {/* Close button (✕) */}
           <button
             type="button"
-            onClick={onClose}
+            disabled={saving}
+            onClick={close}
             className="text-[#666666] hover:text-[#222222] p-1.5 rounded-full hover:bg-[#f0f0f0] transition-colors cursor-pointer"
             aria-label="Close modal"
           >
@@ -185,7 +202,8 @@ export default function AddEquipmentModal({ isOpen, onClose, onAdd }) {
         </div>
 
         {/* ── Form Body ── */}
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit} className="mt-5">
+          <fieldset disabled={saving} className="space-y-4 disabled:opacity-60">
           {/* Equipment Name & Category */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2 bg-[#f4f4f4] rounded-2xl p-3 sm:p-3.5 border border-transparent focus-within:border-[#550000]/40 transition-all">
@@ -219,9 +237,9 @@ export default function AddEquipmentModal({ isOpen, onClose, onAdd }) {
                 onChange={(e) => handleFieldChange('category', e.target.value)}
                 className="w-full bg-transparent text-sm sm:text-base font-bold text-[#111111] focus:outline-none cursor-pointer"
               >
-                <option value="Audio/Visual">Audio/Visual</option>
+                <option value="Audio / Visual">Audio / Visual</option>
                 <option value="Furniture">Furniture</option>
-                <option value="Cables & Power">Cables & Power</option>
+                <option value="Cable & Power">Cable & Power</option>
                 <option value="General">General</option>
               </select>
             </div>
@@ -424,7 +442,8 @@ export default function AddEquipmentModal({ isOpen, onClose, onAdd }) {
           <div className="flex items-center justify-end gap-3 pt-6 border-t border-[#d3d3d3] mt-6">
             <button
               type="button"
-              onClick={onClose}
+              disabled={saving}
+            onClick={close}
               className="border border-[#d3d3d3] text-[#444444] hover:bg-[#f7f3f3] text-xs font-semibold px-6 py-2.5 rounded-full transition-all cursor-pointer"
             >
               Cancel
@@ -433,9 +452,10 @@ export default function AddEquipmentModal({ isOpen, onClose, onAdd }) {
               type="submit"
               className="bg-white border-2 border-black text-black hover:bg-neutral-100 text-xs font-bold px-6 py-2.5 rounded-full transition-all shadow-sm cursor-pointer"
             >
-              Add Equipment
+              {saving ? 'Saving...' : 'Add Equipment'}
             </button>
           </div>
+          </fieldset>
         </form>
       </div>
     </div>

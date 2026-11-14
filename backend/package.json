@@ -7,11 +7,14 @@
   "scripts": {
     "dev": "nodemon index.js",
     "start": "node index.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test",
+    "security:scan": "node scripts/securityScan.mjs",
+    "security:deps": "npm audit --audit-level=high"
   },
   "keywords": [],
   "dependencies": {
-    "@supabase/supabase-js": "^2.116.0",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.118.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1"

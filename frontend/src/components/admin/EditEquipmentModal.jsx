@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { notifyError } from '../../services/adminNotifications';
+import { useState, useEffect } from 'react';
 
 /**
  * EditEquipmentModal Component
@@ -24,28 +25,39 @@ export default function EditEquipmentModal({
   onClose,
   onSave,
   onDelete,
+  onDeleteModel,
+  onToggleAvailability,
 }) {
   const [formData, setFormData] = useState({
     id: '',
     name: '',
-    category: 'Audio/Visual',
+    category: 'Audio / Visual',
     description: '',
     models: [],
   });
 
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [availabilitySaving, setAvailabilitySaving] = useState(false);
+  const busy = deleting || saving || availabilitySaving;
+  const [confirmModelRemoval, setConfirmModelRemoval] = useState(null);
 
   // Synchronize state whenever equipment prop updates or modal opens
   useEffect(() => {
     if (equipment) {
+      // Reset the editable draft when the selected catalog item changes.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFormData({
         id: equipment.id || '',
         name: equipment.name || '',
-        category: equipment.category || 'Audio/Visual',
+        category: equipment.category || 'Audio / Visual',
         description: equipment.description || '',
         models: Array.isArray(equipment.models)
           ? equipment.models.map((m) => ({
               id: m.id || `m-${Math.random().toString(36).substring(2, 9)}`,
+              available: m.available,
+              availableQuantity: m.availableQuantity,
               modelCode: m.modelCode || m.code || '',
               name: m.name || m.modelCode || m.code || '',
               specification: m.specification || m.specs || '',
@@ -57,19 +69,21 @@ export default function EditEquipmentModal({
           : [],
       });
       setConfirmDelete(false);
+      setConfirmModelRemoval(null);
+
     }
   }, [equipment, isOpen]);
 
   // Keyboard accessibility: Close on ESC key
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && isOpen && !busy) {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, busy]);
 
   if (!isOpen || !equipment) return null;
 
@@ -92,11 +106,22 @@ export default function EditEquipmentModal({
     }));
   };
 
-  const handleDeleteModel = (modelId) => {
-    setFormData((prev) => ({
-      ...prev,
-      models: prev.models.filter((m) => m.id !== modelId),
-    }));
+  const handleDeleteModel = async (model) => {
+    if (busy) return;
+    if (Number.isSafeInteger(model.id) && formData.models.filter((item) => Number.isSafeInteger(item.id)).length === 1) {
+      notifyError('Use Remove all models to delete the final saved model in this equipment group.');
+      return;
+    }
+    setDeleting(true);
+    try {
+      if (Number.isSafeInteger(model.id)) await onDeleteModel(model);
+      setFormData((prev) => ({ ...prev, models: prev.models.filter((item) => item.id !== model.id) }));
+      setConfirmModelRemoval(null);
+    } catch (error) {
+      notifyError(error.message);
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleModelFieldChange = (modelId, field, value) => {
@@ -111,38 +136,69 @@ export default function EditEquipmentModal({
     }));
   };
 
-  const handleSubmit = (e) => {
+  const handleToggleAvailability = async (model) => {
+    if (busy || !onToggleAvailability || !Number.isSafeInteger(model.id)) return;
+    setAvailabilitySaving(true);
+    try {
+      const response = await onToggleAvailability(model);
+      const available = response?.data?.data?.available;
+      if (typeof available === 'boolean') handleModelFieldChange(model.id, 'available', available);
+    } catch (error) {
+      notifyError(error.message);
+    } finally {
+      setAvailabilitySaving(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (busy) return;
     if (!formData.name.trim()) {
-      alert('Please provide an Equipment Name.');
+      notifyError('Please provide an Equipment Name.');
       return;
     }
 
-    onSave({
-      ...formData,
-      name: formData.name.trim(),
-      category: formData.category || 'Audio/Visual',
-      description: formData.description.trim(),
-      models: formData.models.map((m) => ({
-        ...m,
-        modelCode: m.modelCode?.trim() || '',
-        name: m.name?.trim() || m.modelCode?.trim() || 'Standard Model',
-        specification: m.specification?.trim() || '',
-        quantity: Math.max(0, Number(m.quantity) || 0),
-      })),
-    });
-    onClose();
+    setSaving(true);
+    try {
+      await onSave({
+        ...formData,
+        name: formData.name.trim(),
+        category: formData.category || 'Audio / Visual',
+        description: formData.description.trim(),
+        models: formData.models.map((m) => ({
+          ...m,
+          modelCode: m.modelCode?.trim() || '',
+          name: m.name?.trim() || m.modelCode?.trim() || 'Standard Model',
+          specification: m.specification?.trim() || '',
+          quantity: Math.max(0, Number(m.quantity) || 0),
+        })),
+      });
+      onClose();
+    } catch (error) {
+      notifyError(error.message);
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleConfirmDelete = () => {
-    onDelete(formData.id);
-    onClose();
+  const handleConfirmDelete = async () => {
+    if (busy) return;
+    setDeleting(true);
+
+    try {
+      await onDelete(formData.id);
+      onClose();
+    } catch (error) {
+      notifyError(error.message || 'Failed to remove the item. Please try again.');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
     <div
       className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in"
-      onClick={onClose}
+      onClick={() => { if (!busy) onClose(); }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="edit-equipment-modal-title"
@@ -185,7 +241,7 @@ export default function EditEquipmentModal({
           {/* Close button (✕) */}
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => { if (!busy) onClose(); }}
             className="text-[#666666] hover:text-[#222222] p-1.5 rounded-full hover:bg-[#f0f0f0] transition-colors cursor-pointer"
             aria-label="Close modal"
           >
@@ -207,6 +263,7 @@ export default function EditEquipmentModal({
 
         {/* ── Form Body ── */}
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <fieldset disabled={busy} className="contents">
           {/* 1. Primary Information Fields (Equipment Name & Editable Category) */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {/* Equipment Name */}
@@ -242,9 +299,9 @@ export default function EditEquipmentModal({
                 onChange={(e) => handleFieldChange('category', e.target.value)}
                 className="w-full bg-transparent text-sm sm:text-base font-bold text-[#111111] focus:outline-none cursor-pointer"
               >
-                <option value="Audio/Visual">Audio/Visual</option>
+                <option value="Audio / Visual">Audio / Visual</option>
                 <option value="Furniture">Furniture</option>
-                <option value="Cables & Power">Cables & Power</option>
+                <option value="Cable & Power">Cable & Power</option>
                 <option value="General">General</option>
               </select>
             </div>
@@ -309,13 +366,29 @@ export default function EditEquipmentModal({
                       <span className="text-xs sm:text-sm font-bold text-[#550000]">
                         Model #{index + 1}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteModel(model.id)}
-                        className="text-red-600 hover:text-red-700 hover:bg-red-50 px-2 py-0.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1 text-xs font-bold"
-                        title="Remove Model"
-                        aria-label={`Remove model ${index + 1}`}
-                      >
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={Boolean(model.available)}
+                          aria-label={`Toggle availability for ${model.name || model.modelCode || `model ${index + 1}`}`}
+                          disabled={busy || !Number.isSafeInteger(model.id)}
+                          onClick={() => handleToggleAvailability(model)}
+                          className="flex items-center gap-1.5 text-xs font-semibold text-[#444444] disabled:opacity-50"
+                        >
+                          <span className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${model.available ? 'bg-[#550000]' : 'bg-[#b8b8b8]'}`}>
+                            <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${model.available ? 'translate-x-4' : 'translate-x-0.5'}`} />
+                          </span>
+                          {model.available ? 'Available' : 'Unavailable'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setConfirmModelRemoval(model.id)}
+                          className="text-red-600 hover:text-red-700 hover:bg-red-50 px-2 py-0.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1 text-xs font-bold"
+                          title="Remove Model"
+                          aria-label={`Remove model ${index + 1}`}
+                        >
                         <svg
                           width="13"
                           height="13"
@@ -330,9 +403,19 @@ export default function EditEquipmentModal({
                           <line x1="6" y1="6" x2="18" y2="18" />
                         </svg>
                         <span>Remove</span>
-                      </button>
+                        </button>
+                      </div>
                     </div>
 
+                    {confirmModelRemoval === model.id && (
+                      <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs">
+                        <p className="mb-2">Remove this model? Models linked to request history cannot be removed.</p>
+                        <div className="flex gap-3">
+                          <button type="button" disabled={busy} onClick={() => setConfirmModelRemoval(null)} className="rounded-lg border px-3 py-2">Keep model</button>
+                          <button type="button" disabled={busy} onClick={() => handleDeleteModel(model)} className="rounded-lg bg-red-700 px-3 py-2 text-white disabled:opacity-50">{deleting ? 'Removing...' : 'Confirm removal'}</button>
+                        </div>
+                      </div>
+                    )}
                     {/* Row 1: Model Code (narrower) & Model Name (wider) */}
                     <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
                       <div className="sm:col-span-2">
@@ -488,6 +571,7 @@ export default function EditEquipmentModal({
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(false)}
+                  disabled={busy}
                   className="px-3 py-1 text-xs text-[#444444] hover:bg-white rounded-full transition-colors cursor-pointer"
                 >
                   Cancel
@@ -495,9 +579,10 @@ export default function EditEquipmentModal({
                 <button
                   type="button"
                   onClick={handleConfirmDelete}
+                  disabled={busy}
                   className="px-3 py-1 text-xs bg-red-600 hover:bg-red-700 text-white font-bold rounded-full transition-colors cursor-pointer shadow-xs"
                 >
-                  Yes, Delete Equipment
+                  {deleting ? 'Removing…' : 'Yes, remove all models'}
                 </button>
               </div>
             </div>
@@ -510,7 +595,7 @@ export default function EditEquipmentModal({
               type="button"
               onClick={() => setConfirmDelete(true)}
               className="bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-semibold text-xs px-5 py-2.5 rounded-full flex items-center gap-2 shadow-sm transition-all cursor-pointer"
-              title="Delete this equipment"
+              title="Permanently remove all models in this equipment group"
             >
               <svg
                 width="14"
@@ -528,7 +613,7 @@ export default function EditEquipmentModal({
                 <line x1="10" y1="11" x2="10" y2="17" />
                 <line x1="14" y1="11" x2="14" y2="17" />
               </svg>
-              <span>Delete</span>
+              <span>Remove all models</span>
             </button>
 
             {/* Right Action Group */}
@@ -536,7 +621,7 @@ export default function EditEquipmentModal({
               {/* Cancel Button */}
               <button
                 type="button"
-                onClick={onClose}
+                onClick={() => { if (!busy) onClose(); }}
                 className="border border-[#d3d3d3] text-[#444444] hover:bg-[#f7f3f3] text-xs font-semibold px-6 py-2.5 rounded-full transition-all cursor-pointer"
               >
                 Cancel
@@ -545,12 +630,14 @@ export default function EditEquipmentModal({
               {/* Save Changes Button (Pure white bg, black border outline, black bold text) */}
               <button
                 type="submit"
+                disabled={busy}
                 className="bg-white border-2 border-black text-black hover:bg-neutral-100 text-xs font-bold px-6 py-2.5 rounded-full transition-all shadow-sm cursor-pointer"
               >
-                Save Changes
+                {saving ? 'Saving...' : 'Save Changes'}
               </button>
             </div>
           </div>
+          </fieldset>
         </form>
       </div>
     </div>
