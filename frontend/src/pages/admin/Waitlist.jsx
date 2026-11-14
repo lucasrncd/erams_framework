@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import { notifyError, notifySuccess } from '../../services/adminNotifications';
+import { useEffect, useState } from 'react';
 import AdminSidebar from '../../components/admin/AdminSidebar';
+import { approveWaitlist, fetchWaitlist, rejectWaitlist } from '../../services/api';
 
 /* ── Inline SVG Icons ── */
 function IconWaitlist() {
@@ -26,32 +28,26 @@ export default function Waitlist() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedUserForReject, setSelectedUserForReject] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [rejecting, setRejecting] = useState(false);
 
-  // Sample Waitlist users matching Figma design
-  const [waitlistUsers] = useState([
-    {
-      id: 1,
-      fullName: 'Luke Joseph Bolillan Renacido',
-      email: 'lukejoseph.renacido@tup.edu.ph',
-      employeeNo: 'TUPM-23-2213',
-      contactNo: '09921234495',
-      address: 'TEST',
-      department: 'Computer Studies Department',
-      initials: 'LR',
-    },
-    {
-      id: 2,
-      fullName: 'Josh Pantalunan',
-      email: 'joshpantalunan@gmail.com',
-      employeeNo: 'TUPM-23-2194',
-      contactNo: '09929043435',
-      address: 'TEST',
-      department: 'Computer Studies Department',
-      initials: 'JP',
-    },
-  ]);
+  const [waitlistUsers, setWaitlistUsers] = useState([]);
+
+  const loadWaitlist = async () => {
+    try {
+      const response = await fetchWaitlist(searchQuery);
+      setWaitlistUsers(response.data.data || []);
+
+    } catch (error) {
+      notifyError(error.message);
+    }
+  };
+
+  // The loader owns the request lifecycle for the current search.
+  // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
+  useEffect(() => { loadWaitlist(); }, [searchQuery]);
 
   const handleOpenRejectModal = (user) => {
+
     setSelectedUserForReject(user);
     setRejectReason('');
   };
@@ -59,6 +55,34 @@ export default function Waitlist() {
   const handleCloseRejectModal = () => {
     setSelectedUserForReject(null);
     setRejectReason('');
+
+  };
+
+  const handleApprove = async (id) => {
+
+    try {
+      await approveWaitlist(id);
+      notifySuccess('Account approved successfully.');
+      await loadWaitlist();
+    } catch (error) {
+      notifyError(error.message);
+    }
+  };
+
+  const handleReject = async () => {
+    if (!rejectReason.trim() || rejecting) return;
+
+    setRejecting(true);
+    try {
+      await rejectWaitlist(selectedUserForReject.id, rejectReason.trim());
+      handleCloseRejectModal();
+      notifySuccess('Account rejected successfully.');
+      await loadWaitlist();
+    } catch (error) {
+      notifyError(error.message);
+    } finally {
+      setRejecting(false);
+    }
   };
 
   return (
@@ -103,11 +127,8 @@ export default function Waitlist() {
                 <th className="p-3">FULL NAME</th>
                 <th className="p-3">EMAIL</th>
                 <th className="p-3">EMPLOYEE NO.</th>
-                <th className="p-3">CONTACT NO.</th>
                 <th className="p-3">ADDRESS</th>
                 <th className="p-3">DEPARTMENT</th>
-                <th className="p-3 text-center">COR</th>
-                <th className="p-3 text-center">FACE ID</th>
                 <th className="p-3 text-center">ACTION</th>
               </tr>
             </thead>
@@ -117,25 +138,8 @@ export default function Waitlist() {
                   <td className="p-3 font-bold text-gray-900">{user.fullName}</td>
                   <td className="p-3 text-gray-600">{user.email}</td>
                   <td className="p-3 font-mono text-gray-700">{user.employeeNo}</td>
-                  <td className="p-3 font-mono text-gray-700">{user.contactNo}</td>
                   <td className="p-3 text-gray-700">{user.address}</td>
                   <td className="p-3 text-gray-700">{user.department}</td>
-                  <td className="p-3 text-center">
-                    <button
-                      type="button"
-                      className="px-3 py-1 bg-[#550000] hover:bg-[#350003] text-white font-bold rounded-md text-[11px] transition-colors"
-                    >
-                      Show COR
-                    </button>
-                  </td>
-                  <td className="p-3 text-center">
-                    <button
-                      type="button"
-                      className="px-3 py-1 bg-[#550000] hover:bg-[#350003] text-white font-bold rounded-md text-[11px] transition-colors"
-                    >
-                      Show Face ID
-                    </button>
-                  </td>
                   <td className="p-3 text-center space-x-1.5 whitespace-nowrap">
                     <button
                       type="button"
@@ -146,6 +150,7 @@ export default function Waitlist() {
                     </button>
                     <button
                       type="button"
+                      onClick={() => handleApprove(user.id)}
                       className="px-3 py-1 bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-md text-[11px] transition-colors"
                     >
                       Approve
@@ -165,6 +170,8 @@ export default function Waitlist() {
               <button
                 type="button"
                 onClick={handleCloseRejectModal}
+                disabled={rejecting}
+                aria-label="Close rejection dialog"
                 className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
               >
                 <IconClose />
@@ -199,11 +206,13 @@ export default function Waitlist() {
 
               {/* Reason Input */}
               <div className="mb-6">
-                <label className="block text-xs font-bold text-[#350003] mb-1.5">
-                  Reason:
+                <label htmlFor="waitlist-rejection-reason" className="block text-xs font-bold text-[#350003] mb-1.5">
+                  Reason (required):
                 </label>
                 <textarea
+                  id="waitlist-rejection-reason"
                   rows={4}
+                  disabled={rejecting}
                   value={rejectReason}
                   onChange={(e) => setRejectReason(e.target.value)}
                   placeholder="Put the reason why he/she reject for sign up user..."
@@ -211,21 +220,24 @@ export default function Waitlist() {
                 />
               </div>
 
+
               {/* Actions */}
               <div className="flex items-center justify-end gap-3">
                 <button
                   type="button"
                   onClick={handleCloseRejectModal}
+                  disabled={rejecting}
                   className="px-5 py-2 rounded-full border border-gray-300 text-xs font-bold text-gray-700 hover:bg-gray-100 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
-                  onClick={handleCloseRejectModal}
-                  className="px-6 py-2 rounded-full bg-[#550000] hover:bg-[#350003] text-white text-xs font-bold transition-colors"
+                  onClick={handleReject}
+                  disabled={rejecting || !rejectReason.trim()}
+                  className="px-6 py-2 rounded-full bg-[#550000] hover:bg-[#350003] disabled:opacity-50 text-white text-xs font-bold transition-colors"
                 >
-                  Reject
+                  {rejecting ? 'Rejecting…' : 'Reject'}
                 </button>
               </div>
             </div>

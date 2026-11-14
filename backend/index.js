@@ -1,60 +1,7 @@
-import express from "express";
-import cors from "cors";
-import dotenv from "dotenv";
-
-import authRoutes from "./routes/authRoutes.js";
-
-dotenv.config();
-
-const app = express();
+import app from "./app.js";
 const PORT = process.env.PORT || 5000;
-
-// ── Middleware ──────────────────────────────────────────────────────────────
-app.use(
-  cors({
-    origin: ["http://localhost:5173", "http://127.0.0.1:5173"],
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-  })
-);
-app.use(express.json());
-
-// ── Routes ──────────────────────────────────────────────────────────────────
-app.use("/api/auth", authRoutes);
-
-// Health check endpoint
-app.get("/api/health", (_req, res) => {
-  res.status(200).json({
-    status: "ok",
-    timestamp: new Date().toISOString(),
-    server: "Express",
-  });
-});
-
-// Echo test endpoint for verifying POST requests and JSON body parsing
-app.post("/api/test-echo", (req, res) => {
-  if (!req.body || Object.keys(req.body).length === 0) {
-    return res.status(400).json({
-      success: false,
-      error: "Empty request payload",
-    });
-  }
-
-  const { message, sender } = req.body;
-
-  res.status(200).json({
-    success: true,
-    received: {
-      message: message || "No message provided",
-      sender: sender || "Unknown",
-      timestamp: new Date().toISOString(),
-    },
-  });
-});
 
 // ── Start server ─────────────────────────────────────────────────────────────
 app.listen(PORT, () => {
   console.log(`✅  Server running at http://localhost:${PORT}`);
 });
-

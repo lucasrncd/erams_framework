@@ -1,4 +1,4 @@
-import React from 'react';
+import { clearSession } from '../../services/api';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import logo from '../../assets/logo.png';
 import '../../css/admin/adminSidebar.css';
@@ -143,9 +143,17 @@ const NAV_ITEMS = [
  * - Mid-visible line at the top of the admin container
  */
 export default function AdminSidebar() {
+  const user = (() => {
+    try { return JSON.parse(localStorage.getItem('erams_user') || 'null'); }
+    catch { return null; }
+  })();
+  const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim() || 'Admin';
+  const idNumber = user?.id_number || '—';
+  const initials = ([user?.first_name?.[0], user?.last_name?.[0]].filter(Boolean).join('') || 'AD').toUpperCase();
   const navigate = useNavigate();
 
   const handleLogout = () => {
+    clearSession();
     navigate('/login');
   };
 
@@ -217,16 +225,16 @@ export default function AdminSidebar() {
         <div className="bg-white rounded-2xl p-3.5 flex items-center gap-3.5 shadow-md">
           {/* Avatar: Solid dark maroon circular badge with initials "AD" */}
           <div className="w-10 h-10 rounded-full bg-[#350003] text-white font-bold flex items-center justify-center text-sm flex-shrink-0">
-            AD
+            {initials}
           </div>
 
           {/* User Details (Left-aligned) */}
           <div className="flex flex-col items-start text-left min-w-0">
             <span className="text-sm font-extrabold text-[#350003] leading-tight tracking-wide truncate">
-              Admin
+              {fullName}
             </span>
             <span className="text-xs text-[#666666] font-medium mt-0.5 truncate">
-              TUP - 14 - 0001
+              {idNumber}
             </span>
           </div>
         </div>

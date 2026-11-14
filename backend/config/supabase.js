@@ -27,9 +27,12 @@ export const supabaseAdmin = createClient(supabaseUrl, supabaseServiceRoleKey, {
 });
 
 // Standard auth client initialized with SUPABASE_URL and SUPABASE_ANON_KEY (fallback to service role key)
-export const supabaseAuthClient = createClient(supabaseUrl, supabaseAnonKey || supabaseServiceRoleKey, {
+export const createAuthClient = () => createClient(supabaseUrl, supabaseAnonKey || supabaseServiceRoleKey, {
   auth: {
     autoRefreshToken: false,
     persistSession: false,
   },
 });
+
+// Login uses the existing client; refresh requests each get an isolated client.
+export const supabaseAuthClient = createAuthClient();

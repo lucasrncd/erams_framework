@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { notifyError } from '../../services/adminNotifications';
+import { useState, useEffect } from 'react';
 
 /**
  * EditResourceModal Component
@@ -19,12 +20,18 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
     course: 'BSCS',
     category: '',
     abstract: '',
+    isAvailable: true,
   });
 
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const busy = deleting || saving;
 
   useEffect(() => {
     if (resource) {
+      // Reset the editable draft when the selected catalog item changes.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFormData({
         id: resource.id || '',
         title: resource.title || '',
@@ -33,21 +40,23 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
         course: resource.course || 'BSCS',
         category: resource.category || '',
         abstract: resource.abstract || '',
+        isAvailable: resource.isAvailable ?? true,
       });
       setConfirmDelete(false);
+
     }
   }, [resource, isOpen]);
 
   // Handle ESC key to close modal
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && isOpen && !busy) {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, busy]);
 
   if (!isOpen || !resource) return null;
 
@@ -55,23 +64,40 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    if (busy) return;
     if (!formData.title.trim()) {
-      alert('Please provide a title for the resource.');
+      notifyError('Please provide a title for the resource.');
       return;
     }
-    onSave(formData);
-    onClose();
+    setSaving(true);
+    try {
+      await onSave(formData);
+      onClose();
+    } catch (error) {
+      notifyError(error.message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDeleteClick = () => {
     setConfirmDelete(true);
   };
 
-  const handleConfirmDelete = () => {
-    onDelete(formData.id);
-    onClose();
+  const handleConfirmDelete = async () => {
+    if (busy) return;
+    setDeleting(true);
+
+    try {
+      await onDelete(formData.id);
+      onClose();
+    } catch (error) {
+      notifyError(error.message || 'Failed to remove the item. Please try again.');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleCancelDelete = () => {
@@ -81,7 +107,7 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
   return (
     <div
       className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in"
-      onClick={onClose}
+      onClick={() => { if (!busy) onClose(); }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="edit-resource-title"
@@ -124,7 +150,7 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
           {/* Close button (✕) */}
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => { if (!busy) onClose(); }}
             className="text-[#666666] hover:text-[#222222] p-1.5 rounded-full hover:bg-[#f0f0f0] transition-colors cursor-pointer"
             aria-label="Close modal"
           >
@@ -146,6 +172,7 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
 
         {/* ── Form Body ── */}
         <form onSubmit={handleSave} className="mt-5 space-y-4">
+          <fieldset disabled={busy} className="contents">
           {/* 1. Title Capsule */}
           <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all">
             <label
@@ -297,6 +324,7 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
                 <button
                   type="button"
                   onClick={handleCancelDelete}
+                  disabled={busy}
                   className="px-3 py-1 text-xs text-[#444444] hover:bg-white rounded-full transition-colors cursor-pointer"
                 >
                   Cancel
@@ -304,9 +332,10 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
                 <button
                   type="button"
                   onClick={handleConfirmDelete}
+                  disabled={busy}
                   className="px-3 py-1 text-xs bg-red-600 hover:bg-red-700 text-white font-bold rounded-full transition-colors cursor-pointer"
                 >
-                  Yes, Remove
+                  {deleting ? 'Removing…' : 'Yes, Remove'}
                 </button>
               </div>
             </div>
@@ -346,7 +375,7 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
               {/* Cancel Button */}
               <button
                 type="button"
-                onClick={onClose}
+                onClick={() => { if (!busy) onClose(); }}
                 className="border border-[#d3d3d3] text-[#444444] hover:bg-[#f7f3f3] text-xs font-semibold px-6 py-2.5 rounded-full transition-all cursor-pointer"
               >
                 Cancel
@@ -355,12 +384,14 @@ export default function EditResourceModal({ isOpen, resource, onClose, onSave, o
               {/* Save Button (Pure white bg, black border outline, black text) */}
               <button
                 type="submit"
+                disabled={busy}
                 className="bg-white border-2 border-black text-black hover:bg-neutral-100 text-xs font-bold px-6 py-2.5 rounded-full transition-all shadow-sm cursor-pointer"
               >
-                Save
+                {saving ? 'Saving...' : 'Save'}
               </button>
             </div>
           </div>
+          </fieldset>
         </form>
       </div>
     </div>
