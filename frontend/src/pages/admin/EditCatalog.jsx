@@ -1,24 +1,10 @@
-import { notifyError, notifySuccess } from '../../services/adminNotifications';
-import { useState, useEffect, useRef } from 'react';
+import React, { useState, useMemo } from 'react';
 import AdminSidebar from '../../components/admin/AdminSidebar';
 import EditResourceModal from '../../components/admin/EditResourceModal';
 import AddResourceModal from '../../components/admin/AddResourceModal';
 import EditEquipmentModal from '../../components/admin/EditEquipmentModal';
 import AddEquipmentModal from '../../components/admin/AddEquipmentModal';
 import ResourceTableRow from '../../components/admin/ResourceTableRow';
-import {
-  createCatalogEquipment,
-  createCatalogResource,
-  deleteCatalogEquipment,
-  deleteCatalogEquipmentModel,
-  deleteCatalogResource,
-  fetchCatalogEquipment,
-  fetchCatalogResources,
-  updateCatalogEquipment,
-  updateCatalogResource,
-  updateEquipmentAvailability,
-  updateResourceAvailability,
-} from '../../services/api';
 
 /* ══════════════════════════════════════════════════════════════
    INLINE SVG ICONS (Equipments & Utilities)
@@ -138,8 +124,6 @@ const getEquipmentIcon = (name = '') => {
 /**
  * Initial Mock Data: Resources
  */
-// Retained as design-reference data while the API supplies the live catalog.
-// eslint-disable-next-line no-unused-vars
 const INITIAL_RESOURCES = [
   {
     id: 'TH-2022-009',
@@ -230,8 +214,6 @@ const INITIAL_RESOURCES = [
  * - Interactive Board: 1 Model | Total: 1 Unit
  * - Smart TV: 3 Models | Total: 4 Units
  */
-// Retained as design-reference data while the API supplies the live catalog.
-// eslint-disable-next-line no-unused-vars
 const INITIAL_EQUIPMENTS = [
   {
     id: 'EQ-001',
@@ -324,9 +306,8 @@ const INITIAL_EQUIPMENTS = [
 
 export default function EditCatalog() {
   // Main catalog items state
-  const [resources, setResources] = useState([]);
-  const loadSequence = useRef(0);
-  const [equipments, setEquipments] = useState([]);
+  const [resources, setResources] = useState(INITIAL_RESOURCES);
+  const [equipments, setEquipments] = useState(INITIAL_EQUIPMENTS);
 
   // Active top tab: 'resources' | 'equipment'
   const [activeCatalogTab, setActiveCatalogTab] = useState('resources');
@@ -341,7 +322,6 @@ export default function EditCatalog() {
   // Equipments Filter & Search states
   const [equipmentSearchQuery, setEquipmentSearchQuery] = useState('');
   const [selectedEquipmentCategory, setSelectedEquipmentCategory] = useState('All');
-  const [availabilitySaving, setAvailabilitySaving] = useState('');
 
   // Modals state for Resources
   const [editingResource, setEditingResource] = useState(null);
@@ -353,45 +333,70 @@ export default function EditCatalog() {
   const [isEditEquipmentModalOpen, setIsEditEquipmentModalOpen] = useState(false);
   const [isAddEquipmentModalOpen, setIsAddEquipmentModalOpen] = useState(false);
 
-  const loadCatalog = async () => {
-    const sequence = ++loadSequence.current;
-    try {
-      const [resourceResponse, equipmentResponse] = await Promise.all([
-        fetchCatalogResources({
-          search: searchQuery,
-          course: selectedCourse,
-          year: selectedYear,
-          category: selectedCategory,
-          sort: sortOption,
-        }),
-        fetchCatalogEquipment({
-          search: equipmentSearchQuery,
-          category: selectedEquipmentCategory,
-        }),
-      ]);
-      if (sequence !== loadSequence.current) return;
-      setResources(resourceResponse.data.data || []);
-      setEquipments(equipmentResponse.data.data || []);
+  // Toast notification feedback
+  const [toastMessage, setToastMessage] = useState(null);
 
-    } catch (error) {
-      if (sequence === loadSequence.current) notifyError(error.message);
-    }
+  const showToast = (message) => {
+    setToastMessage(message);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 3200);
   };
 
-  // The loader owns the catalog refresh lifecycle for the active filters.
-  // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
-  useEffect(() => { loadCatalog(); }, [
-    searchQuery,
-    selectedCourse,
-    selectedYear,
-    selectedCategory,
-    sortOption,
-    equipmentSearchQuery,
-    selectedEquipmentCategory,
-  ]);
+  /* ──────────────────────────────────────────────────────────
+     Resources Filter and Sort Memoized Logic
+     ────────────────────────────────────────────────────────── */
+  const filteredResources = useMemo(() => {
+    return resources
+      .filter((item) => {
+        if (selectedCourse !== 'All Courses' && item.course !== selectedCourse) {
+          return false;
+        }
 
-  // The API applies catalog filters and sort order to the database field types.
-  const filteredResources = resources;
+        if (
+          selectedYear !== 'All Years (2022-2026)' &&
+          item.year !== selectedYear
+        ) {
+          return false;
+        }
+
+        if (
+          selectedCategory !== 'All Categories' &&
+          item.category !== selectedCategory
+        ) {
+          return false;
+        }
+
+        if (searchQuery.trim() !== '') {
+          const q = searchQuery.toLowerCase().trim();
+          const matchTitle = item.title?.toLowerCase().includes(q);
+          const matchAuthors = item.authors?.toLowerCase().includes(q);
+          const matchId = item.id?.toLowerCase().includes(q);
+          if (!matchTitle && !matchAuthors && !matchId) {
+            return false;
+          }
+        }
+
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortOption === 'Title: A to Z') {
+          return a.title.localeCompare(b.title);
+        }
+        if (sortOption === 'Title: Z to A') {
+          return b.title.localeCompare(a.title);
+        }
+        if (sortOption === 'Newest First') {
+          const yearDiff = Number(b.year || 0) - Number(a.year || 0);
+          return yearDiff !== 0 ? yearDiff : b.id.localeCompare(a.id);
+        }
+        if (sortOption === 'Oldest First') {
+          const yearDiff = Number(a.year || 0) - Number(b.year || 0);
+          return yearDiff !== 0 ? yearDiff : a.id.localeCompare(b.id);
+        }
+        return 0;
+      });
+  }, [resources, selectedCourse, selectedYear, selectedCategory, sortOption, searchQuery]);
 
   const isResourceFilterModified =
     searchQuery.trim() !== '' ||
@@ -407,7 +412,37 @@ export default function EditCatalog() {
     setSearchQuery('');
   };
 
-  const filteredEquipments = equipments;
+  /* ──────────────────────────────────────────────────────────
+     Equipments Filter Memoized Logic
+     ────────────────────────────────────────────────────────── */
+  const filteredEquipments = useMemo(() => {
+    return equipments.filter((item) => {
+      // Category filter
+      if (selectedEquipmentCategory !== 'All' && item.category !== selectedEquipmentCategory) {
+        return false;
+      }
+
+      // Search query filter: by name, model, or description
+      if (equipmentSearchQuery.trim() !== '') {
+        const q = equipmentSearchQuery.toLowerCase().trim();
+        const matchName = item.name?.toLowerCase().includes(q);
+        const matchDesc = item.description?.toLowerCase().includes(q);
+        const matchId = item.id?.toLowerCase().includes(q);
+        const matchModels = item.models?.some(
+          (m) =>
+            m.name?.toLowerCase().includes(q) ||
+            m.modelCode?.toLowerCase().includes(q) ||
+            m.specification?.toLowerCase().includes(q)
+        );
+
+        if (!matchName && !matchDesc && !matchId && !matchModels) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [equipments, selectedEquipmentCategory, equipmentSearchQuery]);
 
   const isEquipmentFilterModified =
     equipmentSearchQuery.trim() !== '' ||
@@ -431,37 +466,31 @@ export default function EditCatalog() {
     setIsEditModalOpen(false);
   };
 
-  const handleUpdateResource = async (updatedItem) => {
-    await updateCatalogResource(updatedItem.id, updatedItem);
-    await loadCatalog();
-    notifySuccess(`Updated "${updatedItem.title}" successfully.`);
+  const handleUpdateResource = (updatedItem) => {
+    setResources((prev) =>
+      prev.map((r) => (r.id === updatedItem.id ? updatedItem : r))
+    );
+    showToast(`Updated "${updatedItem.title}" successfully.`);
   };
 
-  const handleDeleteResource = async (resourceId) => {
+  const handleDeleteResource = (resourceId) => {
     const itemToDelete = resources.find((r) => r.id === resourceId);
-    await deleteCatalogResource(resourceId);
-    await loadCatalog();
-    notifySuccess(`Removed "${itemToDelete?.title || resourceId}" from catalog.`);
+    setResources((prev) => prev.filter((r) => r.id !== resourceId));
+    showToast(`Removed "${itemToDelete?.title || resourceId}" from catalog.`);
   };
 
-  const handleAddResource = async (newItem) => {
-    const response = await createCatalogResource(newItem);
-    await loadCatalog();
-    notifySuccess(`Added "${response.data.data?.title || newItem.title}" to catalog.`);
-  };
+  const handleAddResource = (newItem) => {
+    const nextSeq = String(resources.length + 1).padStart(3, '0');
+    const assignedYear = newItem.year || new Date().getFullYear().toString();
+    const generatedId = `TH-${assignedYear}-${nextSeq}`;
 
-  const handleToggleResourceAvailability = async (item) => {
-    if (availabilitySaving) return;
-    setAvailabilitySaving(`resource-${item.id}`);
-    try {
-      await updateResourceAvailability(item.id, !item.isAvailable);
-      await loadCatalog();
-      notifySuccess(`${item.title} is now ${item.isAvailable ? 'unavailable' : 'available'}.`);
-    } catch (error) {
-      notifyError(error.message);
-    } finally {
-      setAvailabilitySaving('');
-    }
+    const resourceWithId = {
+      ...newItem,
+      id: generatedId,
+    };
+
+    setResources((prev) => [resourceWithId, ...prev]);
+    showToast(`Added "${resourceWithId.title}" to catalog.`);
   };
 
   /* ──────────────────────────────────────────────────────────
@@ -477,46 +506,30 @@ export default function EditCatalog() {
     setIsEditEquipmentModalOpen(false);
   };
 
-  const handleUpdateEquipment = async (updatedItem) => {
-    const previousName = editingEquipment?.name || updatedItem.name;
-    await updateCatalogEquipment(previousName, updatedItem);
-    await loadCatalog();
-    notifySuccess(`Updated "${updatedItem.name}" details successfully.`);
+  const handleUpdateEquipment = (updatedItem) => {
+    setEquipments((prev) =>
+      prev.map((e) => (e.id === updatedItem.id ? updatedItem : e))
+    );
+    showToast(`Updated "${updatedItem.name}" details successfully.`);
   };
 
-  const handleDeleteEquipment = async (equipmentId) => {
+  const handleDeleteEquipment = (equipmentId) => {
     const itemToDelete = equipments.find((e) => e.id === equipmentId);
-    await deleteCatalogEquipment(itemToDelete?.name || equipmentId);
-    await loadCatalog();
-    notifySuccess(`Removed "${itemToDelete?.name || equipmentId}" from catalog.`);
+    setEquipments((prev) => prev.filter((e) => e.id !== equipmentId));
+    showToast(`Removed "${itemToDelete?.name || equipmentId}" from catalog.`);
   };
 
-  const handleAddEquipment = async (newItem) => {
-    await createCatalogEquipment(newItem);
-    await loadCatalog();
-    notifySuccess(`Added "${newItem.name}" to equipment catalog.`);
-  };
+  const handleAddEquipment = (newItem) => {
+    const nextSeq = String(equipments.length + 1).padStart(3, '0');
+    const generatedId = `EQ-${nextSeq}`;
 
-  const handleToggleEquipmentAvailability = async (model) => {
-    if (availabilitySaving) return null;
-    const available = !model.available;
-    setAvailabilitySaving(`equipment-${model.id}`);
-    try {
-      const response = await updateEquipmentAvailability(model.id, available);
-      await loadCatalog();
-      notifySuccess(`${model.name || model.modelCode} is now ${available ? 'available' : 'unavailable'}.`);
-      return response;
-    } catch (error) {
-      notifyError(error.message);
-    } finally {
-      setAvailabilitySaving('');
-    }
-  };
+    const equipmentWithId = {
+      ...newItem,
+      id: generatedId,
+    };
 
-  const handleDeleteModel = async (model) => {
-    await deleteCatalogEquipmentModel(model.id);
-    await loadCatalog();
-    notifySuccess(`Removed model "${model.modelCode}".`);
+    setEquipments((prev) => [equipmentWithId, ...prev]);
+    showToast(`Added "${equipmentWithId.name}" to equipment catalog.`);
   };
 
   return (
@@ -526,6 +539,25 @@ export default function EditCatalog() {
 
       {/* ── Right Content Area ── */}
       <main className="flex-1 min-w-0 p-6 md:p-8 overflow-y-auto">
+        {/* Toast Notification */}
+        {toastMessage && (
+          <div className="fixed top-6 right-6 z-50 bg-[#222222] text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg border border-white/10 flex items-center gap-2 animate-fade-in">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#4ade80"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+            <span>{toastMessage}</span>
+          </div>
+        )}
+
         {/* ══════════════════════════════════════════
             A. TOP HEADER CARD
         ══════════════════════════════════════════ */}
@@ -629,15 +661,18 @@ export default function EditCatalog() {
           <>
             {/* 1. Search & Clear Filter Toolbar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+              {/* Category Filter Pills */}
               <div className="flex flex-wrap items-center gap-2">
-                {['All', 'Audio / Visual', 'Furniture', 'Cable & Power'].map((cat) => (
+                {['All', 'Audio/Visual', 'Furniture', 'Cables & Power'].map((cat) => (
                   <button
                     key={cat}
                     type="button"
                     onClick={() => setSelectedEquipmentCategory(cat)}
-                    className={selectedEquipmentCategory === cat
-                      ? 'bg-[#550000] text-white px-3.5 py-1.5 rounded-full text-xs font-semibold shadow-xs transition-all cursor-pointer'
-                      : 'bg-white text-[#666666] hover:text-[#222222] border border-[#d3d3d3] hover:border-[#a12f2f] px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer'}
+                    className={
+                      selectedEquipmentCategory === cat
+                        ? "bg-[#550000] text-white px-3.5 py-1.5 rounded-full text-xs font-semibold shadow-xs transition-all cursor-pointer"
+                        : "bg-white text-[#666666] hover:text-[#222222] border border-[#d3d3d3] hover:border-[#a12f2f] px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer"
+                    }
                   >
                     {cat}
                   </button>
@@ -843,14 +878,13 @@ export default function EditCatalog() {
                     id="filter-category"
                     value={selectedCategory}
                     onChange={(e) => setSelectedCategory(e.target.value)}
-                    className="w-44 max-w-[45vw] truncate border border-[#d3d3d3] rounded-full px-3 py-1.5 text-xs bg-white text-[#222222] focus:outline-none focus:border-[#550000] cursor-pointer"
+                    className="border border-[#d3d3d3] rounded-full px-3 py-1.5 text-xs bg-white text-[#222222] focus:outline-none focus:border-[#550000] cursor-pointer"
                   >
                     <option value="All Categories">All Categories</option>
-                    <option value="Artificial Intelligence (AI), Machine Learning & Computer Vision">AI / ML &amp; Vision</option>
-                    <option value="E-Commerce, Point of Sale (POS) & Online Booking/Service Platforms">E-Commerce &amp; POS</option>
-                    <option value="Interactive Media, E-Learning, Game Development & AR/VR">Media, E-Learning &amp; AR/VR</option>
-                    <option value="Internet of Things (IoT), Robotics, Biometrics & Geolocation Systems">IoT &amp; Robotics</option>
-                    <option value="Management Information Systems (MIS) & Organizational Automation">MIS &amp; Automation</option>
+                    <option value="AI / ML">AI / ML</option>
+                    <option value="Cybersecurity">Cybersecurity</option>
+                    <option value="Web Systems">Web Systems</option>
+                    <option value="IoT">IoT</option>
                   </select>
                 </div>
 
@@ -937,7 +971,7 @@ export default function EditCatalog() {
                       <th className="py-3.5 px-4 text-left font-bold">TITLE & AUTHOR</th>
                       <th className="py-3.5 px-4 text-center font-bold w-24">YEAR</th>
                       <th className="py-3.5 px-4 text-center font-bold w-28">COURSE</th>
-                      <th className="py-3.5 px-3 text-center font-bold w-44">CATEGORY</th>
+                      <th className="py-3.5 px-4 text-center font-bold w-36">CATEGORY</th>
                       <th className="py-3.5 px-4 text-center font-bold w-36">ACTION</th>
                     </tr>
                   </thead>
@@ -948,8 +982,6 @@ export default function EditCatalog() {
                           key={item.id}
                           item={item}
                           onEdit={handleOpenEditModal}
-                          onToggleAvailability={handleToggleResourceAvailability}
-                          availabilitySaving={availabilitySaving === `resource-${item.id}`}
                         />
                       ))
                     ) : (
@@ -1042,8 +1074,6 @@ export default function EditCatalog() {
           onClose={handleCloseEditEquipmentModal}
           onSave={handleUpdateEquipment}
           onDelete={handleDeleteEquipment}
-          onDeleteModel={handleDeleteModel}
-          onToggleAvailability={handleToggleEquipmentAvailability}
         />
 
         <AddEquipmentModal

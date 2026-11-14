@@ -1,5 +1,4 @@
-import { notifyError } from '../../services/adminNotifications';
-import { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 
 /**
  * AddResourceModal Component
@@ -14,9 +13,6 @@ import { useState, useEffect, useRef } from 'react';
  * - No Remove button in footer
  */
 export default function AddResourceModal({ isOpen, onClose, onAdd }) {
-  const [saving, setSaving] = useState(false);
-  const savingRef = useRef(false);
-  const close = () => { if (!savingRef.current) onClose(); };
   const [formData, setFormData] = useState({
     title: '',
     authors: '',
@@ -29,8 +25,6 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
   // Reset form when modal opens
   useEffect(() => {
     if (isOpen) {
-      // Reset the draft whenever the add dialog opens.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFormData({
         title: '',
         authors: '',
@@ -45,7 +39,7 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
   // Handle ESC key to close modal
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isOpen && !savingRef.current) {
+      if (e.key === 'Escape' && isOpen) {
         onClose();
       }
     };
@@ -59,39 +53,29 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleSave = async (e) => {
+  const handleSave = (e) => {
     e.preventDefault();
-    if (savingRef.current) return;
     if (!formData.title.trim()) {
-      notifyError('Please add a title for the learning resource.');
+      alert('Please add a title for the learning resource.');
       return;
     }
 
-    savingRef.current = true;
-    setSaving(true);
-    try {
-      await onAdd({
-        ...formData,
-        title: formData.title.trim(),
-        authors: formData.authors.trim() || 'Unknown Author',
-        year: formData.year.trim() || new Date().getFullYear().toString(),
-        category: formData.category.trim() || 'General',
-        course: formData.course || 'BSCS',
-        abstract: formData.abstract.trim(),
-      });
-      onClose();
-    } catch (error) {
-      notifyError(error.message || "Unable to save. Please try again.");
-    } finally {
-      savingRef.current = false;
-      setSaving(false);
-    }
+    onAdd({
+      ...formData,
+      title: formData.title.trim(),
+      authors: formData.authors.trim() || 'Unknown Author',
+      year: formData.year.trim() || new Date().getFullYear().toString(),
+      category: formData.category.trim() || 'General',
+      course: formData.course || 'BSCS',
+      abstract: formData.abstract.trim(),
+    });
+    onClose();
   };
 
   return (
     <div
       className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in"
-      onClick={close}
+      onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-resource-title"
@@ -134,8 +118,7 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
           {/* Close button (✕) */}
           <button
             type="button"
-            disabled={saving}
-            onClick={close}
+            onClick={onClose}
             className="text-[#666666] hover:text-[#222222] p-1.5 rounded-full hover:bg-[#f0f0f0] transition-colors cursor-pointer"
             aria-label="Close modal"
           >
@@ -156,8 +139,7 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
         </div>
 
         {/* ── Form Body ── */}
-        <form onSubmit={handleSave} className="mt-5">
-          <fieldset disabled={saving} className="space-y-4 disabled:opacity-60">
+        <form onSubmit={handleSave} className="mt-5 space-y-4">
           {/* 1. Title Capsule */}
           <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all">
             <label
@@ -300,8 +282,7 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
             {/* Cancel Button */}
             <button
               type="button"
-              disabled={saving}
-            onClick={close}
+              onClick={onClose}
               className="border border-[#d3d3d3] text-[#444444] hover:bg-[#f7f3f3] text-xs font-semibold px-6 py-2.5 rounded-full transition-all cursor-pointer"
             >
               Cancel
@@ -312,10 +293,9 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
               type="submit"
               className="bg-[#550000] hover:bg-[#3a0000] text-white text-xs font-bold px-6 py-2.5 rounded-full transition-all shadow-sm cursor-pointer"
             >
-              {saving ? 'Saving...' : 'Save'}
+              Save
             </button>
           </div>
-          </fieldset>
         </form>
       </div>
     </div>
