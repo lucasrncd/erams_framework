@@ -5,7 +5,7 @@ import { MAX_ANALYTICS_ROWS } from '../utils/securityBounds.js';
 
 const STATUS_LABELS = ['Pending', 'Ready-To-Claim', 'Borrowed', 'Returned', 'Cancelled', 'Approved', 'Rejected'];
 const RANGE_DAYS = { '24h': 1, '3d': 3, '1w': 7, '1m': 30, all: null };
-const DEMAND_STATUSES = new Set(['pending', 'approved', 'ready_to_claim', 'claimed', 'returned']);
+const DEMAND_STATUSES = new Set(['pending', 'ready_to_claim', 'borrowed', 'returned']);
 
 const parseFilters = (query = {}, defaultType = null, defaultRange = 'all') => {
   const type = String(query.type ?? defaultType ?? 'all').trim().toLowerCase();
@@ -22,8 +22,8 @@ const composeName = (profile) => [profile?.first_name, profile?.middle_name, pro
 const inRange = (request, since) => !since || (request.created_at && new Date(request.created_at) >= since);
 
 const createKpis = (requests) => {
-  const counts = { total: requests.length, pending: 0, rtc: 0, borrowed: 0, returned: 0, cancelled: 0, approved: 0, rejected: 0 };
-  const keys = { pending: 'pending', ready_to_claim: 'rtc', claimed: 'borrowed', returned: 'returned', cancelled: 'cancelled', approved: 'approved', rejected: 'rejected' };
+  const counts = { total: requests.length, pending: 0, rtc: 0, borrowed: 0, returned: 0, cancelled: 0 };
+  const keys = { pending: 'pending', ready_to_claim: 'rtc', borrowed: 'borrowed', returned: 'returned', cancelled: 'cancelled' };
   requests.forEach(({ status }) => {
     if (Object.hasOwn(keys, status)) counts[keys[status]] += 1;
   });

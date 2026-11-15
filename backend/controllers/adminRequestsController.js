@@ -256,8 +256,6 @@ export const getAdminRequestCounts = async (req, res) => {
       Borrowed: 0,
       Returned: 0,
       Cancelled: 0,
-      Approved: 0,
-      Rejected: 0,
     };
 
     requests.forEach((request) => {

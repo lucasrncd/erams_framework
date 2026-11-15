@@ -1,6 +1,6 @@
 import { logError } from '../utils/securityLog.js';
 import { supabaseAdmin } from '../config/supabase.js';
-import { ARCHIVED, toDbStatus, toUiStatus } from '../utils/statusMap.js';
+import { toDbStatus, toUiStatus } from '../utils/statusMap.js';
 import { isAllowedRequestTransition } from '../utils/requestTransitions.js';
 
 const parseRequestId = (value) => {
@@ -24,7 +24,7 @@ const updateArchiveState = async (req, res, archive) => {
     if (!data) return res.status(404).json({ success: false, error: 'Request not found.' });
     return res.status(200).json({ success: true, message: `Request #${requestId} ${archive ? 'archived' : 'restored'}.` });
   } catch (error) {
-    logError('adminRequestActionsController.failed');
+    logError('adminRequestActionsController.failed', error);
     return res.status(500).json({ success: false, error: `Failed to ${archive ? 'archive' : 'restore'} request.` });
   }
 };
@@ -38,32 +38,33 @@ export const updateAdminRequestProgress = async (req, res) => {
   if (!status) return res.status(400).json({ success: false, error: 'Invalid progress status.' });
   if (req.body?.expectedStatus !== undefined && !expectedStatus) return res.status(400).json({ success: false, error: 'Invalid expected request status.' });
   if (expectedStatus && !isAllowedRequestTransition(expectedStatus, status)) return res.status(409).json({ success: false, error: 'This request status transition is not allowed.' });
-  if (['cancelled', 'rejected'].includes(status) && !remarks) {
-    return res.status(400).json({ success: false, error: 'Remarks are required when cancelling or rejecting a request.' });
+  if (status === 'cancelled' && !remarks) {
+    return res.status(400).json({ success: false, error: 'Remarks are required when cancelling a request.' });
   }
 
   const now = new Date().toISOString();
   const update = { status, updated_at: now };
   if (status === 'cancelled') Object.assign(update, { cancellation_reason: remarks, cancelled_at: now });
-  if (status === 'claimed') update.claimed_at = now;
+  if (status === 'borrowed') update.claimed_at = now;
   if (status === 'returned') update.returned_at = now;
-  if (status === 'rejected') update.rejection_reason = remarks;
-  if (['approved', 'ready_to_claim', 'rejected', 'claimed'].includes(status)) update.reviewed_by = req.admin.id;
-  // TODO: Enable equipment stock changes on claimed/returned only after team approval.
+  if (['ready_to_claim', 'borrowed'].includes(status)) update.reviewed_by = req.admin.id;
+  // TODO: Enable equipment stock changes on borrowed/returned only after team approval.
 
   try {
     let requestQuery = supabaseAdmin
       .from('request_form_tbl')
       .update(update)
       .eq('reqform_id', requestId)
-      .neq('status', ARCHIVED);
+      // The production request_status_enum has no `archived` value.
+      // Archive/restore is handled by the dedicated RPC, so do not send
+      // an invalid enum literal while updating request progress.
     if (expectedStatus) requestQuery = requestQuery.eq('status', expectedStatus);
     const { data, error } = await requestQuery.select('reqform_id').maybeSingle();
     if (error) throw error;
     if (!data) return res.status(expectedStatus ? 409 : 404).json({ success: false, error: expectedStatus ? 'Request status changed. Refresh before saving this decision.' : 'Active request not found.' });
     return res.status(200).json({ success: true, message: `Request #${requestId} → '${toUiStatus(status)}'.` });
   } catch (error) {
-    logError('adminRequestActionsController.failed');
+    logError('adminRequestActionsController.failed', error);
     return res.status(500).json({ success: false, error: 'Failed to update request progress.' });
   }
 };
@@ -83,7 +84,7 @@ export const deleteAdminRequest = async (req, res) => {
     if (!data) return res.status(404).json({ success: false, error: 'Request not found.' });
     return res.status(200).json({ success: true, message: `Request #${requestId} deleted.` });
   } catch (error) {
-    logError('adminRequestActionsController.failed');
+    logError('adminRequestActionsController.failed', error);
     return res.status(500).json({ success: false, error: 'Failed to delete request.' });
   }
 };

@@ -3,11 +3,9 @@ export const ARCHIVED = 'archived';
 const labels = {
   pending: 'Pending',
   ready_to_claim: 'Ready-To-Claim',
-  claimed: 'Borrowed',
+  borrowed: 'Borrowed',
   returned: 'Returned',
   cancelled: 'Cancelled',
-  approved: 'Approved',
-  rejected: 'Rejected',
 };
 
 const statuses = Object.fromEntries(Object.entries(labels).map(([db, ui]) => [ui.toLowerCase(), db]));

@@ -123,8 +123,6 @@ export default function Dashboard() {
     { label: 'BORROWED', value: kpis.borrowed || 0 },
     { label: 'RETURNED', value: kpis.returned || 0 },
     { label: 'CANCELLED', value: kpis.cancelled || 0 },
-    { label: 'APPROVED', value: kpis.approved || 0 },
-    { label: 'REJECTED', value: kpis.rejected || 0 },
   ];
 
   // Vertical Bar Chart Data (Thicker Bars)
@@ -235,7 +233,7 @@ export default function Dashboard() {
                 </h2>
               </div>
 
-              <p className="text-xs text-gray-600 mb-4">Cancelled and rejected requests excluded.</p>
+              <p className="text-xs text-gray-600 mb-4">Cancelled requests excluded.</p>
               {itemDemandData.length === 0 && <p className="text-sm text-gray-500 mb-4">No demand recorded.</p>}
               <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
                 {/* Donut Graphic */}
@@ -380,7 +378,7 @@ export default function Dashboard() {
                   </h2>
                 </div>
 
-                <p className="text-xs text-gray-600 mb-4">Top 3 by number of requests, excluding cancelled and rejected requests.</p>
+                <p className="text-xs text-gray-600 mb-4">Top 3 by number of requests, excluding cancelled requests.</p>
                 {/* Stacked Bars List */}
                 <div className="flex flex-col gap-4 mb-6">
                   {requestorsData.length === 0 && <p className="text-sm text-gray-500">No requestors recorded.</p>}
