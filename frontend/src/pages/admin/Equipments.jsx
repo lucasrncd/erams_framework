@@ -4,6 +4,7 @@ import { notifyError, notifySuccess } from '../../services/adminNotifications';
 import { useEffect, useRef, useState } from 'react';
 import AdminSidebar from '../../components/admin/AdminSidebar';
 import CancellationReasonModal from '../../components/admin/CancellationReasonModal';
+import ReturnConfirmationModal from '../../components/admin/ReturnConfirmationModal';
 import {
   archiveAdminRequest,
   fetchAdminRequestCounts,
@@ -43,6 +44,7 @@ export default function Equipments() {
   const [pendingStatus, setPendingStatus] = useState({});
   const [saving, setSaving] = useState(false);
   const [cancellationRequest, setCancellationRequest] = useState(null);
+  const [returnConfirmationRequest, setReturnConfirmationRequest] = useState(null);
 
   const tabs = ['All Request', 'Pending', 'Ready-To-Claim', 'Borrowed', 'Returned', 'Cancelled']
     .map((label) => ({ label, count: label === 'All Request' ? null : counts[label] || 0 }));
@@ -79,10 +81,15 @@ export default function Equipments() {
     setCancellationRequest(null);
   };
 
-  const saveProgress = async (row, progress, remarks = '') => {
+  const closeReturnConfirmation = () => {
+    clearPendingStatus(returnConfirmationRequest.id);
+    setReturnConfirmationRequest(null);
+  };
+
+  const saveProgress = async (row, progress, remarks = '', returnConfirmed = false) => {
     setSaving(true);
     try {
-      await updateAdminRequestProgress(row.id, progress, remarks, row.progress);
+      await updateAdminRequestProgress(row.id, progress, remarks, row.progress, returnConfirmed);
       setEquipmentRequests((current) => current.map((item) => item.id === row.id
         ? { ...item, progress, cancelReason: remarks } : item));
       clearPendingStatus(row.id);
@@ -98,6 +105,10 @@ export default function Equipments() {
     if (saving || newStatus === row.progress) return;
     if (newStatus === 'Cancelled') {
       setCancellationRequest(row);
+      return;
+    }
+    if (newStatus === 'Returned') {
+      setReturnConfirmationRequest(row);
       return;
     }
     try {
@@ -265,6 +276,14 @@ export default function Equipments() {
           onConfirm={async (reason) => {
             await saveProgress(cancellationRequest, 'Cancelled', reason);
             setCancellationRequest(null);
+          }} />
+      )}
+      {returnConfirmationRequest && (
+        <ReturnConfirmationModal
+          onClose={closeReturnConfirmation}
+          onConfirm={async () => {
+            await saveProgress(returnConfirmationRequest, 'Returned', '', true);
+            setReturnConfirmationRequest(null);
           }} />
       )}
     </div>

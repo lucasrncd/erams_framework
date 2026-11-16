@@ -25,7 +25,7 @@ export const validateLogin=(req,res,next)=>middleware(loginFields)(req,res,()=>{
   next();
 });
 export const validateRefresh=middleware({refresh_token:text(4096,true)});
-export const validateProgress=middleware({progress:text(32,true),expectedStatus:text(32,true),remarks:optional(prose(2000))});
+export const validateProgress=middleware({progress:text(32,true),expectedStatus:text(32,true),remarks:optional(prose(2000)),returnConfirmed:optional(boolean)});
 export const validateReason=middleware({reason:prose(2000,true)});
 export const validateEmpty=(req,res,next)=>{ req.body ??= {}; return middleware({})(req,res,next); };
 const resource={title:text(500,true),authors:optional(text(1000)),year:number(2021,2026),course:optional(text(30)),category:optional(text(100)),abstract:optional(value=>typeof value==='string' && value.length<=20000 && !/[\u0000\u007f]/u.test(value)),isAvailable:optional(boolean)};

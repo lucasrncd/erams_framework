@@ -208,10 +208,10 @@ export async function fetchAdminRequestCounts(type) {
   return authorizedRequest(`/admin/requests/counts?type=${encodeURIComponent(type)}`);
 }
 
-export async function updateAdminRequestProgress(id, progress, remarks = '', expectedStatus) {
+export async function updateAdminRequestProgress(id, progress, remarks = '', expectedStatus, returnConfirmed = false) {
   return authorizedRequest(`/admin/requests/${id}/progress`, {
     method: 'PATCH',
-    body: JSON.stringify({ progress, remarks, ...(expectedStatus ? { expectedStatus } : {}) }),
+    body: JSON.stringify({ progress, remarks, returnConfirmed, ...(expectedStatus ? { expectedStatus } : {}) }),
   });
 }
 

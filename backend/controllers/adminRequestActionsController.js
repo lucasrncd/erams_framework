@@ -34,13 +34,16 @@ export const updateAdminRequestProgress = async (req, res) => {
   const status = toDbStatus(req.body?.progress);
   const expectedStatus = req.body?.expectedStatus === undefined ? null : toDbStatus(req.body.expectedStatus);
   const remarks = String(req.body?.remarks ?? '').trim();
+  const returnConfirmed = req.body?.returnConfirmed === true;
   if (!requestId) return res.status(400).json({ success: false, error: 'Request ID must be a positive integer.' });
   if (!status) return res.status(400).json({ success: false, error: 'Invalid progress status.' });
   if (req.body?.expectedStatus !== undefined && !expectedStatus) return res.status(400).json({ success: false, error: 'Invalid expected request status.' });
+  if (['cancelled', 'returned'].includes(expectedStatus)) return res.status(409).json({ success: false, error: 'Cancelled and returned requests cannot be progressed further.' });
   if (expectedStatus && !isAllowedRequestTransition(expectedStatus, status)) return res.status(409).json({ success: false, error: 'This request status transition is not allowed.' });
   if (status === 'cancelled' && !remarks) {
     return res.status(400).json({ success: false, error: 'Remarks are required when cancelling a request.' });
   }
+  if (status === 'returned' && !returnConfirmed) return res.status(400).json({ success: false, error: 'Return confirmation is required before completing this request.' });
 
   const now = new Date().toISOString();
   const update = { status, updated_at: now };
