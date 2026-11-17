@@ -1,4 +1,79 @@
+import { createClient } from '@supabase/supabase-js';
+import nodemailer from 'nodemailer';
 import { supabaseAdmin } from '../config/supabase.js';
+
+// Authoritative in-memory store for 6-digit Brevo OTP verification codes
+const otpStore = new Map();
+
+// Helper to create a clean, stateless auth client per request
+const createStatelessAuthClient = () =>
+  createClient(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY,
+    {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+    }
+  );
+
+/**
+ * Sends a 6-digit OTP code directly via Brevo SMTP (smtp-relay.brevo.com:587).
+ */
+const sendOtpViaBrevo = async (toEmail, code) => {
+  const smtpUser = process.env.BREVO_SMTP_USER;
+  const smtpPass = process.env.BREVO_SMTP_KEY;
+  const senderEmail = process.env.BREVO_SENDER_EMAIL || smtpUser;
+
+  if (!smtpUser || !smtpPass) {
+    throw new Error('Missing BREVO_SMTP_USER or BREVO_SMTP_KEY in backend/.env');
+  }
+
+  const transporter = nodemailer.createTransport({
+    host: 'smtp-relay.brevo.com',
+    port: 587,
+    secure: false,
+    auth: {
+      user: smtpUser,
+      pass: smtpPass,
+    },
+  });
+
+  try {
+    await transporter.sendMail({
+      from: `"ERAMS Portal" <${senderEmail}>`,
+      to: toEmail,
+      subject: `Your ERAMS Verification Code: ${code}`,
+      html: `
+        <div style="font-family: 'Poppins', Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; background-color: #ffffff; border: 1px solid #d3d3d3; border-radius: 16px;">
+          <div style="background-color: #550000; padding: 18px; border-radius: 10px 10px 0 0; text-align: center;">
+            <h1 style="margin: 0; color: #ffffff; font-size: 18px; letter-spacing: 1px;">ERAMS PORTAL</h1>
+          </div>
+          <div style="padding: 24px 12px; text-align: center;">
+            <h2 style="color: #222222; margin: 0 0 8px 0;">Two-Step Verification</h2>
+            <p style="color: #666666; font-size: 13px; margin: 0 0 20px 0;">
+              Enter the 6-digit code below to complete your login:
+            </p>
+            <div style="background: #f7f3f3; border: 2px dashed #a12f2f; border-radius: 10px; padding: 14px 20px; display: inline-block; font-family: monospace; font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #550000;">
+              ${code}
+            </div>
+            <p style="color: #888888; font-size: 12px; margin-top: 20px;">
+              This code expires in 5 minutes. If you did not request this, please ignore this email.
+            </p>
+          </div>
+        </div>
+      `,
+    });
+  } catch (err) {
+    if (err.message && err.message.includes('525 5.7.1 Unauthorized IP address')) {
+      throw new Error(
+        'Brevo rejected SMTP connection: Unauthorized IP address. In Brevo Settings > Security > Authorized IPs, either add your server IP or deactivate "Blocking unauthorized IP addresses".'
+      );
+    }
+    throw err;
+  }
+};
 
 /**
  * Parses a year value that may come in as an ordinal string ("1st", "2nd", "3rd", "4th")
@@ -45,7 +120,6 @@ export const registerUser = async (req, res) => {
 
     // 1. Check if user already exists in auth.users (from Google OAuth)
     if (userId) {
-      // Optional: If user also set a password on the form, attach it to their Auth record so they can log in with Email/ID + Password later
       if (password && password.trim().length >= 6) {
         const { error: updateAuthErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
           password: password.trim(),
@@ -57,7 +131,7 @@ export const registerUser = async (req, res) => {
         }
       }
     } else {
-      // Fallback: Check if email already exists in Auth or create new Auth user
+      // Create new Auth user
       const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
         email,
         password,
@@ -99,7 +173,6 @@ export const registerUser = async (req, res) => {
 
     if (profileError) {
       console.error('Profiles Upsert Error:', profileError);
-      // Rollback only if we created a brand new non-OAuth user in this request
       if (!auth_user_id && userId) {
         await supabaseAdmin.auth.admin.deleteUser(userId);
       }
@@ -125,8 +198,8 @@ export const registerUser = async (req, res) => {
  * POST /api/auth/login
  *
  * Flexible dual-identifier login supporting either Email OR ID Number + Password.
- * Resolves ID Number against public.profiles, verifies credentials with Supabase Auth,
- * then dispatches a 6-digit OTP code to the verified email.
+ * Resolves identifier against public.profiles, verifies credentials with Supabase Auth,
+ * reads user role, then dispatches a 6-digit OTP code directly via Brevo SMTP.
  */
 export const loginAndSendOtp = async (req, res) => {
   try {
@@ -140,63 +213,84 @@ export const loginAndSendOtp = async (req, res) => {
       });
     }
 
-    const trimmed = rawIdentifier.trim();
-    let targetEmail = trimmed;
+    const trimmed = String(rawIdentifier).trim();
+    const isEmail = trimmed.includes('@');
 
-    // Resolve ID number to Email if needed
-    if (!trimmed.includes('@')) {
-      const formattedId = trimmed.toUpperCase();
-      const { data: profile, error: profileErr } = await supabaseAdmin
-        .from('profiles')
-        .select('id, email, id_number')
-        .ilike('id_number', formattedId)
-        .maybeSingle();
+    // 1. Lookup profile in public.profiles by email OR id_number (supports '08-2004' and 'TUPM-...')
+    let query = supabaseAdmin
+      .from('profiles')
+      .select('id, email, id_number, role, first_name, last_name, verification_status');
 
-      if (profileErr || !profile) {
-        return res.status(404).json({
-          success: false,
-          error: `No registered account found with ID: ${formattedId}`,
-        });
-      }
-      targetEmail = profile.email;
-    }
+    query = isEmail ? query.ilike('email', trimmed) : query.ilike('id_number', trimmed);
 
-    // Verify Password with Supabase Auth
-    const { data: authData, error: authError } = await supabaseAdmin.auth.signInWithPassword({
-      email: targetEmail,
-      password: password,
-    });
+    const { data: profile, error: profileErr } = await query.maybeSingle();
 
-    if (authError) {
-      return res.status(401).json({
-        success: false,
-        error: 'Incorrect email/ID or password. Please try again.',
-      });
-    }
-
-    // Trigger Supabase 6-digit OTP dispatch (sent via Resend SMTP)
-    const { error: otpError } = await supabaseAdmin.auth.signInWithOtp({
-      email: targetEmail,
-      options: {
-        shouldCreateUser: false,
-      },
-    });
-
-    if (otpError) {
-      console.error('OTP Send Error:', otpError.message);
+    if (profileErr) {
+      console.error('Profile lookup error:', profileErr.message);
       return res.status(500).json({
         success: false,
-        error: 'Failed to dispatch verification code: ' + otpError.message,
+        error: 'Database error while verifying account.',
       });
     }
 
+    if (!profile || !profile.email) {
+      return res.status(404).json({
+        success: false,
+        error: 'No registered account found with that Email or ID Number.',
+      });
+    }
+
+    const profileEmail = profile.email.trim();
+    const authClient = createStatelessAuthClient();
+
+    // 2. Verify password against Supabase Auth
+    const { data: authData, error: authError } = await authClient.auth.signInWithPassword({
+      email: profileEmail,
+      password,
+    });
+
+    if (authError || !authData?.user) {
+      return res.status(401).json({
+        success: false,
+        error: 'Incorrect password. Please check your credentials and try again.',
+      });
+    }
+
+    // Canonical email from auth.users or profiles
+    const canonicalEmail = (authData.user.email || profileEmail).trim();
+    const normalizedEmail = canonicalEmail.toLowerCase();
+
+    // 3. Generate a 6-digit numeric OTP code
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+
+    // Save in authoritative otpStore with 5-minute expiry
+    otpStore.set(normalizedEmail, {
+      code,
+      userId: authData.user.id,
+      session: authData.session,
+      expiresAt: Date.now() + 5 * 60 * 1000,
+    });
+
+    // 4. Send directly via Brevo SMTP
+    try {
+      await sendOtpViaBrevo(canonicalEmail, code);
+    } catch (brevoErr) {
+      console.error('Brevo Direct SMTP Error during login:', brevoErr.message);
+      return res.status(500).json({
+        success: false,
+        error: `Failed to send OTP email: ${brevoErr.message}. Check your Brevo SMTP credentials in backend/.env.`,
+      });
+    }
+
+    // 5. Return resolved email and role
     return res.status(200).json({
       success: true,
-      message: 'OTP sent successfully',
-      email: targetEmail,
+      message: 'Verification code sent to your email.',
+      email: canonicalEmail,
+      role: profile.role,
     });
   } catch (err) {
-    console.error('Login & OTP Dispatch Error:', err);
+    console.error('Login & OTP Dispatch Exception:', err);
     return res.status(500).json({
       success: false,
       error: 'Internal server error during authentication.',
@@ -205,139 +299,167 @@ export const loginAndSendOtp = async (req, res) => {
 };
 
 /**
- * Controller: verifyOtpCode
- * POST /api/auth/verify-otp
- *
- * Verifies the 6-digit OTP token against Supabase Auth.
- * On success, fetches profile information and returns session + user payload.
- */
-export const verifyOtpCode = async (req, res) => {
-  try {
-    const { email, token } = req.body;
-
-    if (!email || !token || token.length !== 6) {
-      return res.status(400).json({
-        success: false,
-        error: 'A valid email and 6-digit code are required.',
-      });
-    }
-
-    // Verify OTP token against Supabase Auth
-    const { data, error } = await supabaseAdmin.auth.verifyOtp({
-      email,
-      token,
-      type: 'email',
-    });
-
-    if (error) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid or expired verification code.',
-      });
-    }
-
-    // Fetch user profile details for frontend session storage
-    let { data: profile, error: profileErr } = await supabaseAdmin
-      .from('profiles')
-      .select('id, role, id_number, first_name, middle_name, last_name, ext_name, email, address, college, department, year, course, block, verification_status, rejection_reason')
-      .eq('id', data.user.id)
-      .maybeSingle();
-
-    if (!profile && (data.user.email || email)) {
-      const fallbackEmail = data.user.email || email;
-      const { data: emailProfile } = await supabaseAdmin
-        .from('profiles')
-        .select('id, role, id_number, first_name, middle_name, last_name, ext_name, email, address, college, department, year, course, block, verification_status, rejection_reason')
-        .eq('email', fallbackEmail)
-        .maybeSingle();
-      if (emailProfile) {
-        profile = emailProfile;
-      }
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: 'Verification successful',
-      session: data.session,
-      user: {
-        id: data.user.id,
-        email: data.user.email,
-        ...(profile || {}),
-        profile: profile || null,
-      },
-    });
-  } catch (err) {
-    console.error('OTP Verification Error:', err);
-    return res.status(500).json({
-      success: false,
-      error: 'Server error verifying OTP code.',
-    });
-  }
-};
-
-/**
- * Controller: resendOtp
+ * Controller: resendOtpCode (also exported as resendOtp)
  * POST /api/auth/resend-otp
  *
- * Re-dispatches a 6-digit OTP code to the specified user email/ID.
+ * Re-dispatches a 6-digit OTP code directly via Brevo SMTP.
  */
-export const resendOtp = async (req, res) => {
+export const resendOtpCode = async (req, res) => {
   try {
-    const rawIdentifier = req.body.email || req.body.identifier;
+    const rawEmail = req.body.email || req.body.identifier;
 
-    if (!rawIdentifier) {
+    if (!rawEmail) {
       return res.status(400).json({
         success: false,
         error: 'A valid email or ID Number is required to resend the code.',
       });
     }
 
-    const trimmed = rawIdentifier.trim();
-    let targetEmail = trimmed;
+    const trimmed = String(rawEmail).trim();
+    let canonicalEmail = trimmed;
+    let userId = null;
 
-    // Resolve ID number to Email if needed
-    if (!trimmed.includes('@')) {
-      const formattedId = trimmed.toUpperCase();
-      const { data: profile, error: profileErr } = await supabaseAdmin
-        .from('profiles')
-        .select('id, email, id_number')
-        .ilike('id_number', formattedId)
-        .maybeSingle();
+    // Resolve identifier against profiles (support email or id_number)
+    let query = supabaseAdmin
+      .from('profiles')
+      .select('id, email, id_number, role');
 
-      if (profileErr || !profile) {
-        return res.status(404).json({
-          success: false,
-          error: `No registered account found with ID: ${formattedId}`,
-        });
-      }
-      targetEmail = profile.email;
+    query = trimmed.includes('@') ? query.ilike('email', trimmed) : query.ilike('id_number', trimmed);
+
+    const { data: profile, error: profileErr } = await query.maybeSingle();
+
+    if (profileErr || !profile || !profile.email) {
+      return res.status(404).json({
+        success: false,
+        error: 'No registered account found with that Email or ID Number.',
+      });
     }
 
-    const { error: otpError } = await supabaseAdmin.auth.signInWithOtp({
-      email: targetEmail,
-      options: {
-        shouldCreateUser: false,
-      },
+    canonicalEmail = profile.email.trim();
+    userId = profile.id;
+
+    const normalizedEmail = canonicalEmail.toLowerCase();
+    const existingEntry = otpStore.get(normalizedEmail);
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+
+    otpStore.set(normalizedEmail, {
+      code,
+      userId: existingEntry?.userId || userId,
+      session: existingEntry?.session || null,
+      expiresAt: Date.now() + 5 * 60 * 1000,
     });
 
-    if (otpError) {
-      console.error('OTP Resend Error:', otpError.message);
+    try {
+      await sendOtpViaBrevo(canonicalEmail, code);
+    } catch (brevoErr) {
+      console.error('Brevo Direct SMTP Resend Error:', brevoErr.message);
       return res.status(500).json({
         success: false,
-        error: 'Failed to resend verification code: ' + otpError.message,
+        error: `Failed to resend verification code: ${brevoErr.message}. Check your Brevo SMTP credentials in backend/.env.`,
       });
     }
 
     return res.status(200).json({
       success: true,
       message: 'A new 6-digit verification code has been dispatched.',
-      email: targetEmail,
+      email: canonicalEmail,
     });
   } catch (err) {
     console.error('Resend OTP Error:', err);
     return res.status(500).json({
       success: false,
       error: 'Server error resending verification code.',
+    });
+  }
+};
+
+/**
+ * Controller: verifyOtpCode
+ * POST /api/auth/verify-otp
+ *
+ * Authoritatively verifies the 6-digit OTP token against otpStore.
+ * On success, fetches profile information including role and returns session + user payload.
+ */
+export const verifyOtpCode = async (req, res) => {
+  try {
+    const { email, token } = req.body;
+    const trimmedToken = String(token || '').trim();
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+
+    if (!normalizedEmail || trimmedToken.length !== 6) {
+      return res.status(400).json({
+        success: false,
+        error: 'Please enter all 6 digits of your verification code.',
+      });
+    }
+
+    // 1. Look up active OTP in otpStore
+    const entry = otpStore.get(normalizedEmail);
+
+    if (!entry) {
+      return res.status(400).json({
+        success: false,
+        error: 'No active verification code found. Please request a new code.',
+      });
+    }
+
+    if (Date.now() > entry.expiresAt) {
+      otpStore.delete(normalizedEmail);
+      return res.status(400).json({
+        success: false,
+        error: 'Verification code has expired. Please click Resend Code.',
+      });
+    }
+
+    if (entry.code !== trimmedToken) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid 6-digit verification code. Please try again.',
+      });
+    }
+
+    // Verification succeeded: delete consumed OTP
+    otpStore.delete(normalizedEmail);
+
+    // 2. Fetch full user profile
+    let { data: profile, error: profileErr } = await supabaseAdmin
+      .from('profiles')
+      .select('id, role, id_number, first_name, middle_name, last_name, ext_name, email, college, department, year, course, block, verification_status')
+      .eq('id', entry.userId)
+      .maybeSingle();
+
+    if (!profile) {
+      const { data: emailProfile } = await supabaseAdmin
+        .from('profiles')
+        .select('id, role, id_number, first_name, middle_name, last_name, ext_name, email, college, department, year, course, block, verification_status')
+        .ilike('email', normalizedEmail)
+        .maybeSingle();
+      if (emailProfile) {
+        profile = emailProfile;
+      }
+    }
+
+    if (profileErr || !profile) {
+      return res.status(404).json({
+        success: false,
+        error: 'User profile not found in database.',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'OTP verified successfully.',
+      session: entry.session || { access_token: `brevo_otp_${profile.id}` },
+      user: {
+        ...profile,
+        email: normalizedEmail,
+      },
+    });
+  } catch (err) {
+    console.error('OTP Verification Exception:', err);
+    return res.status(500).json({
+      success: false,
+      error: 'Server error verifying OTP code.',
     });
   }
 };
@@ -407,6 +529,6 @@ export const getMe = async (req, res) => {
   }
 };
 
-// Backwards compatibility alias
+// Backwards compatibility aliases
+export const resendOtp = resendOtpCode;
 export const loginUser = loginAndSendOtp;
-

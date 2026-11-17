@@ -260,18 +260,70 @@ export const replaceEquipmentCatalog = async (req, res) => {
       codes.add(model.modelCode);
     }
 
-    const { data: saved, error: rpcError } = await supabaseAdmin.rpc('replace_equipment_group_v2', {
+    // Try RPC first if available, otherwise fallback to direct table mutation
+    let saved = null;
+    const { data: rpcSaved, error: rpcError } = await supabaseAdmin.rpc('replace_equipment_group_v2', {
       p_old_name: oldName, p_name: payload.name, p_category: payload.category,
       p_description: payload.description, p_models: payload.models,
     });
-    if (rpcError) {
-      if (['PGRST202', '42883'].includes(rpcError.code)) {
-        return res.status(503).json({ success: false, error: 'Equipment editing requires the admin integrity database migration. No changes were saved.' });
-      }
+
+    if (rpcError && !['PGRST202', '42883'].includes(rpcError.code)) {
       if (['23503', '23505', '22023'].includes(rpcError.code)) {
         return res.status(409).json({ success: false, error: 'Equipment changes conflict with existing models or request history. No changes were saved.' });
       }
       throw rpcError;
+    }
+
+    if (rpcSaved && rpcSaved.length > 0) {
+      saved = rpcSaved;
+    } else {
+      // Direct table mutation fallback
+      const idsToDelete = existing.map((r) => r.equipment_id).filter((id) => !ids.has(id));
+      if (idsToDelete.length > 0) {
+        const { error: delErr } = await supabaseAdmin.from('equipment_list_tbl').delete().in('equipment_id', idsToDelete);
+        if (delErr) {
+          if (delErr.code === '23503') {
+            return res.status(409).json({ success: false, error: 'One or more removed models have request history and cannot be deleted.' });
+          }
+          throw delErr;
+        }
+      }
+
+      for (const model of payload.models) {
+        if (model.id) {
+          const { error: upErr } = await supabaseAdmin.from('equipment_list_tbl').update({
+            equipment_name: payload.name,
+            category: payload.category,
+            description: payload.description,
+            model_code: model.modelCode,
+            model_name: model.name,
+            specification: model.specification,
+            max_quantity: model.quantity,
+            available_quantity: model.quantity,
+            updated_at: new Date().toISOString(),
+          }).eq('equipment_id', model.id);
+          if (upErr) throw upErr;
+        } else {
+          const { error: insErr } = await supabaseAdmin.from('equipment_list_tbl').insert({
+            equipment_name: payload.name,
+            category: payload.category,
+            description: payload.description,
+            model_code: model.modelCode,
+            model_name: model.name,
+            specification: model.specification,
+            max_quantity: model.quantity,
+            available_quantity: model.quantity,
+            is_available: true,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          });
+          if (insErr) throw insErr;
+        }
+      }
+
+      const { data: refreshed, error: refErr } = await supabaseAdmin.from('equipment_list_tbl').select('*').eq('equipment_name', payload.name);
+      if (refErr) throw refErr;
+      saved = refreshed;
     }
     if (!saved?.length) return res.status(404).json({ success: false, error: 'Equipment group not found.' });
 

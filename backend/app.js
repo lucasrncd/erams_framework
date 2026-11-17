@@ -7,6 +7,8 @@ import cors from "cors";
 import dotenv from "dotenv";
 
 import authRoutes from "./routes/authRoutes.js";
+import equipmentRoutes from "./routes/equipmentRoutes.js";
+import resourceRoutes from "./routes/resourceRoutes.js";
 import adminRequestsRoutes from "./routes/adminRequestsRoutes.js";
 import adminArchivedRoutes from "./routes/adminArchivedRoutes.js";
 import adminCatalogRoutes from "./routes/adminCatalogRoutes.js";
@@ -38,6 +40,8 @@ export function createApp({ limiters, env = process.env } = {}) {
 
   // ── Routes ──────────────────────────────────────────────────────────────────
   app.use("/api/auth", authRoutes);
+  app.use("/api/equipments", equipmentRoutes);
+  app.use("/api/resources", resourceRoutes);
   app.use("/api/admin/requests", adminRequestsRoutes);
   app.use("/api/admin/archived", adminArchivedRoutes);
   app.use("/api/admin/catalog", adminCatalogRoutes);

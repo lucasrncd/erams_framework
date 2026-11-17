@@ -4,6 +4,7 @@ import {
   registerUser,
   loginAndSendOtp,
   verifyOtpCode,
+  resendOtpCode,
   resendOtp,
   getMe,
 } from "../controllers/authController.js";
@@ -25,15 +26,15 @@ router.post("/login", loginAndSendOtp);
 
 /**
  * POST /api/auth/verify-otp
- * Verifies 6-digit OTP code against Supabase Auth.
+ * Verifies 6-digit OTP code directly against Brevo OTP store.
  */
 router.post("/verify-otp", verifyOtpCode);
 
 /**
  * POST /api/auth/resend-otp
- * Dispatches a new 6-digit OTP code to the user.
+ * Dispatches a new 6-digit OTP code directly via Brevo SMTP.
  */
-router.post("/resend-otp", resendOtp);
+router.post("/resend-otp", resendOtpCode);
 
 /**
  * GET /api/auth/me/:userId

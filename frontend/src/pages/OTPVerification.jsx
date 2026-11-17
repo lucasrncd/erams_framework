@@ -16,8 +16,9 @@ export default function OTPVerification() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Target email indicator from route state or fallback for testing
+  // Target email indicator and expected role from route state or fallback for testing
   const targetEmail = location.state?.email || 'user@tup.edu.ph';
+  const expectedRole = location.state?.role;
   const hasRouteEmail = Boolean(location.state?.email);
 
   // 6-digit OTP state
@@ -77,10 +78,12 @@ export default function OTPVerification() {
 
       const data = await response.json();
 
-      if (!response.ok) {
+      if (!response.ok || !data.success) {
         setStatus('error');
         setShakeKey((prev) => prev + 1);
-        setErrorMessage(data.error || 'Invalid or expired verification code.');
+        setOtp(['', '', '', '', '', '']);
+        setErrorMessage(data.error || 'Invalid or expired 6-digit code. Please try again.');
+        inputRefs.current[0]?.focus();
         return;
       }
 
@@ -88,13 +91,11 @@ export default function OTPVerification() {
       setStatus('success');
       setNotificationMessage('Verification successful! Identity confirmed.');
 
-      // Store session token and user info if provided
+      // Store session data in localStorage
       if (data.session?.access_token) {
         localStorage.setItem('sb_token', data.session.access_token);
       }
-      if (data.user) {
-        localStorage.setItem('user_profile', JSON.stringify(data.user));
-      }
+      localStorage.setItem('user_profile', JSON.stringify(data.user));
 
       // Synchronize client-side Supabase session if tokens are returned
       if (data.session?.access_token && data.session?.refresh_token) {
@@ -108,16 +109,24 @@ export default function OTPVerification() {
         }
       }
 
-      // Brief pause for visual confirmation, then navigate to Dashboard
+      const userRole = data.user?.role || expectedRole;
+
+      // Brief pause for visual confirmation (1000ms), then route based on role
       setTimeout(() => {
-        navigate('/user/dashboard');
-      }, 1200);
+        if (userRole === 'admin') {
+          navigate('/admin/dashboard', { replace: true });
+        } else {
+          navigate('/user/dashboard', { replace: true });
+        }
+      }, 1000);
 
     } catch (err) {
       console.error('Verification error:', err);
       setStatus('error');
       setShakeKey((prev) => prev + 1);
-      setErrorMessage('Unable to reach server. Please try again.');
+      setOtp(['', '', '', '', '', '']);
+      setErrorMessage('Server error verifying OTP code. Please try again.');
+      inputRefs.current[0]?.focus();
     }
   };
 
@@ -226,13 +235,13 @@ export default function OTPVerification() {
         response = await fetch('http://localhost:5000/api/auth/resend-otp', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: targetEmail, identifier: targetEmail }),
+          body: JSON.stringify({ email: targetEmail }),
         });
       } catch {
         response = await fetch('/api/auth/resend-otp', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: targetEmail, identifier: targetEmail }),
+          body: JSON.stringify({ email: targetEmail }),
         });
       }
 
@@ -244,7 +253,7 @@ export default function OTPVerification() {
         return;
       }
 
-      setCountdown(59);
+      setCountdown(60);
       setOtp(['', '', '', '', '', '']);
       setStatus('idle');
       setErrorMessage('');
@@ -271,7 +280,7 @@ export default function OTPVerification() {
     if (status === 'success') {
       stateClass = 'otp-state--success border-emerald-500 bg-emerald-50 text-emerald-700 ring-2 ring-emerald-400/30 scale-102';
     } else if (status === 'error') {
-      stateClass = 'otp-state--error border-red-500 bg-red-50 text-red-700 ring-2 ring-red-400/30';
+      stateClass = 'otp-state--error border-red-500 bg-red-50 text-red-700 ring-2 ring-red-400/30 animate-shake';
     } else if (isFilled) {
       stateClass = 'is-filled';
     }
@@ -377,30 +386,11 @@ export default function OTPVerification() {
             Two-Step Verification
           </h1>
 
-          <p className="text-xs sm:text-[0.82rem] text-[#666666] leading-relaxed max-w-xs mx-auto mb-3">
-            We have sent a 6-digit verification code to your registered email address.
+          <p className="text-xs sm:text-[0.82rem] text-[#666666] leading-relaxed max-w-xs mx-auto mb-4">
+            We have sent a 6-digit verification code to:
+            <br />
+            <strong className="font-semibold text-[#222222]">{targetEmail}</strong>
           </p>
-
-          {/* Target Email Indicator Pill */}
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f7f3f3] border border-[#d3d3d3]/80 text-xs text-[#555555] mb-4">
-            <svg
-              className="w-3.5 h-3.5 text-[#550000] shrink-0"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-              />
-            </svg>
-            <span className="truncate">
-              Code sent to: <strong className="font-semibold text-[#222222]">{targetEmail}</strong>
-            </span>
-          </div>
 
           {/* Warning for direct access without login state */}
           {!hasRouteEmail && (

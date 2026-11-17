@@ -6,9 +6,11 @@ import Equipments from "../pages/admin/Equipments";
 import Archived from "../pages/admin/Archived";
 import EditCatalog from "../pages/admin/EditCatalog";
 import Waitlist from "../pages/admin/Waitlist";
+import { getStoredUser } from "../utils/authSession";
 
 /**
  * AdminRoutes — Modular route configuration for the ERAMS Admin Module.
+ * Protected: Only accessible when user_profile.role === 'admin'.
  *
  * Routes (mounted at /admin/*):
  *   /admin              → Redirects to /admin/dashboard
@@ -21,6 +23,18 @@ import Waitlist from "../pages/admin/Waitlist";
  *   *                   → Fallback redirect to /admin/dashboard
  */
 export default function AdminRoutes() {
+  const user = getStoredUser();
+
+  // Guard: Not authenticated -> redirect to login
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  // Guard: Authenticated but not admin -> redirect to user dashboard
+  if (user.role !== 'admin') {
+    return <Navigate to="/user/dashboard" replace />;
+  }
+
   return (
     <Routes>
       <Route index element={<Navigate to="/admin/dashboard" replace />} />

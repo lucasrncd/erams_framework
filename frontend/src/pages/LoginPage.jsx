@@ -61,15 +61,32 @@ export default function LoginPage() {
         }
 
         if (profile && profile.id) {
-          // CASE A: User is registered -> Dispatch OTP and route to /verify-otp
-          await supabase.auth.signInWithOtp({
-            email: userEmail,
-            options: { shouldCreateUser: false },
-          });
+          // CASE A: User is registered -> Dispatch OTP directly via Brevo and route to /verify-otp
+          let otpResponse;
+          try {
+            otpResponse = await fetch('http://localhost:5000/api/auth/resend-otp', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email: userEmail }),
+            });
+          } catch {
+            otpResponse = await fetch('/api/auth/resend-otp', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email: userEmail }),
+            });
+          }
+
+          const otpData = await otpResponse.json();
+          if (!otpResponse.ok) {
+            setErrorMessage(otpData.error || 'Failed to dispatch verification code.');
+            setIsLoading(false);
+            return;
+          }
 
           navigate('/verify-otp', {
             replace: true,
-            state: { email: userEmail },
+            state: { email: userEmail, role: profile.role },
           });
         } else {
           // CASE B: User is NOT registered -> Redirect to /register with modal
@@ -178,8 +195,13 @@ export default function LoginPage() {
         return;
       }
 
-      // Navigate to OTP verification with the resolved email in router state
-      navigate('/verify-otp', { state: { email: data.email } });
+      // Navigate to OTP verification with the resolved email and role in router state
+      navigate('/verify-otp', {
+        state: {
+          email: data.email,
+          role: data.role,
+        },
+      });
     } catch (err) {
       console.error('Login Network Error:', err);
       setErrorMessage('Could not reach backend server at http://localhost:5000. Ensure backend is running.');
