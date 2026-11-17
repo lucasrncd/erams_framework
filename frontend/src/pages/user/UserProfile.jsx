@@ -1,15 +1,21 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
+import VerificationBadge from "../../components/VerificationBadge";
+import {
+  getStoredUser,
+  fetchLatestUserProfile,
+  clearUserSession,
+} from "../../utils/authSession";
 
 /* ══════════════════════════════════════════════════════════════
    INLINE SVG ICONS
    ══════════════════════════════════════════════════════════════ */
 
-function IconMail() {
+function UserIcon({ className = "w-5 h-5" }) {
   return (
     <svg
-      width="20"
-      height="20"
+      className={className}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -17,19 +23,17 @@ function IconMail() {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      className="text-[#550000]"
     >
-      <rect width="20" height="16" x="2" y="4" rx="2" />
-      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+      <circle cx="12" cy="7" r="4" />
     </svg>
   );
 }
 
-function IconLock() {
+function AcademicCapIcon({ className = "w-5 h-5" }) {
   return (
     <svg
-      width="20"
-      height="20"
+      className={className}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -37,7 +41,42 @@ function IconLock() {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      className="text-[#550000]"
+    >
+      <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+      <path d="M6 12v5c3 3 9 3 12 0v-5" />
+    </svg>
+  );
+}
+
+function ShieldCheckIcon({ className = "w-5 h-5" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+  );
+}
+
+function LockClosedIcon({ className = "w-5 h-5" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
     >
       <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
       <path d="M7 11V7a5 5 0 0 1 10 0v4" />
@@ -45,11 +84,10 @@ function IconLock() {
   );
 }
 
-function IconEye() {
+function ClipboardDocumentListIcon({ className = "w-5 h-5" }) {
   return (
     <svg
-      width="18"
-      height="18"
+      className={className}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -58,17 +96,18 @@ function IconEye() {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-      <circle cx="12" cy="12" r="3" />
+      <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
+      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+      <path d="M9 12h6" />
+      <path d="M9 16h6" />
     </svg>
   );
 }
 
-function IconEyeOff() {
+function ChevronRightIcon({ className = "w-5 h-5" }) {
   return (
     <svg
-      width="18"
-      height="18"
+      className={className}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -77,18 +116,34 @@ function IconEyeOff() {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
-      <line x1="1" y1="1" x2="23" y2="23" />
+      <polyline points="9 18 15 12 9 6" />
     </svg>
   );
 }
 
-function IconCheck() {
+function LogOutIcon({ className = "w-5 h-5" }) {
   return (
     <svg
-      width="16"
-      height="16"
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <polyline points="16 17 21 12 16 7" />
+      <line x1="21" y1="12" x2="9" y2="12" />
+    </svg>
+  );
+}
+
+function IconCheck({ className = "w-3.5 h-3.5" }) {
+  return (
+    <svg
+      className={className}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -102,122 +157,205 @@ function IconCheck() {
   );
 }
 
-function IconClose() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  );
-}
-
 /* ══════════════════════════════════════════════════════════════
-   DEFAULT PROFILE MOCK DATA
+   DEFAULT CLEAN MOCK FALLBACK
    ══════════════════════════════════════════════════════════════ */
 
 const DEFAULT_PROFILE = {
-  name: "John Doe",
-  initials: "JD",
-  idNumber: "TUP-23-2213",
+  fullName: "Student User",
+  firstName: "Student",
+  lastName: "User",
+  initials: "SU",
+  email: "student@tup.edu.ph",
   role: "Student",
-  email: "john.doe@tup.edu.ph",
-  college: "College of Science",
-  department: "Computer Studies Department",
-  course: "BS Computer Science",
-  yearBlock: "4th - B",
-  contactNo: "09123456789",
+  idNumber: "TUP-23-2213",
+  verification_status: "pending",
 };
+
+/* ══════════════════════════════════════════════════════════════
+   DATA EXTRACTION & SANITIZATION HELPERS
+   ══════════════════════════════════════════════════════════════ */
+
+function parseUserData(raw) {
+  if (!raw) return DEFAULT_PROFILE;
+
+  const p = raw.profile || raw;
+  const meta = raw.user_metadata || {};
+
+  // 1. Resolve first & last names
+  let firstName = (p.first_name || meta.first_name || "").trim();
+  let lastName = (p.last_name || meta.last_name || "").trim();
+
+  if (!firstName && !lastName) {
+    const rawFullName = (p.name || p.full_name || meta.full_name || meta.name || "").trim();
+    if (rawFullName) {
+      const parts = rawFullName.split(/\s+/);
+      firstName = parts[0] || "";
+      lastName = parts.slice(1).join(" ") || "";
+    }
+  }
+
+  // 2. Resolve raw email
+  const email = (p.email || raw.email || meta.email || "").trim() || "student@tup.edu.ph";
+
+  // 3. Resolve role
+  const role = (p.role || meta.role || "Student").trim();
+
+  // 4. Resolve ID Number
+  const idNumber = (p.id_number || p.idNumber || meta.id_number || "TUP-23-2213").trim();
+
+  // 5. Resolve verification status
+  const verification_status = (p.verification_status || meta.verification_status || "pending").toLowerCase();
+
+  // 6. Construct formatted full name
+  let fullName = "Student User";
+  if (firstName || lastName) {
+    fullName = `${firstName} ${lastName}`.trim();
+  } else if (p.name || meta.full_name) {
+    fullName = (p.name || meta.full_name).trim();
+  }
+
+  // 7. Compute avatar initials
+  let initials = "SU";
+  if (firstName && lastName) {
+    initials = `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+  } else if (fullName && fullName !== "Student User") {
+    const parts = fullName.split(/\s+/);
+    if (parts.length >= 2) {
+      initials = `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toUpperCase();
+    } else if (parts[0]) {
+      initials = parts[0].slice(0, 2).toUpperCase();
+    }
+  }
+
+  return {
+    firstName: firstName || "Student",
+    lastName: lastName || "User",
+    fullName,
+    initials,
+    email,
+    role,
+    idNumber,
+    verification_status,
+  };
+}
+
+function formatRole(role) {
+  if (!role) return "Student";
+  const str = String(role).trim();
+  return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+}
+
+/**
+ * Resolves affiliation title and subtitle dynamically based on email domain.
+ * - Institutional (@tup.edu.ph / .edu.ph): "Technological University of the Philippines. Confirmed via school email."
+ * - Personal email (!isEduEmail): "Personal Account • University affiliation unconfirmed"
+ */
+function getAffiliationData(role, email = "") {
+  const normalizedRole = formatRole(role || "student");
+  const normalizedEmail = (email || "").toLowerCase();
+  const isEduEmail = normalizedEmail.endsWith("@tup.edu.ph") || normalizedEmail.endsWith(".edu.ph");
+
+  if (!isEduEmail) {
+    return {
+      title: normalizedRole,
+      subtitle: "Personal Account • University affiliation unconfirmed",
+      isEduEmail: false,
+    };
+  }
+
+  return {
+    title: normalizedRole,
+    subtitle: "Technological University of the Philippines. Confirmed via school email.",
+    isEduEmail: true,
+  };
+}
 
 /* ══════════════════════════════════════════════════════════════
    MAIN USER PROFILE COMPONENT
    ══════════════════════════════════════════════════════════════ */
 
-export default function UserProfile({ initialData = DEFAULT_PROFILE }) {
-  // Profile state
-  const [profileData, setProfileData] = useState(initialData);
+export default function UserProfile({ initialData = null }) {
+  const navigate = useNavigate();
 
-  // Email update modal state
-  const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
-  const [newEmailInput, setNewEmailInput] = useState("");
-  const [emailStatusMsg, setEmailStatusMsg] = useState(null);
+  // Hydrate from localStorage synchronously on initial render
+  const [profile, setProfile] = useState(() => {
+    try {
+      const cached = getStoredUser();
+      if (cached) {
+        return parseUserData(cached);
+      }
+    } catch (err) {
+      console.warn("Unable to read cached user profile:", err);
+    }
+    return initialData ? parseUserData(initialData) : DEFAULT_PROFILE;
+  });
 
-  // Password fields state
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  // Dynamic session & profile loader
+  useEffect(() => {
+    let isMounted = true;
 
-  // Password visibility toggles
-  const [showCurrent, setShowCurrent] = useState(false);
-  const [showNew, setShowNew] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
+    async function loadUserProfile() {
+      try {
+        const cached = getStoredUser();
+        if (cached && isMounted) {
+          setProfile(parseUserData(cached));
+        }
 
-  // Password submit notification state
-  const [pwdFeedback, setPwdFeedback] = useState(null);
+        const freshUser = await fetchLatestUserProfile();
+        if (isMounted && freshUser) {
+          setProfile(parseUserData(freshUser));
+        }
+      } catch (err) {
+        console.error("Error loading user profile session:", err);
+      }
+    }
 
-  // Handle email change submission
-  const handleOpenEmailModal = () => {
-    setNewEmailInput(profileData.email);
-    setIsEmailModalOpen(true);
-    setEmailStatusMsg(null);
+    loadUserProfile();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [initialData]);
+
+  // Handle Logout / Sign Out
+  const handleSignOut = async () => {
+    try {
+      await clearUserSession();
+    } catch (err) {
+      console.error("Sign out error:", err);
+    } finally {
+      navigate("/login");
+    }
   };
 
-  const handleSaveEmail = (e) => {
-    e.preventDefault();
-    if (!newEmailInput || !newEmailInput.includes("@")) {
-      setEmailStatusMsg({ type: "error", text: "Please enter a valid email address." });
-      return;
-    }
-    setProfileData((prev) => ({ ...prev, email: newEmailInput }));
-    setIsEmailModalOpen(false);
-    setEmailStatusMsg({ type: "success", text: "Email address updated successfully." });
-    setTimeout(() => setEmailStatusMsg(null), 4000);
+  // Action placeholder handlers
+  const handleDeleteAccount = () => {
+    console.log("Delete account placeholder");
+    alert("Please contact the administrator at adminerams@tup.edu.ph to delete your account.");
   };
 
-  // Handle password form submission
-  const handlePasswordSubmit = (e) => {
-    e.preventDefault();
-
-    if (!currentPassword.trim()) {
-      setPwdFeedback({ type: "error", text: "Please enter your current password." });
-      return;
-    }
-
-    if (!newPassword) {
-      setPwdFeedback({ type: "error", text: "Please enter a new password." });
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setPwdFeedback({ type: "error", text: "New passwords do not match. Please verify." });
-      return;
-    }
-
-    // Success simulation
-    setPwdFeedback({
-      type: "success",
-      text: "Password updated successfully!",
-    });
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
-
-    setTimeout(() => {
-      setPwdFeedback(null);
-    }, 4500);
+  const handleIdCheckClick = () => {
+    console.log("ID check placeholder");
+    alert("ID verification upload feature coming soon.");
   };
+
+  const handleSchoolEmailClick = () => {
+    console.log("School email link placeholder");
+    alert("Link School Email modal coming soon.");
+  };
+
+  const handleChangePasswordClick = () => {
+    console.log("Change password placeholder");
+    alert("Change password feature coming soon.");
+  };
+
+  const affiliation = getAffiliationData(profile.role, profile.email);
+  const isEduEmail = affiliation.isEduEmail;
+  const isIdVerified = profile.verification_status === "verified";
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f7f3f3] text-[#222222] font-['Poppins',sans-serif]">
+    <div className="min-h-screen flex flex-col bg-[#f7f3f3] text-[#222222] font-sans">
       {/* ═══════════════════════════════════════
           A. NAVBAR
           ═══════════════════════════════════════ */}
@@ -225,431 +363,307 @@ export default function UserProfile({ initialData = DEFAULT_PROFILE }) {
 
       {/* ═══════════════════════════════════════
           MAIN CONTENT CONTAINER
+          Clean, centered single-column layout
           ═══════════════════════════════════════ */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6">
+      <main className="flex-1 w-full max-w-2xl mx-auto px-4 py-8 flex flex-col gap-6">
 
-        {/* ─────────────────────────────────────
-            B. PAGE HEADER / BANNER
-            Matches UserDashboard welcome banner aesthetic
-            ───────────────────────────────────── */}
-        <section
-          className="bg-white rounded-2xl border border-[#e8dede] p-6 sm:px-8 sm:py-7 shadow-sm flex flex-col justify-center"
-          aria-labelledby="profile-heading"
-        >
-          <h1
-            id="profile-heading"
-            className="text-2xl sm:text-3xl font-extrabold text-[#3a0000] tracking-tight leading-tight m-0"
+        {/* ═════════════════════════════════════
+            SECTION 1: YOUR ACCOUNT
+            ═════════════════════════════════════ */}
+        <section aria-labelledby="section-account">
+          <h2
+            id="section-account"
+            className="text-xs font-semibold uppercase tracking-wider text-[#666666] mb-2 px-1"
           >
-            My Profile
-          </h1>
-          <p className="text-sm text-[#666666] mt-1.5 font-normal leading-relaxed m-0">
-            View your account details and update your credentials.
-          </p>
+            Your account
+          </h2>
+
+          <div className="bg-white rounded-2xl border border-[#d3d3d3] shadow-xs divide-y divide-[#ececec] overflow-hidden">
+            {/* User Identity Row */}
+            <div className="flex items-center justify-between p-4 sm:p-5 hover:bg-[#faf8f8] transition-colors">
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                {/* Circular avatar badge with user initials */}
+                <div
+                  className="w-12 h-12 rounded-full bg-[#550000] text-white flex items-center justify-center font-bold text-base sm:text-lg select-none shrink-0 shadow-xs"
+                  aria-label={`Initials for ${profile.fullName}`}
+                >
+                  {profile.initials}
+                </div>
+
+                <div className="min-w-0">
+                  {/* Dynamic Name + Interactive Verification Badge Button */}
+                  <div className="flex items-center flex-wrap gap-2">
+                    <h3 className="text-base sm:text-lg font-bold text-[#222222] truncate m-0">
+                      {profile.fullName}
+                    </h3>
+                    <VerificationBadge profile={profile} />
+                  </div>
+
+                  {/* Strictly Raw Supabase Email — No @username handle or · Profile suffix */}
+                  <p className="text-xs sm:text-sm text-[#666666] mt-0.5 truncate m-0 font-normal">
+                    {profile.email}
+                  </p>
+                </div>
+              </div>
+
+              <div className="shrink-0 ml-4 flex items-center">
+                <ChevronRightIcon className="w-5 h-5 text-[#999999]" />
+              </div>
+            </div>
+
+            {/* Affiliation / Role Row */}
+            <div className="flex items-center justify-between p-4 sm:p-5 hover:bg-[#faf8f8] transition-colors">
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[#550000]/10 text-[#550000] flex items-center justify-center shrink-0">
+                  <UserIcon className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold text-[#222222] m-0">
+                    {affiliation.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[#666666] mt-0.5 leading-snug m-0">
+                    {affiliation.subtitle}
+                  </p>
+                </div>
+              </div>
+              <div className="shrink-0 ml-4"></div>
+            </div>
+          </div>
         </section>
 
-        {/* Global Feedback Notifications (if any) */}
-        {emailStatusMsg && (
-          <div
-            role="alert"
-            className={`flex items-center justify-between px-4 py-3 rounded-lg border text-sm font-medium transition-all ${
-              emailStatusMsg.type === "success"
-                ? "bg-green-50 border-green-200 text-green-800"
-                : "bg-red-50 border-red-200 text-red-800"
-            }`}
+        {/* ═════════════════════════════════════
+            SECTION 2: VERIFICATION
+            ═════════════════════════════════════ */}
+        <section aria-labelledby="section-verification">
+          <h2
+            id="section-verification"
+            className="text-xs font-semibold uppercase tracking-wider text-[#666666] mb-2 px-1"
           >
-            <div className="flex items-center gap-2">
-              {emailStatusMsg.type === "success" && <IconCheck />}
-              <span>{emailStatusMsg.text}</span>
+            Verification
+          </h2>
+
+          <div className="bg-white rounded-2xl border border-[#d3d3d3] shadow-xs divide-y divide-[#ececec] overflow-hidden">
+            {/* School Email Row */}
+            {isEduEmail ? (
+              /* Verified School Email */
+              <div className="flex items-center justify-between p-4 sm:p-5 hover:bg-[#faf8f8] transition-colors">
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#550000]/10 text-[#550000] flex items-center justify-center shrink-0">
+                    <AcademicCapIcon className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm sm:text-base font-bold text-[#222222] m-0">
+                      School email
+                    </h3>
+                    <p className="text-xs sm:text-sm text-[#666666] mt-0.5 leading-snug m-0">
+                      Confirmed. Verifies your official university affiliation.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="shrink-0 ml-4">
+                  <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full text-xs font-semibold flex items-center gap-1">
+                    <IconCheck className="w-3.5 h-3.5" />
+                    Verified
+                  </span>
+                </div>
+              </div>
+            ) : (
+              /* Unconfirmed Personal Email (Actionable Link) */
+              <div
+                onClick={handleSchoolEmailClick}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleSchoolEmailClick();
+                  }
+                }}
+                className="flex items-center justify-between p-4 sm:p-5 hover:bg-[#faf8f8] transition-colors cursor-pointer group focus:outline-none focus:bg-[#faf8f8]"
+              >
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#550000]/10 text-[#550000] flex items-center justify-center shrink-0">
+                    <AcademicCapIcon className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm sm:text-base font-bold text-[#222222] group-hover:text-[#550000] transition-colors m-0">
+                      School email
+                    </h3>
+                    <p className="text-xs sm:text-sm text-[#666666] mt-0.5 leading-snug m-0">
+                      Optional. Link your school email to confirm student affiliation.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="shrink-0 ml-4 flex items-center gap-1.5">
+                  <span className="text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full text-xs font-semibold">
+                    Unconfirmed
+                  </span>
+                  <ChevronRightIcon className="w-4 h-4 text-[#999999] group-hover:text-[#222222] transition-colors" />
+                </div>
+              </div>
+            )}
+
+            {/* ID Check Row */}
+            <div
+              onClick={handleIdCheckClick}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  handleIdCheckClick();
+                }
+              }}
+              className="flex items-center justify-between p-4 sm:p-5 hover:bg-[#faf8f8] transition-colors cursor-pointer group focus:outline-none focus:bg-[#faf8f8]"
+            >
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[#550000]/10 text-[#550000] flex items-center justify-center shrink-0">
+                  <ShieldCheckIcon className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold text-[#222222] group-hover:text-[#550000] transition-colors m-0">
+                    ID check
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[#666666] mt-0.5 leading-snug m-0">
+                    Required. Upload ID to borrow items.
+                  </p>
+                </div>
+              </div>
+
+              <div className="shrink-0 ml-4 flex items-center gap-1.5 text-xs sm:text-sm font-semibold">
+                {isIdVerified ? (
+                  <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full text-xs font-semibold flex items-center gap-1">
+                    <IconCheck className="w-3.5 h-3.5" />
+                    Verified
+                  </span>
+                ) : profile.verification_status === "rejected" ? (
+                  <span className="text-red-700 bg-red-50 border border-red-200 px-2.5 py-0.5 rounded-full text-xs font-semibold flex items-center gap-1">
+                    Rejected
+                    <ChevronRightIcon className="w-4 h-4 text-red-400" />
+                  </span>
+                ) : profile.verification_status === "suspended" ? (
+                  <span className="text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full text-xs font-semibold flex items-center gap-1">
+                    Suspended
+                    <ChevronRightIcon className="w-4 h-4 text-amber-500" />
+                  </span>
+                ) : (
+                  <div className="flex items-center gap-1.5 text-[#666666] group-hover:text-[#222222] transition-colors">
+                    <span>Not checked</span>
+                    <ChevronRightIcon className="w-4 h-4 text-[#999999] group-hover:text-[#222222] transition-colors" />
+                  </div>
+                )}
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setEmailStatusMsg(null)}
-              className="text-gray-500 hover:text-gray-700 p-1"
-              aria-label="Dismiss message"
-            >
-              <IconClose />
-            </button>
           </div>
-        )}
+        </section>
 
-        {/* ─────────────────────────────────────
-            C. MAIN GRID LAYOUT
-            2-Column Responsive Layout:
-            Left: Profile Details (1 col)
-            Right: Account Management (2 cols)
-            ───────────────────────────────────── */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* ═════════════════════════════════════
+            SECTION 3: PREFERENCES
+            ═════════════════════════════════════ */}
+        <section aria-labelledby="section-preferences">
+          <h2
+            id="section-preferences"
+            className="text-xs font-semibold uppercase tracking-wider text-[#666666] mb-2 px-1"
+          >
+            Preferences
+          </h2>
 
-          {/* ═════════════════════════════════════
-              LEFT COLUMN: PROFILE DETAILS CARD
-              ═════════════════════════════════════ */}
-          <div className="lg:col-span-1">
-            <section
-              className="bg-white rounded-2xl border border-[#d3d3d3] p-6 shadow-sm flex flex-col"
-              aria-labelledby="profile-overview-title"
+          <div className="bg-white rounded-2xl border border-[#d3d3d3] shadow-xs divide-y divide-[#ececec] overflow-hidden">
+            {/* Change Password Row */}
+            <div
+              onClick={handleChangePasswordClick}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  handleChangePasswordClick();
+                }
+              }}
+              className="flex items-center justify-between p-4 sm:p-5 hover:bg-[#faf8f8] transition-colors cursor-pointer group focus:outline-none focus:bg-[#faf8f8]"
             >
-              <h2 id="profile-overview-title" className="sr-only">
-                Profile Overview
-              </h2>
-
-              {/* User Identity Header */}
-              <div className="flex flex-col items-center text-center">
-                {/* Circular Avatar Badge with user initials */}
-                <div
-                  className="w-20 h-20 rounded-full bg-[#550000] text-white flex items-center justify-center text-2xl font-bold tracking-wider shadow-sm select-none"
-                  aria-label={`Avatar for ${profileData.name}`}
-                >
-                  {profileData.initials || "JD"}
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[#550000]/10 text-[#550000] flex items-center justify-center shrink-0">
+                  <LockClosedIcon className="w-5 h-5" />
                 </div>
-
-                {/* Full Name */}
-                <h3 className="text-xl font-bold text-[#222222] mt-3 mb-0">
-                  {profileData.name}
-                </h3>
-
-                {/* ID Number */}
-                <p className="text-sm text-[#666666] mt-0.5 mb-1.5 font-medium">
-                  {profileData.idNumber}
-                </p>
-
-                {/* Role Badge */}
-                <span className="inline-flex items-center bg-[#550000]/10 text-[#550000] text-xs font-semibold px-3 py-0.5 rounded-full mt-1">
-                  {profileData.role}
-                </span>
-              </div>
-
-              {/* Horizontal Divider */}
-              <hr className="border-t border-[#d3d3d3] my-5" />
-
-              {/* Academic & Contact Details (Vertical Stack) */}
-              <div className="flex flex-col gap-4">
-                {/* College */}
-                <div className="flex flex-col">
-                  <span className="text-xs font-semibold text-[#666666] uppercase tracking-wider">
-                    College
-                  </span>
-                  <span className="text-sm font-medium text-[#222222] mt-0.5">
-                    {profileData.college}
-                  </span>
-                </div>
-
-                {/* Department */}
-                <div className="flex flex-col">
-                  <span className="text-xs font-semibold text-[#666666] uppercase tracking-wider">
-                    Department
-                  </span>
-                  <span className="text-sm font-medium text-[#222222] mt-0.5">
-                    {profileData.department}
-                  </span>
-                </div>
-
-                {/* Course */}
-                <div className="flex flex-col">
-                  <span className="text-xs font-semibold text-[#666666] uppercase tracking-wider">
-                    Course
-                  </span>
-                  <span className="text-sm font-medium text-[#222222] mt-0.5">
-                    {profileData.course}
-                  </span>
-                </div>
-
-                {/* Year & Block */}
-                <div className="flex flex-col">
-                  <span className="text-xs font-semibold text-[#666666] uppercase tracking-wider">
-                    Year &amp; Block
-                  </span>
-                  <span className="text-sm font-medium text-[#222222] mt-0.5">
-                    {profileData.yearBlock}
-                  </span>
-                </div>
-
-                {/* Contact No. */}
-                <div className="flex flex-col">
-                  <span className="text-xs font-semibold text-[#666666] uppercase tracking-wider">
-                    Contact No.
-                  </span>
-                  <span className="text-sm font-medium text-[#222222] mt-0.5">
-                    {profileData.contactNo}
-                  </span>
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold text-[#222222] group-hover:text-[#550000] transition-colors m-0">
+                    Change password
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[#666666] mt-0.5 leading-snug m-0">
+                    Update your login password and security settings.
+                  </p>
                 </div>
               </div>
-            </section>
+
+              <div className="shrink-0 ml-4 flex items-center">
+                <ChevronRightIcon className="w-5 h-5 text-[#999999] group-hover:text-[#222222] transition-colors" />
+              </div>
+            </div>
+
+            {/* My Request Row */}
+            <div
+              onClick={() => navigate("/user/requests")}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  navigate("/user/requests");
+                }
+              }}
+              className="flex items-center justify-between p-4 sm:p-5 hover:bg-[#faf8f8] transition-colors cursor-pointer group focus:outline-none focus:bg-[#faf8f8]"
+            >
+              <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[#550000]/10 text-[#550000] flex items-center justify-center shrink-0">
+                  <ClipboardDocumentListIcon className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold text-[#222222] group-hover:text-[#550000] transition-colors m-0">
+                    My Request
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[#666666] mt-0.5 leading-snug m-0">
+                    View and track the status of your equipment and resource requests.
+                  </p>
+                </div>
+              </div>
+
+              <div className="shrink-0 ml-4 flex items-center">
+                <ChevronRightIcon className="w-5 h-5 text-[#999999] group-hover:text-[#222222] transition-colors" />
+              </div>
+            </div>
           </div>
+        </section>
 
-          {/* ═════════════════════════════════════
-              RIGHT COLUMN: ACCOUNT MANAGEMENT (2 CARDS)
-              ═════════════════════════════════════ */}
-          <div className="lg:col-span-2 flex flex-col gap-6">
+        {/* ═════════════════════════════════════
+            SECTION 4: ACCOUNT ACTIONS (BOTTOM)
+            ═════════════════════════════════════ */}
+        <section className="pt-2 flex flex-col items-center gap-2" aria-label="Account Actions">
+          {/* Sign Out Button */}
+          <button
+            id="btn-profile-signout"
+            type="button"
+            onClick={handleSignOut}
+            className="w-full border border-[#d3d3d3] hover:bg-[#f7f3f3] text-[#222222] font-semibold py-3 px-4 rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-all bg-white"
+          >
+            <LogOutIcon className="w-5 h-5 text-[#550000]" />
+            <span>Sign Out</span>
+          </button>
 
-            {/* ── CARD 1: CHANGE / UPDATE EMAIL ── */}
-            <section
-              className="bg-white rounded-2xl border border-[#d3d3d3] p-6 shadow-sm"
-              aria-labelledby="card-email-title"
-            >
-              {/* Card Title */}
-              <div className="flex items-center gap-2 mb-4">
-                <IconMail />
-                <h2
-                  id="card-email-title"
-                  className="text-base font-bold text-[#550000] m-0"
-                >
-                  Update Email
-                </h2>
-              </div>
-
-              {/* Email Field Group */}
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="user-email-display"
-                  className="text-xs font-semibold text-[#666666] uppercase tracking-wider"
-                >
-                  EMAIL ADDRESS
-                </label>
-
-                {/* Input Row */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mt-1">
-                  <input
-                    id="user-email-display"
-                    type="email"
-                    value={profileData.email}
-                    readOnly
-                    disabled
-                    aria-readonly="true"
-                    className="bg-[#f7f3f3] text-[#666666] cursor-not-allowed border border-[#d3d3d3] rounded-lg px-3 py-2 flex-1 text-sm font-medium outline-none"
-                  />
-                  <button
-                    id="btn-change-email"
-                    type="button"
-                    onClick={handleOpenEmailModal}
-                    className="bg-[#550000] hover:bg-[#3a0000] text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors shrink-0 text-center"
-                  >
-                    Change
-                  </button>
-                </div>
-              </div>
-            </section>
-
-            {/* ── CARD 2: CHANGE PASSWORD ── */}
-            <section
-              className="bg-white rounded-2xl border border-[#d3d3d3] p-6 shadow-sm"
-              aria-labelledby="card-password-title"
-            >
-              {/* Card Title */}
-              <div className="flex items-center gap-2 mb-5">
-                <IconLock />
-                <h2
-                  id="card-password-title"
-                  className="text-base font-bold text-[#550000] m-0"
-                >
-                  Change Password
-                </h2>
-              </div>
-
-              {/* Password Feedback Banner */}
-              {pwdFeedback && (
-                <div
-                  role="alert"
-                  className={`mb-4 flex items-center justify-between px-4 py-2.5 rounded-lg border text-sm font-medium transition-all ${
-                    pwdFeedback.type === "success"
-                      ? "bg-green-50 border-green-200 text-green-800"
-                      : "bg-red-50 border-red-200 text-red-800"
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    {pwdFeedback.type === "success" && <IconCheck />}
-                    <span>{pwdFeedback.text}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPwdFeedback(null)}
-                    className="text-gray-500 hover:text-gray-700 p-1"
-                    aria-label="Dismiss notification"
-                  >
-                    <IconClose />
-                  </button>
-                </div>
-              )}
-
-              {/* Form Fields */}
-              <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4">
-                {/* 1. Current Password */}
-                <div className="flex flex-col gap-1.5 text-left">
-                  <label
-                    htmlFor="current-password"
-                    className="text-xs font-semibold text-[#666666] uppercase tracking-wider"
-                  >
-                    CURRENT PASSWORD
-                  </label>
-                  <div className="relative flex items-center">
-                    <input
-                      id="current-password"
-                      type={showCurrent ? "text" : "password"}
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
-                      placeholder="Enter current password"
-                      required
-                      className="w-full rounded-lg border border-[#d3d3d3] px-3.5 py-2 text-sm text-[#222222] placeholder-gray-400 outline-none transition duration-200 focus:border-[#550000] focus:ring-1 focus:ring-[#550000]"
-                      style={{ paddingRight: "2.6rem" }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowCurrent((p) => !p)}
-                      aria-label={showCurrent ? "Hide current password" : "Show current password"}
-                      className="absolute right-3 text-gray-400 hover:text-[#550000] transition-colors p-1"
-                    >
-                      {showCurrent ? <IconEyeOff /> : <IconEye />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* 2. New Password */}
-                <div className="flex flex-col gap-1.5 text-left">
-                  <label
-                    htmlFor="new-password"
-                    className="text-xs font-semibold text-[#666666] uppercase tracking-wider"
-                  >
-                    NEW PASSWORD
-                  </label>
-                  <div className="relative flex items-center">
-                    <input
-                      id="new-password"
-                      type={showNew ? "text" : "password"}
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Enter new password"
-                      required
-                      className="w-full rounded-lg border border-[#d3d3d3] px-3.5 py-2 text-sm text-[#222222] placeholder-gray-400 outline-none transition duration-200 focus:border-[#550000] focus:ring-1 focus:ring-[#550000]"
-                      style={{ paddingRight: "2.6rem" }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowNew((p) => !p)}
-                      aria-label={showNew ? "Hide new password" : "Show new password"}
-                      className="absolute right-3 text-gray-400 hover:text-[#550000] transition-colors p-1"
-                    >
-                      {showNew ? <IconEyeOff /> : <IconEye />}
-                    </button>
-                  </div>
-                  {/* CRITICAL NOTE: NO helper text under this field as instructed */}
-                </div>
-
-                {/* 3. Confirm New Password */}
-                <div className="flex flex-col gap-1.5 text-left">
-                  <label
-                    htmlFor="confirm-password"
-                    className="text-xs font-semibold text-[#666666] uppercase tracking-wider"
-                  >
-                    CONFIRM NEW PASSWORD
-                  </label>
-                  <div className="relative flex items-center">
-                    <input
-                      id="confirm-password"
-                      type={showConfirm ? "text" : "password"}
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Repeat new password"
-                      required
-                      className="w-full rounded-lg border border-[#d3d3d3] px-3.5 py-2 text-sm text-[#222222] placeholder-gray-400 outline-none transition duration-200 focus:border-[#550000] focus:ring-1 focus:ring-[#550000]"
-                      style={{ paddingRight: "2.6rem" }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirm((p) => !p)}
-                      aria-label={showConfirm ? "Hide confirm password" : "Show confirm password"}
-                      className="absolute right-3 text-gray-400 hover:text-[#550000] transition-colors p-1"
-                    >
-                      {showConfirm ? <IconEyeOff /> : <IconEye />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Action Button: Left-aligned */}
-                <div className="pt-2 flex justify-start">
-                  <button
-                    id="btn-change-password"
-                    type="submit"
-                    className="bg-[#550000] hover:bg-[#3a0000] text-white font-semibold text-sm px-6 py-2.5 rounded-lg shadow-sm transition-all duration-200 cursor-pointer"
-                  >
-                    Change Password
-                  </button>
-                </div>
-              </form>
-            </section>
-
-          </div>
-        </div>
+          {/* Delete Account Button */}
+          <button
+            id="btn-delete-account"
+            type="button"
+            onClick={handleDeleteAccount}
+            className="text-red-600 hover:text-red-700 font-semibold text-sm py-2 hover:underline cursor-pointer block mx-auto text-center mt-2 bg-transparent border-0"
+          >
+            Delete Account
+          </button>
+        </section>
 
       </main>
-
-      {/* ── UPDATE EMAIL MODAL ── */}
-      {isEmailModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="modal-email-title"
-        >
-          <div className="bg-white rounded-2xl border border-[#d3d3d3] max-w-md w-full p-6 shadow-lg flex flex-col gap-4 animate-in fade-in duration-200">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <IconMail />
-                <h3 id="modal-email-title" className="text-lg font-bold text-[#3a0000] m-0">
-                  Change Email Address
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsEmailModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600 p-1"
-                aria-label="Close modal"
-              >
-                <IconClose />
-              </button>
-            </div>
-
-            <p className="text-xs text-[#666666] m-0">
-              Enter your new university or personal email address. A verification link may be sent to verify this address.
-            </p>
-
-            <form onSubmit={handleSaveEmail} className="flex flex-col gap-4 mt-1">
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="new-email-input"
-                  className="text-xs font-semibold text-[#666666] uppercase tracking-wider"
-                >
-                  NEW EMAIL ADDRESS
-                </label>
-                <input
-                  id="new-email-input"
-                  type="email"
-                  value={newEmailInput}
-                  onChange={(e) => setNewEmailInput(e.target.value)}
-                  placeholder="name@tup.edu.ph"
-                  required
-                  autoFocus
-                  className="rounded-lg border border-[#d3d3d3] px-3.5 py-2 text-sm text-[#222222] placeholder-gray-400 outline-none transition duration-200 focus:border-[#550000] focus:ring-1 focus:ring-[#550000]"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsEmailModalOpen(false)}
-                  className="px-4 py-2 rounded-lg text-sm font-semibold text-[#666666] hover:bg-gray-100 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="bg-[#550000] hover:bg-[#3a0000] text-white px-5 py-2 rounded-lg text-sm font-semibold transition-colors shadow-sm"
-                >
-                  Save Email
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

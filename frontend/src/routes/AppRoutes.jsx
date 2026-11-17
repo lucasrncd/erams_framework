@@ -10,8 +10,10 @@ import Catalog            from '../pages/user/Catalog';
 import SelectItem         from '../pages/request/SelectItem';
 import RequestInfo        from '../pages/request/RequestInfo';
 import Summary            from '../pages/request/Summary';
+import TermsAndConditions from '../pages/request/TermsAndConditions';
 import ConnectionTest     from '../pages/ConnectionTest';
 import AdminRoutes        from './AdminRoutes';
+import OTPVerification    from '../pages/OTPVerification';
 
 /**
  * AppRoutes — Central route configuration for ERAMS.
@@ -19,6 +21,8 @@ import AdminRoutes        from './AdminRoutes';
  * Route map:
  *   /                    → LoginPage (redirect alias)
  *   /login               → LoginPage
+ *   /verify-otp          → OTPVerification (two-step verification)
+ *   /otp-verification    → Redirect to /verify-otp
  *   /register            → RoleSelectionPage  (role picker landing)
  *   /register/student    → StudentRegPage
  *   /register/faculty    → FacultyRegPage
@@ -46,6 +50,10 @@ export default function AppRoutes() {
       {/* Login */}
       <Route path="/login" element={<LoginPage />} />
 
+      {/* ── Two-Step OTP Verification ── */}
+      <Route path="/verify-otp"        element={<OTPVerification />} />
+      <Route path="/otp-verification"  element={<Navigate to="/verify-otp" replace />} />
+
       {/* ── Registration flow ── */}
       {/* Step 1: Role selection landing page */}
       <Route path="/register"          element={<RoleSelectionPage />} />
@@ -56,7 +64,7 @@ export default function AppRoutes() {
 
       {/* ── User Dashboard ── */}
       {/* Canonical: /user/dashboard */}
-      <Route path="/user/dashboard" element={<UserDashboard user={{ name: 'John Doe', role: 'student' }} />} />
+      <Route path="/user/dashboard" element={<UserDashboard />} />
       {/* Convenience alias: /dashboard → /user/dashboard */}
       <Route path="/dashboard" element={<Navigate to="/user/dashboard" replace />} />
 
@@ -96,6 +104,12 @@ export default function AppRoutes() {
       <Route path="/request/summary" element={<Summary />} />
       {/* Convenience alias: /request/step-3 → /request/summary */}
       <Route path="/request/step-3" element={<Navigate to="/request/summary" replace />} />
+
+      {/* ── Request Flow (Step 4) ── */}
+      {/* Canonical: /request/terms */}
+      <Route path="/request/terms" element={<TermsAndConditions />} />
+      {/* Convenience alias: /request/step-4 → /request/terms */}
+      <Route path="/request/step-4" element={<Navigate to="/request/terms" replace />} />
 
       {/* ── Admin Module ── */}
       {/* Convenience redirect: /admin → /admin/dashboard */}

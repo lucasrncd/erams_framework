@@ -2,10 +2,11 @@
 
 /* =============================================
    ERAMS GLOBAL DESIGN TOKENS
-   Poppins loaded via <link> in index.html
+   Google Sans loaded via <link> in index.html
    ============================================= */
 :root {
-  --font-main:      'Poppins', system-ui, -apple-system, sans-serif;
+  --font-main: "Google Sans", sans-serif;
+  --font-sans: "Google Sans", sans-serif;
 
   /* Maroon palette */
   --maroon:         #550000;
@@ -48,6 +49,12 @@ html, body, #root {
   min-height: 100%;
 }
 
+html, body {
+  font-family: var(--font-main);
+  font-optical-sizing: auto;
+  font-variation-settings: "GRAD" 0;
+}
+
 body {
   background-color: #350003;
   color: var(--text-dark);
@@ -60,9 +67,18 @@ a {
   text-decoration: none;
 }
 
+/* Ensure buttons, inputs, selects, and textareas inherit the system font */
+button, input, select, textarea {
+  font-family: inherit;
+}
+
 button {
-  font-family: var(--font-main);
+  font-family: inherit;
   cursor: pointer;
+}
+
+.font-sans {
+  font-family: var(--font-main);
 }
 
 /* ── Modal Animations ── */
@@ -79,4 +95,21 @@ button {
 
 .animate-fade-in {
   animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* ── Shake Animation ── */
+@keyframes shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20%, 60% {
+    transform: translateX(-6px);
+  }
+  40%, 80% {
+    transform: translateX(6px);
+  }
+}
+
+.animate-shake {
+  animation: shake 0.4s ease-in-out;
 }

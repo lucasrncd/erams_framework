@@ -1,0 +1,104 @@
+/* ================================================================
+   ERAMS OTP VERIFICATION — OTPVerification.css
+   Matches LoginPage design tokens, animations, and input states.
+   ================================================================ */
+
+/* Page fade-in */
+@keyframes otpCardPop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.otp-card-anim {
+  animation: otpCardPop 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Shake animation for error feedback */
+@keyframes otpShakeAnim {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20%, 60% {
+    transform: translateX(-6px);
+  }
+  40%, 80% {
+    transform: translateX(6px);
+  }
+}
+
+.animate-shake {
+  animation: otpShakeAnim 0.4s ease-in-out;
+}
+
+/* Base OTP input box */
+.otp-input-box {
+  width: 2.75rem; /* 44px */
+  height: 3.25rem; /* 52px */
+  font-family: var(--font-main, "Google Sans", sans-serif);
+  font-size: 1.35rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--text-dark, #111111);
+  background-color: #ffffff;
+  border: 2px solid var(--off-white, #d3d3d3);
+  border-radius: 0.75rem;
+  outline: none;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+  caret-color: #111111;
+}
+
+@media (min-width: 640px) {
+  .otp-input-box {
+    width: 3rem; /* 48px */
+    height: 3.5rem; /* 56px */
+    font-size: 1.55rem;
+  }
+}
+
+/* Focus in normal/typing state — BLACK outline, not maroon */
+.otp-input-box:focus {
+  border-color: #111111 !important;
+  box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.15) !important;
+  background-color: #ffffff;
+}
+
+/* Filled state in normal mode — solid black border */
+.otp-input-box.is-filled:not(:focus) {
+  border-color: #111111;
+}
+
+/* Success state: all boxes lit up green */
+.otp-input-box.otp-state--success {
+  border-color: #10b981 !important;
+  background-color: #ecfdf5 !important;
+  color: #047857 !important;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.35) !important;
+  transform: scale(1.02);
+}
+
+/* Error state: all boxes lit up red */
+.otp-input-box.otp-state--error {
+  border-color: #ef4444 !important;
+  background-color: #fef2f2 !important;
+  color: #b91c1c !important;
+  box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.35) !important;
+}
+
+/* Hide native number spinners */
+.otp-input-box::-webkit-outer-spin-button,
+.otp-input-box::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.otp-input-box[type=number] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}

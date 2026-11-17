@@ -50,7 +50,7 @@ export default function InputField({
                      focus:border-[#7c0e18] focus:ring-2 focus:ring-[#7c0e1820]
                      ${disabled ? 'bg-gray-100 cursor-not-allowed' : 'bg-white'}`}
           style={{
-            fontFamily: "'Poppins', sans-serif",
+            fontFamily: "var(--font-main, 'Google Sans', sans-serif)",
             paddingRight: showToggle ? '2.6rem' : undefined,
           }}
         />

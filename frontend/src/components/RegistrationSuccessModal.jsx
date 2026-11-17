@@ -81,7 +81,7 @@ export default function RegistrationSuccessModal({ isOpen, data, onGoToLogin }) 
           {/* ID Number */}
           <div className="flex items-center justify-between py-1 border-b border-gray-200">
             <span className="font-semibold text-gray-600">ID Number</span>
-            <span className="font-mono font-bold tracking-wider text-[#550000]">
+            <span className="font-bold tracking-wider text-[#550000]">
               {data.id_number || 'N/A'}
             </span>
           </div>

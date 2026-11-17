@@ -16,224 +16,397 @@ function parseYear(raw) {
  * Controller: registerUser
  * POST /api/auth/register
  *
- * Flow:
- *   1. Create user in Supabase Auth (admin.createUser with email_confirm: true)
- *   2. Insert full profile record into public.profiles
- *   3. On profile insert failure — rollback by deleting the auth user
+ * Handles registration for both:
+ * 1. Google OAuth users (auth_user_id provided, profile upserted, optional password attached)
+ * 2. Standard email/password users (creates new user in Supabase Auth, then upserts profile)
  */
 export const registerUser = async (req, res) => {
-  // Log the full incoming payload for debugging
-  console.log('\n[registerUser] Incoming payload:', JSON.stringify(req.body, null, 2));
-
-  const {
-    email,
-    password,
-    role,           // already normalized to lowercase by validateRegistration middleware
-    id_number,
-    last_name,
-    first_name,
-    middle_name,
-    ext_name,
-    birthdate,
-    address,
-    department,
-    college,
-    year,
-    course,
-    block,
-  } = req.body;
-
-  const normalizedRole = (role || '').toLowerCase();
-  const parsedYear     = normalizedRole === 'student' ? parseYear(year) : null;
-
   try {
-    // ----------------------------------------------------------------
-    // STEP 1: Register the user in Supabase Auth
-    // ----------------------------------------------------------------
-    console.log('[registerUser] Step 1 — Creating Supabase Auth user:', email);
-    const { data: authData, error: authError } =
-      await supabaseAdmin.auth.admin.createUser({
+    const {
+      auth_user_id, // Passed from frontend when authenticated via Google OAuth
+      email,
+      password,
+      role,
+      id_number,
+      last_name,
+      first_name,
+      middle_name,
+      ext_name,
+      birthdate,
+      address,
+      department,
+      college,
+      year,
+      course,
+      block,
+    } = req.body;
+
+    let userId = auth_user_id;
+
+    // 1. Check if user already exists in auth.users (from Google OAuth)
+    if (userId) {
+      // Optional: If user also set a password on the form, attach it to their Auth record so they can log in with Email/ID + Password later
+      if (password && password.trim().length >= 6) {
+        const { error: updateAuthErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+          password: password.trim(),
+          user_metadata: { first_name, last_name, role },
+        });
+        if (updateAuthErr) {
+          console.error('Auth User Update Error:', updateAuthErr);
+          return res.status(400).json({ success: false, error: updateAuthErr.message });
+        }
+      }
+    } else {
+      // Fallback: Check if email already exists in Auth or create new Auth user
+      const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
         email,
         password,
-        email_confirm: true, // auto-confirm — no email verification step needed
-        user_metadata: { first_name, last_name, role: normalizedRole },
+        email_confirm: true,
+        user_metadata: { first_name, last_name, role },
       });
 
-    if (authError) {
-      console.error('[registerUser] Supabase Auth Error:', authError.message);
-      return res.status(400).json({
-        success: false,
-        error: authError.message,
-      });
+      if (authError) {
+        return res.status(400).json({ success: false, error: authError.message });
+      }
+      userId = authData.user.id;
     }
 
-    const userId = authData.user.id;
-
-    // ----------------------------------------------------------------
-    // STEP 2: Insert profile record into public.profiles
-    // ----------------------------------------------------------------
-    console.log('[registerUser] Step 2 — Inserting profile for user ID:', userId, '| role:', normalizedRole);
+    // 2. Upsert complete record into public.profiles matching exact table columns
     const { data: profileData, error: profileError } = await supabaseAdmin
       .from('profiles')
       .upsert({
-        id:          authData.user.id,
-        role:        normalizedRole,
+        id: userId,
+        role,
         id_number,
         last_name,
         first_name,
         middle_name: middle_name || null,
-        ext_name:    ext_name || null,
+        ext_name: ext_name || null,
         birthdate,
         email,
-        address:     address || null,
-        department:  department || 'Computer Studies Department',
-        college:     college || 'COS',
-        year:        normalizedRole === 'student' ? (parsedYear !== null ? parsedYear : Number(year)) : null,
-        course:      normalizedRole === 'student' ? course : null,
-        block:       normalizedRole === 'student' ? block : null,
-        is_approved: null, // Explicitly null; approval happens later in admin waitlist
+        address: address || null,
+        department: department || 'Computer Studies Department',
+        college: college || 'COS',
+        year: role === 'student' ? (year !== null && year !== undefined ? Number(year) : null) : null,
+        course: role === 'student' ? course : null,
+        block: role === 'student' ? block : null,
+        verification_status: 'pending',
+        rejection_reason: null,
+        updated_at: new Date().toISOString(),
       })
       .select()
       .single();
 
-    // ----------------------------------------------------------------
-    // STEP 3: Rollback — delete auth user if profile insert fails
-    // ----------------------------------------------------------------
     if (profileError) {
-      console.error('[registerUser] Supabase Profiles Insert Error:', profileError.message);
-      console.error('[registerUser] Full profileError object:', profileError);
-      await supabaseAdmin.auth.admin.deleteUser(userId);
-
+      console.error('Profiles Upsert Error:', profileError);
+      // Rollback only if we created a brand new non-OAuth user in this request
+      if (!auth_user_id && userId) {
+        await supabaseAdmin.auth.admin.deleteUser(userId);
+      }
       return res.status(500).json({
         success: false,
-        error: `Failed to create profile: ${profileError.message}`,
+        error: 'Database error saving profile: ' + profileError.message,
       });
     }
 
-    // ----------------------------------------------------------------
-    // STEP 4: Success
-    // ----------------------------------------------------------------
     return res.status(201).json({
       success: true,
-      message: 'User registered successfully',
+      message: 'Registration completed successfully',
       user: profileData,
     });
   } catch (err) {
-    console.error('[registerUser] Unexpected error:', err);
-    return res.status(500).json({
-      success: false,
-      error: 'An unexpected server error occurred.',
-    });
+    console.error('Unexpected Registration Error:', err);
+    return res.status(500).json({ success: false, error: 'Internal server error' });
   }
 };
 
 /**
- * Controller: loginUser
+ * Controller: loginAndSendOtp (also exported as loginUser)
  * POST /api/auth/login
  *
  * Flexible dual-identifier login supporting either Email OR ID Number + Password.
- * Resolves ID Number against public.profiles, then authenticates via Supabase Auth.
+ * Resolves ID Number against public.profiles, verifies credentials with Supabase Auth,
+ * then dispatches a 6-digit OTP code to the verified email.
  */
-export const loginUser = async (req, res) => {
+export const loginAndSendOtp = async (req, res) => {
   try {
     const rawIdentifier = req.body.identifier || req.body.emailOrId || req.body.email;
     const password = req.body.password;
 
-    // 1. Input Validation
     if (!rawIdentifier || !password) {
       return res.status(400).json({
         success: false,
-        error: 'Please provide both your Email/ID Number and password.'
+        error: 'Please enter both your Email/ID Number and password.',
       });
     }
 
-    const trimmedIdentifier = rawIdentifier.trim();
-    let targetEmail = trimmedIdentifier;
-    let profileData = null;
+    const trimmed = rawIdentifier.trim();
+    let targetEmail = trimmed;
 
-    // 2. Resolve Identifier (Email vs. ID Number)
-    const isEmail = trimmedIdentifier.includes('@');
-
-    if (!isEmail) {
-      // Treat as ID Number: Normalize to uppercase and search profiles table
-      const formattedId = trimmedIdentifier.toUpperCase();
+    // Resolve ID number to Email if needed
+    if (!trimmed.includes('@')) {
+      const formattedId = trimmed.toUpperCase();
       const { data: profile, error: profileErr } = await supabaseAdmin
         .from('profiles')
-        .select('id, id_number, email, role, first_name, last_name, department, college, is_approved')
+        .select('id, email, id_number')
         .ilike('id_number', formattedId)
         .maybeSingle();
 
       if (profileErr || !profile) {
         return res.status(404).json({
           success: false,
-          error: `No registered account found with ID Number: "${formattedId}".`
+          error: `No registered account found with ID: ${formattedId}`,
         });
       }
-
       targetEmail = profile.email;
-      profileData = profile;
     }
 
-    // 3. Authenticate with Supabase Auth using resolved targetEmail + password
+    // Verify Password with Supabase Auth
     const { data: authData, error: authError } = await supabaseAdmin.auth.signInWithPassword({
       email: targetEmail,
-      password: password
+      password: password,
     });
 
     if (authError) {
-      // Differentiate invalid credentials from other auth errors
-      if (authError.message.toLowerCase().includes('invalid login credentials')) {
-        return res.status(401).json({
-          success: false,
-          error: 'Incorrect password. Please verify your credentials and try again.'
-        });
-      }
       return res.status(401).json({
         success: false,
-        error: authError.message
+        error: 'Incorrect email/ID or password. Please try again.',
       });
     }
 
-    // 4. If logged in via Email directly, fetch the associated profile
-    if (!profileData) {
-      const { data: profile, error: profileErr } = await supabaseAdmin
-        .from('profiles')
-        .select('id, id_number, email, role, first_name, last_name, department, college, is_approved')
-        .eq('id', authData.user.id)
-        .maybeSingle();
-
-      if (!profileErr && profile) {
-        profileData = profile;
-      }
-    }
-
-    // 5. Success Response
-    return res.status(200).json({
-      success: true,
-      message: 'Authentication successful',
-      user: {
-        id: authData.user.id,
-        email: targetEmail,
-        id_number: profileData?.id_number || 'N/A',
-        role: profileData?.role || 'student',
-        first_name: profileData?.first_name || '',
-        last_name: profileData?.last_name || '',
-        college: profileData?.college || '',
-        department: profileData?.department || '',
-        is_approved: profileData?.is_approved
+    // Trigger Supabase 6-digit OTP dispatch (sent via Resend SMTP)
+    const { error: otpError } = await supabaseAdmin.auth.signInWithOtp({
+      email: targetEmail,
+      options: {
+        shouldCreateUser: false,
       },
-      session: {
-        access_token: authData.session?.access_token,
-        expires_at: authData.session?.expires_at
-      }
     });
 
+    if (otpError) {
+      console.error('OTP Send Error:', otpError.message);
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to dispatch verification code: ' + otpError.message,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'OTP sent successfully',
+      email: targetEmail,
+    });
   } catch (err) {
-    console.error('Login Endpoint Error:', err);
+    console.error('Login & OTP Dispatch Error:', err);
     return res.status(500).json({
       success: false,
-      error: 'An unexpected server error occurred during login.'
+      error: 'Internal server error during authentication.',
     });
   }
 };
+
+/**
+ * Controller: verifyOtpCode
+ * POST /api/auth/verify-otp
+ *
+ * Verifies the 6-digit OTP token against Supabase Auth.
+ * On success, fetches profile information and returns session + user payload.
+ */
+export const verifyOtpCode = async (req, res) => {
+  try {
+    const { email, token } = req.body;
+
+    if (!email || !token || token.length !== 6) {
+      return res.status(400).json({
+        success: false,
+        error: 'A valid email and 6-digit code are required.',
+      });
+    }
+
+    // Verify OTP token against Supabase Auth
+    const { data, error } = await supabaseAdmin.auth.verifyOtp({
+      email,
+      token,
+      type: 'email',
+    });
+
+    if (error) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid or expired verification code.',
+      });
+    }
+
+    // Fetch user profile details for frontend session storage
+    let { data: profile, error: profileErr } = await supabaseAdmin
+      .from('profiles')
+      .select('id, role, id_number, first_name, middle_name, last_name, ext_name, email, address, college, department, year, course, block, verification_status, rejection_reason')
+      .eq('id', data.user.id)
+      .maybeSingle();
+
+    if (!profile && (data.user.email || email)) {
+      const fallbackEmail = data.user.email || email;
+      const { data: emailProfile } = await supabaseAdmin
+        .from('profiles')
+        .select('id, role, id_number, first_name, middle_name, last_name, ext_name, email, address, college, department, year, course, block, verification_status, rejection_reason')
+        .eq('email', fallbackEmail)
+        .maybeSingle();
+      if (emailProfile) {
+        profile = emailProfile;
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Verification successful',
+      session: data.session,
+      user: {
+        id: data.user.id,
+        email: data.user.email,
+        ...(profile || {}),
+        profile: profile || null,
+      },
+    });
+  } catch (err) {
+    console.error('OTP Verification Error:', err);
+    return res.status(500).json({
+      success: false,
+      error: 'Server error verifying OTP code.',
+    });
+  }
+};
+
+/**
+ * Controller: resendOtp
+ * POST /api/auth/resend-otp
+ *
+ * Re-dispatches a 6-digit OTP code to the specified user email/ID.
+ */
+export const resendOtp = async (req, res) => {
+  try {
+    const rawIdentifier = req.body.email || req.body.identifier;
+
+    if (!rawIdentifier) {
+      return res.status(400).json({
+        success: false,
+        error: 'A valid email or ID Number is required to resend the code.',
+      });
+    }
+
+    const trimmed = rawIdentifier.trim();
+    let targetEmail = trimmed;
+
+    // Resolve ID number to Email if needed
+    if (!trimmed.includes('@')) {
+      const formattedId = trimmed.toUpperCase();
+      const { data: profile, error: profileErr } = await supabaseAdmin
+        .from('profiles')
+        .select('id, email, id_number')
+        .ilike('id_number', formattedId)
+        .maybeSingle();
+
+      if (profileErr || !profile) {
+        return res.status(404).json({
+          success: false,
+          error: `No registered account found with ID: ${formattedId}`,
+        });
+      }
+      targetEmail = profile.email;
+    }
+
+    const { error: otpError } = await supabaseAdmin.auth.signInWithOtp({
+      email: targetEmail,
+      options: {
+        shouldCreateUser: false,
+      },
+    });
+
+    if (otpError) {
+      console.error('OTP Resend Error:', otpError.message);
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to resend verification code: ' + otpError.message,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'A new 6-digit verification code has been dispatched.',
+      email: targetEmail,
+    });
+  } catch (err) {
+    console.error('Resend OTP Error:', err);
+    return res.status(500).json({
+      success: false,
+      error: 'Server error resending verification code.',
+    });
+  }
+};
+
+/**
+ * Controller: getMe
+ * GET /api/auth/me/:userId
+ *
+ * Lightweight endpoint that queries public.profiles by user ID or email
+ * so frontend can refresh the user's latest verification_status and profile details.
+ */
+export const getMe = async (req, res) => {
+  try {
+    const rawIdentifier = req.params.userId || req.query.userId || req.query.id || req.query.email;
+
+    if (!rawIdentifier) {
+      return res.status(400).json({
+        success: false,
+        error: 'User ID or email is required.',
+      });
+    }
+
+    const trimmed = rawIdentifier.trim();
+    let query = supabaseAdmin
+      .from('profiles')
+      .select('id, role, id_number, first_name, middle_name, last_name, ext_name, email, address, college, department, year, course, block, verification_status, rejection_reason');
+
+    if (trimmed.includes('@')) {
+      query = query.eq('email', trimmed);
+    } else {
+      query = query.eq('id', trimmed);
+    }
+
+    const { data: profile, error: profileErr } = await query.maybeSingle();
+
+    if (profileErr) {
+      console.error('getMe DB Error:', profileErr);
+      return res.status(500).json({
+        success: false,
+        error: 'Database error fetching profile: ' + profileErr.message,
+      });
+    }
+
+    if (!profile) {
+      return res.status(404).json({
+        success: false,
+        error: 'Profile not found.',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      profile,
+      user: {
+        id: profile.id,
+        email: profile.email,
+        ...profile,
+        profile,
+      },
+    });
+  } catch (err) {
+    console.error('getMe Exception:', err);
+    return res.status(500).json({
+      success: false,
+      error: 'Internal server error fetching user profile.',
+    });
+  }
+};
+
+// Backwards compatibility alias
+export const loginUser = loginAndSendOtp;
 

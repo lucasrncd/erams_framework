@@ -1,11 +1,11 @@
-import { notifyError, notifySuccess } from '../../services/adminNotifications';
-import { useState, useEffect, useRef } from 'react';
-import AdminSidebar from '../../components/admin/AdminSidebar';
-import EditResourceModal from '../../components/admin/EditResourceModal';
-import AddResourceModal from '../../components/admin/AddResourceModal';
-import EditEquipmentModal from '../../components/admin/EditEquipmentModal';
-import AddEquipmentModal from '../../components/admin/AddEquipmentModal';
-import ResourceTableRow from '../../components/admin/ResourceTableRow';
+import { notifyError, notifySuccess } from "../../services/adminNotifications";
+import { useState, useEffect, useRef } from "react";
+import AdminSidebar from "../../components/admin/AdminSidebar";
+import EditResourceModal from "../../components/admin/EditResourceModal";
+import AddResourceModal from "../../components/admin/AddResourceModal";
+import EditEquipmentModal from "../../components/admin/EditEquipmentModal";
+import AddEquipmentModal from "../../components/admin/AddEquipmentModal";
+import ResourceTableRow from "../../components/admin/ResourceTableRow";
 import {
   createCatalogEquipment,
   createCatalogResource,
@@ -18,7 +18,7 @@ import {
   updateCatalogResource,
   updateEquipmentAvailability,
   updateResourceAvailability,
-} from '../../services/api';
+} from "../../services/api";
 
 /* ══════════════════════════════════════════════════════════════
    INLINE SVG ICONS (Equipments & Utilities)
@@ -26,7 +26,16 @@ import {
 
 function IconBoard({ className = "w-6 h-6" }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <rect x="2" y="3" width="20" height="14" rx="2" />
       <line x1="8" y1="21" x2="16" y2="21" />
       <line x1="12" y1="17" x2="12" y2="21" />
@@ -37,7 +46,16 @@ function IconBoard({ className = "w-6 h-6" }) {
 
 function IconSmartTV({ className = "w-6 h-6" }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <rect x="2" y="4" width="20" height="13" rx="2" />
       <line x1="8" y1="21" x2="16" y2="21" />
       <line x1="12" y1="17" x2="12" y2="21" />
@@ -47,7 +65,16 @@ function IconSmartTV({ className = "w-6 h-6" }) {
 
 function IconProjector({ className = "w-6 h-6" }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <rect x="2" y="7" width="20" height="10" rx="2" />
       <circle cx="8" cy="12" r="3" />
       <line x1="16" y1="10" x2="18" y2="10" />
@@ -58,7 +85,16 @@ function IconProjector({ className = "w-6 h-6" }) {
 
 function IconChair({ className = "w-6 h-6" }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M7 3h10v8H7z" />
       <path d="M5 11h14v4H5z" />
       <line x1="6" y1="15" x2="4" y2="21" />
@@ -69,7 +105,16 @@ function IconChair({ className = "w-6 h-6" }) {
 
 function IconTable({ className = "w-6 h-6" }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M3 8h18v3H3z" />
       <line x1="5" y1="11" x2="5" y2="20" />
       <line x1="19" y1="11" x2="19" y2="20" />
@@ -79,7 +124,16 @@ function IconTable({ className = "w-6 h-6" }) {
 
 function IconCable({ className = "w-6 h-6" }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
       <rect x="2" y="8" width="6" height="6" rx="1" />
       <rect x="16" y="8" width="6" height="6" rx="1" />
@@ -91,7 +145,16 @@ function IconCable({ className = "w-6 h-6" }) {
 
 function IconCord({ className = "w-6 h-6" }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <circle cx="12" cy="12" r="7" />
       <circle cx="12" cy="12" r="3" />
       <path d="M12 5V2" />
@@ -102,7 +165,16 @@ function IconCord({ className = "w-6 h-6" }) {
 
 function IconFan({ className = "w-6 h-6" }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <circle cx="12" cy="12" r="9" />
       <circle cx="12" cy="12" r="2" />
       <path d="M12 10C12 7 13.5 5 15 5s2 1.5 2 3c0 2-2 3.5-5 2z" />
@@ -113,7 +185,16 @@ function IconFan({ className = "w-6 h-6" }) {
 
 function IconBox({ className = "w-6 h-6" }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
       <path d="m3.3 7 8.7 5 8.7-5" />
       <path d="M12 22V12" />
@@ -122,16 +203,23 @@ function IconBox({ className = "w-6 h-6" }) {
 }
 
 // Icon resolver helper for equipment pod cards
-const getEquipmentIcon = (name = '') => {
+const getEquipmentIcon = (name = "") => {
   const n = name.toLowerCase();
-  if (n.includes('board')) return IconBoard;
-  if (n.includes('tv') || n.includes('television') || n.includes('display')) return IconSmartTV;
-  if (n.includes('projector')) return IconProjector;
-  if (n.includes('chair') || n.includes('seat')) return IconChair;
-  if (n.includes('table') || n.includes('desk')) return IconTable;
-  if (n.includes('hdmi') || n.includes('cable') || n.includes('wire')) return IconCable;
-  if (n.includes('cord') || n.includes('extension') || n.includes('power strip')) return IconCord;
-  if (n.includes('fan')) return IconFan;
+  if (n.includes("board")) return IconBoard;
+  if (n.includes("tv") || n.includes("television") || n.includes("display"))
+    return IconSmartTV;
+  if (n.includes("projector")) return IconProjector;
+  if (n.includes("chair") || n.includes("seat")) return IconChair;
+  if (n.includes("table") || n.includes("desk")) return IconTable;
+  if (n.includes("hdmi") || n.includes("cable") || n.includes("wire"))
+    return IconCable;
+  if (
+    n.includes("cord") ||
+    n.includes("extension") ||
+    n.includes("power strip")
+  )
+    return IconCord;
+  if (n.includes("fan")) return IconFan;
   return IconBox;
 };
 
@@ -142,86 +230,101 @@ const getEquipmentIcon = (name = '') => {
 // eslint-disable-next-line no-unused-vars
 const INITIAL_RESOURCES = [
   {
-    id: 'TH-2022-009',
-    title: 'Accessible Real-Time Sign Language Translation Using Computer Vision',
-    authors: 'Elijah Soriano, Janelle Aquino, Miguel Ramos',
-    year: '2022',
-    course: 'BSCS',
-    category: 'AI / ML',
-    abstract: 'This capstone project introduces a real-time vision-based translation pipeline converting American Sign Language (ASL) gestures into audible synthesized speech and textual output.'
+    id: "TH-2022-009",
+    title:
+      "Accessible Real-Time Sign Language Translation Using Computer Vision",
+    authors: "Elijah Soriano, Janelle Aquino, Miguel Ramos",
+    year: "2022",
+    course: "BSCS",
+    category: "AI / ML",
+    abstract:
+      "This capstone project introduces a real-time vision-based translation pipeline converting American Sign Language (ASL) gestures into audible synthesized speech and textual output.",
   },
   {
-    id: 'TH-2026-001',
-    title: 'Adaptive Autonomous Drone Navigation for Disaster Surveillance',
-    authors: 'Gabriel Mendoza, Beatrice Alcantara, Kenneth Sy',
-    year: '2026',
-    course: 'BSCS',
-    category: 'AI / ML',
-    abstract: 'An autonomous aerial system utilizing lightweight edge ML models to map obstacle-dense environments during search-and-rescue operations.'
+    id: "TH-2026-001",
+    title: "Adaptive Autonomous Drone Navigation for Disaster Surveillance",
+    authors: "Gabriel Mendoza, Beatrice Alcantara, Kenneth Sy",
+    year: "2026",
+    course: "BSCS",
+    category: "AI / ML",
+    abstract:
+      "An autonomous aerial system utilizing lightweight edge ML models to map obstacle-dense environments during search-and-rescue operations.",
   },
   {
-    id: 'TH-2025-002',
-    title: 'Automated Plant Disease Detection Using Convolutional Neural Networks',
-    authors: 'Sophia Rodriguez, Ethan Vance, Chloe Mercado',
-    year: '2025',
-    course: 'BSCS',
-    category: 'AI / ML',
-    abstract: 'A deep learning mobile application designed to detect early leaf blight and parasitic infections in commercial crop yields.'
+    id: "TH-2025-002",
+    title:
+      "Automated Plant Disease Detection Using Convolutional Neural Networks",
+    authors: "Sophia Rodriguez, Ethan Vance, Chloe Mercado",
+    year: "2025",
+    course: "BSCS",
+    category: "AI / ML",
+    abstract:
+      "A deep learning mobile application designed to detect early leaf blight and parasitic infections in commercial crop yields.",
   },
   {
-    id: 'TH-2025-003',
-    title: 'Blockchain-Based Microgrid Renewable Energy Trading System',
-    authors: 'Christian David, Monica Lopez, Sean Patrick Tan',
-    year: '2025',
-    course: 'BSIT',
-    category: 'Cybersecurity',
-    abstract: 'A decentralized peer-to-peer energy auction marketplace ensuring cryptographically validated ledger distribution across municipal solar panels.'
+    id: "TH-2025-003",
+    title: "Blockchain-Based Microgrid Renewable Energy Trading System",
+    authors: "Christian David, Monica Lopez, Sean Patrick Tan",
+    year: "2025",
+    course: "BSIT",
+    category: "Cybersecurity",
+    abstract:
+      "A decentralized peer-to-peer energy auction marketplace ensuring cryptographically validated ledger distribution across municipal solar panels.",
   },
   {
-    id: 'TH-2024-004',
-    title: 'Centralized Healthcare Records Management with Zero-Knowledge Proofs',
-    authors: 'Hannah Dela Cruz, Joshua Reyes, Nicole Santos',
-    year: '2024',
-    course: 'BSIT',
-    category: 'Cybersecurity',
-    abstract: 'An interoperable electronic health record platform encrypting sensitive patient diagnostics using cryptographic zk-SNARK verifications.'
+    id: "TH-2024-004",
+    title:
+      "Centralized Healthcare Records Management with Zero-Knowledge Proofs",
+    authors: "Hannah Dela Cruz, Joshua Reyes, Nicole Santos",
+    year: "2024",
+    course: "BSIT",
+    category: "Cybersecurity",
+    abstract:
+      "An interoperable electronic health record platform encrypting sensitive patient diagnostics using cryptographic zk-SNARK verifications.",
   },
   {
-    id: 'TH-2023-005',
-    title: 'Cloud-Native Enterprise Resource Planning for Academic Institutions',
-    authors: 'Mark Villanueva, Angela Perez, Patricia Flores',
-    year: '2023',
-    course: 'BSIS',
-    category: 'Web Systems',
-    abstract: 'A unified microservice cloud infrastructure coordinating enrollment, grading, and tuition accounting with automated audit reporting.'
+    id: "TH-2023-005",
+    title:
+      "Cloud-Native Enterprise Resource Planning for Academic Institutions",
+    authors: "Mark Villanueva, Angela Perez, Patricia Flores",
+    year: "2023",
+    course: "BSIS",
+    category: "Web Systems",
+    abstract:
+      "A unified microservice cloud infrastructure coordinating enrollment, grading, and tuition accounting with automated audit reporting.",
   },
   {
-    id: 'TH-2024-006',
-    title: 'Smart Irrigation and Crop Soil Quality Telemetry via LoRaWAN',
-    authors: 'Daniel Lim, Andrea Castillo, Rafael Tan',
-    year: '2024',
-    course: 'BSIT',
-    category: 'IoT',
-    abstract: 'A long-range wireless sensor mesh continuously logging soil moisture, pH, and ambient humidity for precision automated fertigation.'
+    id: "TH-2024-006",
+    title: "Smart Irrigation and Crop Soil Quality Telemetry via LoRaWAN",
+    authors: "Daniel Lim, Andrea Castillo, Rafael Tan",
+    year: "2024",
+    course: "BSIT",
+    category: "IoT",
+    abstract:
+      "A long-range wireless sensor mesh continuously logging soil moisture, pH, and ambient humidity for precision automated fertigation.",
   },
   {
-    id: 'TH-2023-007',
-    title: 'Predictive Analytics for Student Academic Performance and Attrition',
-    authors: 'Alyssa Garcia, Kevin Bautista, Camille Navarro',
-    year: '2023',
-    course: 'BSIS',
-    category: 'AI / ML',
-    abstract: 'Machine learning classification trees correlating historical learning management system engagement to identify early-risk student demographics.'
+    id: "TH-2023-007",
+    title:
+      "Predictive Analytics for Student Academic Performance and Attrition",
+    authors: "Alyssa Garcia, Kevin Bautista, Camille Navarro",
+    year: "2023",
+    course: "BSIS",
+    category: "AI / ML",
+    abstract:
+      "Machine learning classification trees correlating historical learning management system engagement to identify early-risk student demographics.",
   },
   {
-    id: 'TH-2022-008',
-    title: 'Microservices-Based Scalable E-Commerce Engine for Agritech Produce',
-    authors: 'Justin Morales, Samantha Cruz, Carlo Diaz',
-    year: '2022',
-    course: 'BSCS',
-    category: 'Web Systems',
-    abstract: 'A distributed event-driven digital marketplace connecting local cooperatives directly with commercial buyers through live order book matching.'
-  }
+    id: "TH-2022-008",
+    title:
+      "Microservices-Based Scalable E-Commerce Engine for Agritech Produce",
+    authors: "Justin Morales, Samantha Cruz, Carlo Diaz",
+    year: "2022",
+    course: "BSCS",
+    category: "Web Systems",
+    abstract:
+      "A distributed event-driven digital marketplace connecting local cooperatives directly with commercial buyers through live order book matching.",
+  },
 ];
 
 /**
@@ -234,92 +337,261 @@ const INITIAL_RESOURCES = [
 // eslint-disable-next-line no-unused-vars
 const INITIAL_EQUIPMENTS = [
   {
-    id: 'EQ-001',
-    name: 'Interactive Board',
-    category: 'Audio/Visual',
-    description: 'Smart interactive presentation touchscreen display with stylus input and digital canvas tools.',
+    id: "EQ-001",
+    name: "Interactive Board",
+    category: "Audio/Visual",
+    description:
+      "Smart interactive presentation touchscreen display with stylus input and digital canvas tools.",
     models: [
-      { id: 'm-ib-1', modelCode: 'IB-2026-1', name: 'Promethean ActivPanel 75" 4K Pro', specification: '75" 4K UHD, 20-Point Multi-Touch, Stylus Pen, Android & Windows OS compatible, HDMI/USB-C', quantity: 1 }
-    ]
+      {
+        id: "m-ib-1",
+        modelCode: "IB-2026-1",
+        name: 'Promethean ActivPanel 75" 4K Pro',
+        specification:
+          '75" 4K UHD, 20-Point Multi-Touch, Stylus Pen, Android & Windows OS compatible, HDMI/USB-C',
+        quantity: 1,
+      },
+    ],
   },
   {
-    id: 'EQ-002',
-    name: 'Smart TV',
-    category: 'Audio/Visual',
-    description: 'High-resolution display with integrated wireless casting and digital applications for conference viewing.',
+    id: "EQ-002",
+    name: "Smart TV",
+    category: "Audio/Visual",
+    description:
+      "High-resolution display with integrated wireless casting and digital applications for conference viewing.",
     models: [
-      { id: 'm-tv-1', modelCode: 'STV-55', name: 'Samsung 55" Crystal UHD (CU7000)', specification: '3840x2160 4K UHD, HDR10+, 3x HDMI, 2x USB, Wireless Screen Mirroring', quantity: 2 },
-      { id: 'm-tv-2', modelCode: 'STV-65', name: 'LG 65" UHD NanoCell (UR7800)', specification: '65" 4K NanoCell IPS Display, WebOS, Apple AirPlay 2, Bluetooth 5.0', quantity: 1 },
-      { id: 'm-tv-3', modelCode: 'STV-43', name: 'TCL 43" Digital Display (43S450G)', specification: '43" 4K UHD Google TV, Dolby Audio, Bluetooth 5.0, Chromecast built-in', quantity: 1 }
-    ]
+      {
+        id: "m-tv-1",
+        modelCode: "STV-55",
+        name: 'Samsung 55" Crystal UHD (CU7000)',
+        specification:
+          "3840x2160 4K UHD, HDR10+, 3x HDMI, 2x USB, Wireless Screen Mirroring",
+        quantity: 2,
+      },
+      {
+        id: "m-tv-2",
+        modelCode: "STV-65",
+        name: 'LG 65" UHD NanoCell (UR7800)',
+        specification:
+          '65" 4K NanoCell IPS Display, WebOS, Apple AirPlay 2, Bluetooth 5.0',
+        quantity: 1,
+      },
+      {
+        id: "m-tv-3",
+        modelCode: "STV-43",
+        name: 'TCL 43" Digital Display (43S450G)',
+        specification:
+          '43" 4K UHD Google TV, Dolby Audio, Bluetooth 5.0, Chromecast built-in',
+        quantity: 1,
+      },
+    ],
   },
   {
-    id: 'EQ-003',
-    name: 'Projector',
-    category: 'Audio/Visual',
-    description: 'High-definition optical projection device for classroom, thesis defense, and auditorium display.',
+    id: "EQ-003",
+    name: "Projector",
+    category: "Audio/Visual",
+    description:
+      "High-definition optical projection device for classroom, thesis defense, and auditorium display.",
     models: [
-      { id: 'm-prj-1', modelCode: 'PRJ-2026-A', name: 'Epson EB-X06 3LCD Projector', specification: '3600 Lumens Brightness, XGA Resolution, 3LCD 3-Chip Technology, HDMI/VGA', quantity: 5 },
-      { id: 'm-prj-2', modelCode: 'PRJ-2026-B', name: 'ViewSonic PA503W WXGA', specification: '3800 Lumens, WXGA (1280x800), SuperColor Technology, Dual HDMI Inputs', quantity: 3 },
-      { id: 'm-prj-3', modelCode: 'PRJ-2026-C', name: 'Acer X1123HP SVGA DLP Projector', specification: '4000 Lumens, SVGA (800x600), Acer BlueLightShield, HDMI/VGA/Composite', quantity: 2 }
-    ]
+      {
+        id: "m-prj-1",
+        modelCode: "PRJ-2026-A",
+        name: "Epson EB-X06 3LCD Projector",
+        specification:
+          "3600 Lumens Brightness, XGA Resolution, 3LCD 3-Chip Technology, HDMI/VGA",
+        quantity: 5,
+      },
+      {
+        id: "m-prj-2",
+        modelCode: "PRJ-2026-B",
+        name: "ViewSonic PA503W WXGA",
+        specification:
+          "3800 Lumens, WXGA (1280x800), SuperColor Technology, Dual HDMI Inputs",
+        quantity: 3,
+      },
+      {
+        id: "m-prj-3",
+        modelCode: "PRJ-2026-C",
+        name: "Acer X1123HP SVGA DLP Projector",
+        specification:
+          "4000 Lumens, SVGA (800x600), Acer BlueLightShield, HDMI/VGA/Composite",
+        quantity: 2,
+      },
+    ],
   },
   {
-    id: 'EQ-004',
-    name: 'Chair',
-    category: 'Furniture',
-    description: 'Ergonomic stackable chairs for classroom, thesis panel defense, and departmental event seating.',
+    id: "EQ-004",
+    name: "Chair",
+    category: "Furniture",
+    description:
+      "Ergonomic stackable chairs for classroom, thesis panel defense, and departmental event seating.",
     models: [
-      { id: 'm-chr-1', modelCode: 'CHR-2026-BLK', name: 'Black Ergonomic Mesh Stacking Chair', specification: 'Breathable lumbar mesh back, contoured cushioned seat, chrome steel frame', quantity: 20 },
-      { id: 'm-chr-2', modelCode: 'CHR-2026-WHT', name: 'White Conference Sled Chair', specification: 'Polypropylene shell, sled-base chrome steel legs, non-marking glides', quantity: 25 },
-      { id: 'm-chr-3', modelCode: 'CHR-2026-CRM', name: 'Cream Stacking Event Chair', specification: 'Stackable up to 12 high, padded cream vinyl upholstery, powder-coated steel', quantity: 40 }
-    ]
+      {
+        id: "m-chr-1",
+        modelCode: "CHR-2026-BLK",
+        name: "Black Ergonomic Mesh Stacking Chair",
+        specification:
+          "Breathable lumbar mesh back, contoured cushioned seat, chrome steel frame",
+        quantity: 20,
+      },
+      {
+        id: "m-chr-2",
+        modelCode: "CHR-2026-WHT",
+        name: "White Conference Sled Chair",
+        specification:
+          "Polypropylene shell, sled-base chrome steel legs, non-marking glides",
+        quantity: 25,
+      },
+      {
+        id: "m-chr-3",
+        modelCode: "CHR-2026-CRM",
+        name: "Cream Stacking Event Chair",
+        specification:
+          "Stackable up to 12 high, padded cream vinyl upholstery, powder-coated steel",
+        quantity: 40,
+      },
+    ],
   },
   {
-    id: 'EQ-005',
-    name: 'Table',
-    category: 'Furniture',
-    description: 'Reinforced laboratory workstations and foldable utility conference tables for exhibits and defenses.',
+    id: "EQ-005",
+    name: "Table",
+    category: "Furniture",
+    description:
+      "Reinforced laboratory workstations and foldable utility conference tables for exhibits and defenses.",
     models: [
-      { id: 'm-tbl-1', modelCode: 'TBL-2026-LAB', name: 'Standard Lab Workstation Table', specification: '150cm x 75cm x 75cm, Chemical-resistant laminate top, dual cable grommets', quantity: 10 },
-      { id: 'm-tbl-2', modelCode: 'TBL-2026-CNF', name: 'Foldable Conference Utility Table', specification: '180cm x 60cm x 74cm, Blow-molded polyethylene top, heavy-duty folding legs', quantity: 6 }
-    ]
+      {
+        id: "m-tbl-1",
+        modelCode: "TBL-2026-LAB",
+        name: "Standard Lab Workstation Table",
+        specification:
+          "150cm x 75cm x 75cm, Chemical-resistant laminate top, dual cable grommets",
+        quantity: 10,
+      },
+      {
+        id: "m-tbl-2",
+        modelCode: "TBL-2026-CNF",
+        name: "Foldable Conference Utility Table",
+        specification:
+          "180cm x 60cm x 74cm, Blow-molded polyethylene top, heavy-duty folding legs",
+        quantity: 6,
+      },
+    ],
   },
   {
-    id: 'EQ-006',
-    name: 'HDMI Cable',
-    category: 'Cables & Power',
-    description: 'High-speed 4K UHD video and audio connection cables across assorted lengths and interface adapters.',
+    id: "EQ-006",
+    name: "HDMI Cable",
+    category: "Cables & Power",
+    description:
+      "High-speed 4K UHD video and audio connection cables across assorted lengths and interface adapters.",
     models: [
-      { id: 'm-hdmi-1', modelCode: 'HDMI-1.5M', name: 'HDMI 1.5m 4K High-Speed Cable', specification: '1.5m, HDMI 2.0 18Gbps, 4K@60Hz HDR, 24K Gold-Plated Connectors, Nylon Braided', quantity: 15 },
-      { id: 'm-hdmi-2', modelCode: 'HDMI-3.0M', name: 'HDMI 3m 4K Extended Reach Cable', specification: '3.0m, HDMI 2.0 4K UHD, Triple-Shielded Oxygen-Free Copper, Molded Strain Relief', quantity: 12 },
-      { id: 'm-hdmi-3', modelCode: 'HDMI-5.0M', name: 'HDMI 5m High-Speed Long-Run Cable', specification: '5.0m, 4K UHD 60Hz, Dual Ferrite Cores for EMI/RFI Noise Suppression', quantity: 8 },
-      { id: 'm-hdmi-4', modelCode: 'HDMI-10M', name: 'HDMI 10m Heavy Duty Reel Cable', specification: '10.0m, Integrated Active Signal Booster Chipset, Heavy-Duty Armored Sheath', quantity: 4 },
-      { id: 'm-hdmi-5', modelCode: 'HDMI-USBC', name: 'Type-C to HDMI 4K Adapter Cable (2m)', specification: '2.0m, USB Type-C (Thunderbolt 3/4) to HDMI Male, 4K@60Hz Plug-and-Play', quantity: 8 }
-    ]
+      {
+        id: "m-hdmi-1",
+        modelCode: "HDMI-1.5M",
+        name: "HDMI 1.5m 4K High-Speed Cable",
+        specification:
+          "1.5m, HDMI 2.0 18Gbps, 4K@60Hz HDR, 24K Gold-Plated Connectors, Nylon Braided",
+        quantity: 15,
+      },
+      {
+        id: "m-hdmi-2",
+        modelCode: "HDMI-3.0M",
+        name: "HDMI 3m 4K Extended Reach Cable",
+        specification:
+          "3.0m, HDMI 2.0 4K UHD, Triple-Shielded Oxygen-Free Copper, Molded Strain Relief",
+        quantity: 12,
+      },
+      {
+        id: "m-hdmi-3",
+        modelCode: "HDMI-5.0M",
+        name: "HDMI 5m High-Speed Long-Run Cable",
+        specification:
+          "5.0m, 4K UHD 60Hz, Dual Ferrite Cores for EMI/RFI Noise Suppression",
+        quantity: 8,
+      },
+      {
+        id: "m-hdmi-4",
+        modelCode: "HDMI-10M",
+        name: "HDMI 10m Heavy Duty Reel Cable",
+        specification:
+          "10.0m, Integrated Active Signal Booster Chipset, Heavy-Duty Armored Sheath",
+        quantity: 4,
+      },
+      {
+        id: "m-hdmi-5",
+        modelCode: "HDMI-USBC",
+        name: "Type-C to HDMI 4K Adapter Cable (2m)",
+        specification:
+          "2.0m, USB Type-C (Thunderbolt 3/4) to HDMI Male, 4K@60Hz Plug-and-Play",
+        quantity: 8,
+      },
+    ],
   },
   {
-    id: 'EQ-007',
-    name: 'Extension Cord',
-    category: 'Cables & Power',
-    description: 'Heavy-duty grounded multi-gang power reels and surge protectors for defense setups and exhibits.',
+    id: "EQ-007",
+    name: "Extension Cord",
+    category: "Cables & Power",
+    description:
+      "Heavy-duty grounded multi-gang power reels and surge protectors for defense setups and exhibits.",
     models: [
-      { id: 'm-ext-1', modelCode: 'EXT-3G', name: '3-Gang 3m Universal Extension Strip', specification: '3 Universal Grounded Outlets, 3-Meter Cord, 10A / 2500W Max, Individual Safety Switches', quantity: 14 },
-      { id: 'm-ext-2', modelCode: 'EXT-4G', name: '4-Gang 5m Heavy Duty Wheel Reel', specification: '4 Universal Sockets, 5-Meter Heavy-Gauge Cord, Resettable Thermal Breaker', quantity: 8 },
-      { id: 'm-ext-3', modelCode: 'EXT-6G', name: '6-Gang Surge Protector Power Strip', specification: '6 Outlets + 2 USB Ports, 1050 Joules Surge Protection, Overload Switch, 3m Cable', quantity: 6 }
-    ]
+      {
+        id: "m-ext-1",
+        modelCode: "EXT-3G",
+        name: "3-Gang 3m Universal Extension Strip",
+        specification:
+          "3 Universal Grounded Outlets, 3-Meter Cord, 10A / 2500W Max, Individual Safety Switches",
+        quantity: 14,
+      },
+      {
+        id: "m-ext-2",
+        modelCode: "EXT-4G",
+        name: "4-Gang 5m Heavy Duty Wheel Reel",
+        specification:
+          "4 Universal Sockets, 5-Meter Heavy-Gauge Cord, Resettable Thermal Breaker",
+        quantity: 8,
+      },
+      {
+        id: "m-ext-3",
+        modelCode: "EXT-6G",
+        name: "6-Gang Surge Protector Power Strip",
+        specification:
+          "6 Outlets + 2 USB Ports, 1050 Joules Surge Protection, Overload Switch, 3m Cable",
+        quantity: 6,
+      },
+    ],
   },
   {
-    id: 'EQ-008',
-    name: 'Electric Fan',
-    category: 'Furniture',
-    description: 'High-velocity multi-speed oscillating floor, wall, and circulator fans for event climate control.',
+    id: "EQ-008",
+    name: "Electric Fan",
+    category: "Furniture",
+    description:
+      "High-velocity multi-speed oscillating floor, wall, and circulator fans for event climate control.",
     models: [
-      { id: 'm-ef-1', modelCode: 'EF-IND', name: 'Industrial Stand Fan 18"', specification: '18-inch Precision Aluminum Blades, 3-Speed Rotary Control, 90° Wide Oscillation', quantity: 10 },
-      { id: 'm-ef-2', modelCode: 'EF-WAL', name: 'Wall-Mounted Oscillating Fan 16"', specification: '16-inch Aerodynamic Blades, Dual Pull-String Speed & Oscillation Control', quantity: 5 },
-      { id: 'm-ef-3', modelCode: 'EF-DSK', name: 'Desk Turbo Air Circulator 12"', specification: '12-inch Deep-Pitch Grill, 3-Speed Quiet Induction Motor, 90° Vertical Tilt Head', quantity: 7 }
-    ]
-  }
+      {
+        id: "m-ef-1",
+        modelCode: "EF-IND",
+        name: 'Industrial Stand Fan 18"',
+        specification:
+          "18-inch Precision Aluminum Blades, 3-Speed Rotary Control, 90° Wide Oscillation",
+        quantity: 10,
+      },
+      {
+        id: "m-ef-2",
+        modelCode: "EF-WAL",
+        name: 'Wall-Mounted Oscillating Fan 16"',
+        specification:
+          "16-inch Aerodynamic Blades, Dual Pull-String Speed & Oscillation Control",
+        quantity: 5,
+      },
+      {
+        id: "m-ef-3",
+        modelCode: "EF-DSK",
+        name: 'Desk Turbo Air Circulator 12"',
+        specification:
+          "12-inch Deep-Pitch Grill, 3-Speed Quiet Induction Motor, 90° Vertical Tilt Head",
+        quantity: 7,
+      },
+    ],
+  },
 ];
 
 export default function EditCatalog() {
@@ -329,19 +601,20 @@ export default function EditCatalog() {
   const [equipments, setEquipments] = useState([]);
 
   // Active top tab: 'resources' | 'equipment'
-  const [activeCatalogTab, setActiveCatalogTab] = useState('resources');
+  const [activeCatalogTab, setActiveCatalogTab] = useState("resources");
 
   // Resources Filter & Search states
-  const [selectedCourse, setSelectedCourse] = useState('All Courses');
-  const [selectedYear, setSelectedYear] = useState('All Years (2022-2026)');
-  const [selectedCategory, setSelectedCategory] = useState('All Categories');
-  const [sortOption, setSortOption] = useState('Title: A to Z');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCourse, setSelectedCourse] = useState("All Courses");
+  const [selectedYear, setSelectedYear] = useState("All Years (2022-2026)");
+  const [selectedCategory, setSelectedCategory] = useState("All Categories");
+  const [sortOption, setSortOption] = useState("Title: A to Z");
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Equipments Filter & Search states
-  const [equipmentSearchQuery, setEquipmentSearchQuery] = useState('');
-  const [selectedEquipmentCategory, setSelectedEquipmentCategory] = useState('All');
-  const [availabilitySaving, setAvailabilitySaving] = useState('');
+  const [equipmentSearchQuery, setEquipmentSearchQuery] = useState("");
+  const [selectedEquipmentCategory, setSelectedEquipmentCategory] =
+    useState("All");
+  const [availabilitySaving, setAvailabilitySaving] = useState("");
 
   // Modals state for Resources
   const [editingResource, setEditingResource] = useState(null);
@@ -350,7 +623,8 @@ export default function EditCatalog() {
 
   // Modals state for Equipments
   const [editingEquipment, setEditingEquipment] = useState(null);
-  const [isEditEquipmentModalOpen, setIsEditEquipmentModalOpen] = useState(false);
+  const [isEditEquipmentModalOpen, setIsEditEquipmentModalOpen] =
+    useState(false);
   const [isAddEquipmentModalOpen, setIsAddEquipmentModalOpen] = useState(false);
 
   const loadCatalog = async () => {
@@ -372,7 +646,6 @@ export default function EditCatalog() {
       if (sequence !== loadSequence.current) return;
       setResources(resourceResponse.data.data || []);
       setEquipments(equipmentResponse.data.data || []);
-
     } catch (error) {
       if (sequence === loadSequence.current) notifyError(error.message);
     }
@@ -380,7 +653,9 @@ export default function EditCatalog() {
 
   // The loader owns the catalog refresh lifecycle for the active filters.
   // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
-  useEffect(() => { loadCatalog(); }, [
+  useEffect(() => {
+    loadCatalog();
+  }, [
     searchQuery,
     selectedCourse,
     selectedYear,
@@ -394,28 +669,27 @@ export default function EditCatalog() {
   const filteredResources = resources;
 
   const isResourceFilterModified =
-    searchQuery.trim() !== '' ||
-    selectedCourse !== 'All Courses' ||
-    selectedYear !== 'All Years (2022-2026)' ||
-    selectedCategory !== 'All Categories';
+    searchQuery.trim() !== "" ||
+    selectedCourse !== "All Courses" ||
+    selectedYear !== "All Years (2022-2026)" ||
+    selectedCategory !== "All Categories";
 
   const handleResetResourceFilters = () => {
-    setSelectedCourse('All Courses');
-    setSelectedYear('All Years (2022-2026)');
-    setSelectedCategory('All Categories');
-    setSortOption('Title: A to Z');
-    setSearchQuery('');
+    setSelectedCourse("All Courses");
+    setSelectedYear("All Years (2022-2026)");
+    setSelectedCategory("All Categories");
+    setSortOption("Title: A to Z");
+    setSearchQuery("");
   };
 
   const filteredEquipments = equipments;
 
   const isEquipmentFilterModified =
-    equipmentSearchQuery.trim() !== '' ||
-    selectedEquipmentCategory !== 'All';
+    equipmentSearchQuery.trim() !== "" || selectedEquipmentCategory !== "All";
 
   const handleResetEquipmentFilters = () => {
-    setEquipmentSearchQuery('');
-    setSelectedEquipmentCategory('All');
+    setEquipmentSearchQuery("");
+    setSelectedEquipmentCategory("All");
   };
 
   /* ──────────────────────────────────────────────────────────
@@ -441,13 +715,17 @@ export default function EditCatalog() {
     const itemToDelete = resources.find((r) => r.id === resourceId);
     await deleteCatalogResource(resourceId);
     await loadCatalog();
-    notifySuccess(`Removed "${itemToDelete?.title || resourceId}" from catalog.`);
+    notifySuccess(
+      `Removed "${itemToDelete?.title || resourceId}" from catalog.`,
+    );
   };
 
   const handleAddResource = async (newItem) => {
     const response = await createCatalogResource(newItem);
     await loadCatalog();
-    notifySuccess(`Added "${response.data.data?.title || newItem.title}" to catalog.`);
+    notifySuccess(
+      `Added "${response.data.data?.title || newItem.title}" to catalog.`,
+    );
   };
 
   const handleToggleResourceAvailability = async (item) => {
@@ -456,11 +734,13 @@ export default function EditCatalog() {
     try {
       await updateResourceAvailability(item.id, !item.isAvailable);
       await loadCatalog();
-      notifySuccess(`${item.title} is now ${item.isAvailable ? 'unavailable' : 'available'}.`);
+      notifySuccess(
+        `${item.title} is now ${item.isAvailable ? "unavailable" : "available"}.`,
+      );
     } catch (error) {
       notifyError(error.message);
     } finally {
-      setAvailabilitySaving('');
+      setAvailabilitySaving("");
     }
   };
 
@@ -488,7 +768,9 @@ export default function EditCatalog() {
     const itemToDelete = equipments.find((e) => e.id === equipmentId);
     await deleteCatalogEquipment(itemToDelete?.name || equipmentId);
     await loadCatalog();
-    notifySuccess(`Removed "${itemToDelete?.name || equipmentId}" from catalog.`);
+    notifySuccess(
+      `Removed "${itemToDelete?.name || equipmentId}" from catalog.`,
+    );
   };
 
   const handleAddEquipment = async (newItem) => {
@@ -504,12 +786,14 @@ export default function EditCatalog() {
     try {
       const response = await updateEquipmentAvailability(model.id, available);
       await loadCatalog();
-      notifySuccess(`${model.name || model.modelCode} is now ${available ? 'available' : 'unavailable'}.`);
+      notifySuccess(
+        `${model.name || model.modelCode} is now ${available ? "available" : "unavailable"}.`,
+      );
       return response;
     } catch (error) {
       notifyError(error.message);
     } finally {
-      setAvailabilitySaving('');
+      setAvailabilitySaving("");
     }
   };
 
@@ -532,11 +816,10 @@ export default function EditCatalog() {
         <div className="bg-white rounded-2xl border border-[#d3d3d3] p-6 shadow-sm mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           {/* Left Section */}
           <div>
-            <h1 className="text-2xl font-bold text-[#222222]">
-              Edit Catalog
-            </h1>
+            <h1 className="text-2xl font-bold text-[#222222]">Edit Catalog</h1>
             <p className="text-sm text-[#666666] mt-0.5">
-              Manage learning resources, equipment categories, models, and inventory quantities.
+              Manage learning resources, equipment categories, models, and
+              inventory quantities.
             </p>
           </div>
 
@@ -545,11 +828,11 @@ export default function EditCatalog() {
             {/* Resources Tab */}
             <button
               type="button"
-              onClick={() => setActiveCatalogTab('resources')}
+              onClick={() => setActiveCatalogTab("resources")}
               className={
-                activeCatalogTab === 'resources'
-                  ? 'bg-[#550000] text-white font-semibold px-4 py-2 rounded-full text-xs sm:text-sm flex items-center gap-2 shadow-sm cursor-pointer transition-all'
-                  : 'text-[#666666] hover:text-[#222222] px-4 py-2 rounded-full text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer'
+                activeCatalogTab === "resources"
+                  ? "bg-[#550000] text-white font-semibold px-4 py-2 rounded-full text-xs sm:text-sm flex items-center gap-2 shadow-sm cursor-pointer transition-all"
+                  : "text-[#666666] hover:text-[#222222] px-4 py-2 rounded-full text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer"
               }
               aria-label="View Resources Catalog"
             >
@@ -570,9 +853,9 @@ export default function EditCatalog() {
               <span>Resources</span>
               <span
                 className={
-                  activeCatalogTab === 'resources'
-                    ? 'bg-white/20 text-white rounded-full px-2 py-0.5 text-xs font-bold'
-                    : 'bg-[#d3d3d3] text-[#555555] rounded-full px-2 py-0.5 text-xs font-bold'
+                  activeCatalogTab === "resources"
+                    ? "bg-white/20 text-white rounded-full px-2 py-0.5 text-xs font-bold"
+                    : "bg-[#d3d3d3] text-[#555555] rounded-full px-2 py-0.5 text-xs font-bold"
                 }
               >
                 {resources.length}
@@ -582,11 +865,11 @@ export default function EditCatalog() {
             {/* Equipments Tab */}
             <button
               type="button"
-              onClick={() => setActiveCatalogTab('equipment')}
+              onClick={() => setActiveCatalogTab("equipment")}
               className={
-                activeCatalogTab === 'equipment'
-                  ? 'bg-[#550000] text-white font-semibold px-4 py-2 rounded-full text-xs sm:text-sm flex items-center gap-2 shadow-sm cursor-pointer transition-all'
-                  : 'text-[#666666] hover:text-[#222222] px-4 py-2 rounded-full text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer'
+                activeCatalogTab === "equipment"
+                  ? "bg-[#550000] text-white font-semibold px-4 py-2 rounded-full text-xs sm:text-sm flex items-center gap-2 shadow-sm cursor-pointer transition-all"
+                  : "text-[#666666] hover:text-[#222222] px-4 py-2 rounded-full text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer"
               }
               aria-label="View Equipment Catalog"
             >
@@ -608,9 +891,9 @@ export default function EditCatalog() {
               <span>Equipments</span>
               <span
                 className={
-                  activeCatalogTab === 'equipment'
-                    ? 'bg-white/20 text-white rounded-full px-2 py-0.5 text-xs font-bold'
-                    : 'bg-[#d3d3d3] text-[#555555] rounded-full px-2 py-0.5 text-xs font-bold'
+                  activeCatalogTab === "equipment"
+                    ? "bg-white/20 text-white rounded-full px-2 py-0.5 text-xs font-bold"
+                    : "bg-[#d3d3d3] text-[#555555] rounded-full px-2 py-0.5 text-xs font-bold"
                 }
               >
                 {equipments.length}
@@ -622,7 +905,7 @@ export default function EditCatalog() {
         {/* ══════════════════════════════════════════
             B. TAB CONTENT
         ══════════════════════════════════════════ */}
-        {activeCatalogTab === 'equipment' ? (
+        {activeCatalogTab === "equipment" ? (
           /* ══════════════════════════════════════════
               EQUIPMENTS TAB VIEW (4x4 Pod Grid)
           ══════════════════════════════════════════ */
@@ -630,18 +913,22 @@ export default function EditCatalog() {
             {/* 1. Search & Clear Filter Toolbar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
               <div className="flex flex-wrap items-center gap-2">
-                {['All', 'Audio / Visual', 'Furniture', 'Cable & Power'].map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setSelectedEquipmentCategory(cat)}
-                    className={selectedEquipmentCategory === cat
-                      ? 'bg-[#550000] text-white px-3.5 py-1.5 rounded-full text-xs font-semibold shadow-xs transition-all cursor-pointer'
-                      : 'bg-white text-[#666666] hover:text-[#222222] border border-[#d3d3d3] hover:border-[#a12f2f] px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer'}
-                  >
-                    {cat}
-                  </button>
-                ))}
+                {["All", "Audio / Visual", "Furniture", "Cable & Power"].map(
+                  (cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedEquipmentCategory(cat)}
+                      className={
+                        selectedEquipmentCategory === cat
+                          ? "bg-[#550000] text-white px-3.5 py-1.5 rounded-full text-xs font-semibold shadow-xs transition-all cursor-pointer"
+                          : "bg-white text-[#666666] hover:text-[#222222] border border-[#d3d3d3] hover:border-[#a12f2f] px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer"
+                      }
+                    >
+                      {cat}
+                    </button>
+                  ),
+                )}
               </div>
 
               {/* Search Bar & Clear Filter Button Group */}
@@ -706,7 +993,10 @@ export default function EditCatalog() {
                   const IconComponent = getEquipmentIcon(item.name);
                   const totalModels = item.models ? item.models.length : 0;
                   const totalUnits = item.models
-                    ? item.models.reduce((sum, m) => sum + (Number(m.quantity) || 0), 0)
+                    ? item.models.reduce(
+                        (sum, m) => sum + (Number(m.quantity) || 0),
+                        0,
+                      )
                     : 0;
 
                   return (
@@ -730,12 +1020,14 @@ export default function EditCatalog() {
                         <div className="flex items-center justify-between gap-2 mb-6">
                           {/* Capsule Pill for Model Count */}
                           <span className="px-3.5 py-1 bg-white border border-[#d3d3d3] rounded-full text-xs font-semibold text-[#222222] shadow-2xs">
-                            {totalModels} {totalModels === 1 ? 'Model' : 'Models'}
+                            {totalModels}{" "}
+                            {totalModels === 1 ? "Model" : "Models"}
                           </span>
 
                           {/* Total Units text on the right */}
                           <span className="text-xs font-medium text-[#444444]">
-                            Total: {totalUnits} {totalUnits === 1 ? 'Unit' : 'Units'}
+                            Total: {totalUnits}{" "}
+                            {totalUnits === 1 ? "Unit" : "Units"}
                           </span>
                         </div>
                       </div>
@@ -775,7 +1067,8 @@ export default function EditCatalog() {
                   No equipment items match the current search criteria.
                 </h3>
                 <p className="text-xs text-[#666666] mt-1 max-w-sm mx-auto">
-                  Try adjusting your search terms or clearing active filters to display items.
+                  Try adjusting your search terms or clearing active filters to
+                  display items.
                 </p>
                 <button
                   type="button"
@@ -798,7 +1091,10 @@ export default function EditCatalog() {
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 {/* Course Dropdown */}
                 <div className="flex items-center gap-1.5">
-                  <label htmlFor="filter-course" className="text-xs font-semibold text-[#444444]">
+                  <label
+                    htmlFor="filter-course"
+                    className="text-xs font-semibold text-[#444444]"
+                  >
                     Course:
                   </label>
                   <select
@@ -816,7 +1112,10 @@ export default function EditCatalog() {
 
                 {/* Year Dropdown */}
                 <div className="flex items-center gap-1.5">
-                  <label htmlFor="filter-year" className="text-xs font-semibold text-[#444444]">
+                  <label
+                    htmlFor="filter-year"
+                    className="text-xs font-semibold text-[#444444]"
+                  >
                     Year:
                   </label>
                   <select
@@ -825,7 +1124,9 @@ export default function EditCatalog() {
                     onChange={(e) => setSelectedYear(e.target.value)}
                     className="border border-[#d3d3d3] rounded-full px-3 py-1.5 text-xs bg-white text-[#222222] focus:outline-none focus:border-[#550000] cursor-pointer"
                   >
-                    <option value="All Years (2022-2026)">All Years (2022-2026)</option>
+                    <option value="All Years (2022-2026)">
+                      All Years (2022-2026)
+                    </option>
                     <option value="2026">2026</option>
                     <option value="2025">2025</option>
                     <option value="2024">2024</option>
@@ -836,7 +1137,10 @@ export default function EditCatalog() {
 
                 {/* Category Dropdown */}
                 <div className="flex items-center gap-1.5">
-                  <label htmlFor="filter-category" className="text-xs font-semibold text-[#444444]">
+                  <label
+                    htmlFor="filter-category"
+                    className="text-xs font-semibold text-[#444444]"
+                  >
                     Category:
                   </label>
                   <select
@@ -846,17 +1150,30 @@ export default function EditCatalog() {
                     className="w-44 max-w-[45vw] truncate border border-[#d3d3d3] rounded-full px-3 py-1.5 text-xs bg-white text-[#222222] focus:outline-none focus:border-[#550000] cursor-pointer"
                   >
                     <option value="All Categories">All Categories</option>
-                    <option value="Artificial Intelligence (AI), Machine Learning & Computer Vision">AI / ML &amp; Vision</option>
-                    <option value="E-Commerce, Point of Sale (POS) & Online Booking/Service Platforms">E-Commerce &amp; POS</option>
-                    <option value="Interactive Media, E-Learning, Game Development & AR/VR">Media, E-Learning &amp; AR/VR</option>
-                    <option value="Internet of Things (IoT), Robotics, Biometrics & Geolocation Systems">IoT &amp; Robotics</option>
-                    <option value="Management Information Systems (MIS) & Organizational Automation">MIS &amp; Automation</option>
+                    <option value="Artificial Intelligence (AI), Machine Learning & Computer Vision">
+                      AI / ML &amp; Vision
+                    </option>
+                    <option value="E-Commerce, Point of Sale (POS) & Online Booking/Service Platforms">
+                      E-Commerce &amp; POS
+                    </option>
+                    <option value="Interactive Media, E-Learning, Game Development & AR/VR">
+                      Media, E-Learning &amp; AR/VR
+                    </option>
+                    <option value="Internet of Things (IoT), Robotics, Biometrics & Geolocation Systems">
+                      IoT &amp; Robotics
+                    </option>
+                    <option value="Management Information Systems (MIS) & Organizational Automation">
+                      MIS &amp; Automation
+                    </option>
                   </select>
                 </div>
 
                 {/* Sort By Dropdown */}
                 <div className="flex items-center gap-1.5">
-                  <label htmlFor="filter-sort" className="text-xs font-semibold text-[#444444]">
+                  <label
+                    htmlFor="filter-sort"
+                    className="text-xs font-semibold text-[#444444]"
+                  >
                     Sort By:
                   </label>
                   <select
@@ -933,12 +1250,24 @@ export default function EditCatalog() {
                 <table className="w-full border-collapse text-left">
                   <thead>
                     <tr className="bg-[#550000] text-white uppercase text-xs font-bold tracking-wider">
-                      <th className="py-3.5 px-4 text-left font-bold w-32">ID</th>
-                      <th className="py-3.5 px-4 text-left font-bold">TITLE & AUTHOR</th>
-                      <th className="py-3.5 px-4 text-center font-bold w-24">YEAR</th>
-                      <th className="py-3.5 px-4 text-center font-bold w-28">COURSE</th>
-                      <th className="py-3.5 px-3 text-center font-bold w-44">CATEGORY</th>
-                      <th className="py-3.5 px-4 text-center font-bold w-36">ACTION</th>
+                      <th className="py-3.5 px-4 text-left font-bold w-32">
+                        ID
+                      </th>
+                      <th className="py-3.5 px-4 text-left font-bold">
+                        TITLE & AUTHOR
+                      </th>
+                      <th className="py-3.5 px-4 text-center font-bold w-24">
+                        YEAR
+                      </th>
+                      <th className="py-3.5 px-4 text-center font-bold w-28">
+                        COURSE
+                      </th>
+                      <th className="py-3.5 px-3 text-center font-bold w-44">
+                        CATEGORY
+                      </th>
+                      <th className="py-3.5 px-4 text-center font-bold w-36">
+                        ACTION
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -948,18 +1277,24 @@ export default function EditCatalog() {
                           key={item.id}
                           item={item}
                           onEdit={handleOpenEditModal}
-                          onToggleAvailability={handleToggleResourceAvailability}
-                          availabilitySaving={availabilitySaving === `resource-${item.id}`}
+                          onToggleAvailability={
+                            handleToggleResourceAvailability
+                          }
+                          availabilitySaving={
+                            availabilitySaving === `resource-${item.id}`
+                          }
                         />
                       ))
                     ) : (
                       <tr>
                         <td colSpan={6} className="py-12 px-4 text-center">
                           <p className="text-sm font-semibold text-[#444444]">
-                            No learning resources match the current filter criteria.
+                            No learning resources match the current filter
+                            criteria.
                           </p>
                           <p className="text-xs text-[#666666] mt-1">
-                            Try adjusting your search terms or clearing active filters.
+                            Try adjusting your search terms or clearing active
+                            filters.
                           </p>
                           <button
                             type="button"
@@ -984,7 +1319,7 @@ export default function EditCatalog() {
         <button
           type="button"
           onClick={() => {
-            if (activeCatalogTab === 'equipment') {
+            if (activeCatalogTab === "equipment") {
               setIsAddEquipmentModalOpen(true);
             } else {
               setIsAddModalOpen(true);
@@ -992,9 +1327,9 @@ export default function EditCatalog() {
           }}
           className="fixed bottom-8 right-8 z-40 bg-[#550000] hover:bg-[#3a0000] text-white px-6 py-3 rounded-full font-bold text-sm shadow-xl flex items-center gap-2 transition-all transform hover:scale-105 active:scale-95 cursor-pointer"
           aria-label={
-            activeCatalogTab === 'equipment'
-              ? 'Add new equipment category'
-              : 'Add new learning resource'
+            activeCatalogTab === "equipment"
+              ? "Add new equipment category"
+              : "Add new learning resource"
           }
         >
           <svg
@@ -1012,7 +1347,7 @@ export default function EditCatalog() {
             <line x1="5" y1="12" x2="19" y2="12" />
           </svg>
           <span>
-            {activeCatalogTab === 'equipment' ? 'Add Equipment' : 'Add Items'}
+            {activeCatalogTab === "equipment" ? "Add Equipment" : "Add Items"}
           </span>
         </button>
 
