@@ -1,6 +1,53 @@
 import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import RequestNavbar from "../../components/RequestNavbar";
+import { getStoredUser } from "../../utils/authSession";
+import { supabase } from "../../config/supabaseClient";
+
+/* ══════════════════════════════════════════════════════════════
+   HELPER UTILITIES
+   ══════════════════════════════════════════════════════════════ */
+
+function getDraft(key) {
+  try {
+    const raw = sessionStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function resolveIsoTimestamp(val, fallbackTime = "") {
+  if (!val) return null;
+  if (val instanceof Date && !isNaN(val.getTime())) return val.toISOString();
+  if (typeof val === "object") {
+    const dStr = val.dateString || val.date || val.startDate || val.endDate;
+    const tStr = val.timeString || val.time || val.startTime || val.endTime || fallbackTime;
+    if (dStr && tStr) {
+      const d = new Date(`${dStr} ${tStr}`);
+      if (!isNaN(d.getTime())) return d.toISOString();
+    }
+    if (dStr) {
+      const d = new Date(dStr);
+      if (!isNaN(d.getTime())) return d.toISOString();
+    }
+    if (val.display) {
+      const d = new Date(val.display.replace(" at ", " "));
+      if (!isNaN(d.getTime())) return d.toISOString();
+    }
+  }
+  if (typeof val === "string") {
+    const direct = new Date(val);
+    if (!isNaN(direct.getTime())) return direct.toISOString();
+    if (fallbackTime) {
+      const combined = new Date(`${val.trim()} ${fallbackTime.trim()}`);
+      if (!isNaN(combined.getTime())) return combined.toISOString();
+    }
+    const cleanDisplay = new Date(val.replace(" at ", " "));
+    if (!isNaN(cleanDisplay.getTime())) return cleanDisplay.toISOString();
+  }
+  return null;
+}
 
 /* ══════════════════════════════════════════════════════════════
    INLINE SVG ICONS
@@ -165,9 +212,19 @@ export default function TermsAndConditions() {
   const location = useLocation();
   const navigate = useNavigate();
 
+  // Read draft sessions for persistence/fallback
+  const verifiedDraft = getDraft("erams_request_verified");
+  const step2Draft = getDraft("erams_request_step2");
+  const step1Draft = getDraft("erams_request_step1");
+
   // 1. Determine item type ('equipment' | 'resource')
   const itemType =
-    location.state?.itemType === "resource" ? "resource" : "equipment";
+    (location.state?.itemType ||
+      verifiedDraft?.itemType ||
+      step2Draft?.itemType ||
+      step1Draft?.itemType) === "resource"
+      ? "resource"
+      : "equipment";
 
   // 2. User Warning Count (fallback to 0)
   const initialWarnings =
@@ -182,7 +239,7 @@ export default function TermsAndConditions() {
       const stored = localStorage.getItem("user_profile");
       if (stored) {
         const parsed = JSON.parse(stored);
-        return parsed.profile || parsed;
+        return parsed.profile || parsed.user || parsed;
       }
     } catch (e) {
       console.warn("Could not read user_profile", e);
@@ -190,11 +247,16 @@ export default function TermsAndConditions() {
     return null;
   });
 
-  const canBorrow = userProfile?.verification_status === "verified";
-
   // 3. Agreement state
   const [isAgreed, setIsAgreed] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // Submission & pop-up modal states
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [showErrorModal, setShowErrorModal] = useState(false);
+  const [submittedReqId, setSubmittedReqId] = useState(null);
+  const [submitError, setSubmitError] = useState(null);
 
   // Modal controlled checkbox states
   const [checkboxes, setCheckboxes] = useState({
@@ -233,13 +295,14 @@ export default function TermsAndConditions() {
   // Close modal on Escape key press
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === "Escape" && isModalOpen) {
-        handleCloseModal();
+      if (e.key === "Escape") {
+        if (isModalOpen) handleCloseModal();
+        if (showErrorModal) setShowErrorModal(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isModalOpen]);
+  }, [isModalOpen, showErrorModal]);
 
   // 4. Navigation Handlers
   const handleBackToStep3 = () => {
@@ -263,13 +326,205 @@ export default function TermsAndConditions() {
     });
   };
 
-  const handleSubmitRequest = () => {
-    if (!isAgreed || !canBorrow) return;
-    console.log("Submit clicked - waiting for backend integration", {
-      itemType,
-      state: location.state,
-      agreedAt: new Date().toISOString(),
-    });
+  const handleSubmitRequest = async () => {
+    if (!isAgreed || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      // 1. Gather all accumulated data sources
+      const vDraft = getDraft("erams_request_verified") || {};
+      const s2Draft = getDraft("erams_request_step2") || {};
+      const s1Draft = getDraft("erams_request_step1") || {};
+
+      const storedUser = getStoredUser();
+      let activeUserId =
+        location.state?.user_id ||
+        location.state?.user?.id ||
+        vDraft?.user_id ||
+        vDraft?.user?.id ||
+        s2Draft?.user_id ||
+        userProfile?.id ||
+        userProfile?.user_id ||
+        storedUser?.id ||
+        null;
+
+      if (!activeUserId) {
+        try {
+          const { data } = await supabase.auth.getUser();
+          if (data?.user?.id) {
+            activeUserId = data.user.id;
+          }
+        } catch (authErr) {
+          console.warn("Could not retrieve user from supabase auth:", authErr);
+        }
+      }
+
+      if (!activeUserId) {
+        throw new Error("User session is missing. Please log in again.");
+      }
+
+      const effectiveFormData =
+        location.state?.formData ||
+        location.state?.formDetails ||
+        vDraft?.formData ||
+        vDraft?.formDetails ||
+        s2Draft?.formData ||
+        s2Draft?.formDetails ||
+        {};
+
+      const rawPurpose = effectiveFormData.rawPurpose || effectiveFormData.purpose || "";
+      const isOthers =
+        rawPurpose === "Others" ||
+        (typeof rawPurpose === "string" && rawPurpose.toLowerCase().startsWith("others"));
+      let finalPurpose = effectiveFormData.purpose;
+      if (isOthers && (effectiveFormData.customPurpose || effectiveFormData.otherPurpose)) {
+        finalPurpose = (effectiveFormData.customPurpose || effectiveFormData.otherPurpose).trim();
+      } else if (effectiveFormData.purpose === "Others") {
+        finalPurpose = (effectiveFormData.customPurpose || effectiveFormData.otherPurpose || "Others").trim();
+      }
+
+      // Schedule resolution
+      const rawStart =
+        effectiveFormData.start_of_use ||
+        effectiveFormData.startSchedule ||
+        effectiveFormData.startDate ||
+        effectiveFormData.schedule?.start;
+      const rawEnd =
+        effectiveFormData.end_of_use ||
+        effectiveFormData.endSchedule ||
+        effectiveFormData.endDate ||
+        effectiveFormData.schedule?.end;
+
+      const resolvedStartIso = resolveIsoTimestamp(rawStart, effectiveFormData.startTime);
+      const resolvedEndIso = resolveIsoTimestamp(rawEnd, effectiveFormData.endTime);
+
+      if (!resolvedStartIso || !resolvedEndIso) {
+        throw new Error("Missing or invalid start/end schedule dates. Please review Step 2.");
+      }
+
+      const resolvedCourse =
+        effectiveFormData.course ||
+        effectiveFormData.section?.course ||
+        userProfile?.course ||
+        storedUser?.course ||
+        null;
+
+      const rawYear =
+        effectiveFormData.year ??
+        effectiveFormData.yearLevel ??
+        effectiveFormData.section?.year ??
+        userProfile?.year ??
+        storedUser?.year ??
+        null;
+
+      const resolvedBlock =
+        effectiveFormData.block ||
+        effectiveFormData.section?.block ||
+        userProfile?.block ||
+        storedUser?.block ||
+        null;
+
+      const rawEquipments =
+        location.state?.selectedEquipments ||
+        vDraft?.selectedEquipments ||
+        s1Draft?.selectedEquipments ||
+        s2Draft?.items?.selectedItems ||
+        [];
+
+      const rawResource =
+        location.state?.selectedResource ||
+        vDraft?.selectedResource ||
+        s1Draft?.selectedResource ||
+        s2Draft?.items?.resource ||
+        null;
+
+      const payload = {
+        user_id: activeUserId,
+        type: itemType,
+        purpose: finalPurpose || "Not specified",
+        subject: itemType === "equipment" ? (effectiveFormData.subject || null) : null,
+        location:
+          itemType === "equipment"
+            ? (effectiveFormData.location || effectiveFormData.roomLocation || null)
+            : null,
+        address:
+          itemType === "resource"
+            ? (effectiveFormData.address || userProfile?.address || storedUser?.address || null)
+            : null,
+        course: resolvedCourse,
+        year: rawYear,
+        block: resolvedBlock,
+        start_of_use: resolvedStartIso,
+        end_of_use: resolvedEndIso,
+        endorsing_professor:
+          itemType === "equipment"
+            ? (effectiveFormData.endorsing_professor ||
+               effectiveFormData.endorsingProfessor ||
+               effectiveFormData.endorsingProf ||
+               null)
+            : null,
+        selectedEquipments:
+          itemType === "equipment"
+            ? rawEquipments.map((item) => ({
+                equipment_id: Number(item.equipment_id),
+                quantity_requested: Number(item.quantity_requested || item.quantity || 1),
+              }))
+            : [],
+        selectedResource:
+          itemType === "resource" && (rawResource?.resource_id || location.state?.selectedResource?.resource_id)
+            ? { resource_id: Number(rawResource?.resource_id || location.state?.selectedResource?.resource_id) }
+            : null,
+      };
+
+      console.log("Submitting request payload to /api/requests:", payload);
+
+      let response;
+      try {
+        response = await fetch("/api/requests", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      } catch {
+        // Fallback to direct backend URL if proxy fails
+        response = await fetch("http://localhost:5000/api/requests", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      }
+
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(data?.error || data?.message || `Request failed with status ${response.status}`);
+      }
+
+      // Success
+      setSubmittedReqId(data?.reqform_id || null);
+
+      // Clear the temporary request draft keys from sessionStorage
+      try {
+        sessionStorage.removeItem("erams_request_step1");
+        sessionStorage.removeItem("erams_request_step2");
+        sessionStorage.removeItem("erams_request_verified");
+      } catch (clearErr) {
+        console.warn("Could not clear request draft keys from sessionStorage:", clearErr);
+      }
+
+      setShowSuccessModal(true);
+    } catch (err) {
+      console.error("Submission error:", err);
+      setSubmitError(
+        err.message ||
+          "We encountered an issue while saving your request to the database. Please check your connection and try again."
+      );
+      setShowErrorModal(true);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -728,28 +983,6 @@ export default function TermsAndConditions() {
             </div>
           </section>
 
-          {/* Verification Status Warning Banner */}
-          {!canBorrow && (
-            <div
-              role="alert"
-              className="w-full mb-4 bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-sm shadow-xs"
-            >
-              <div className="flex items-center gap-2.5">
-                <IconShieldAlert className="w-5 h-5 text-amber-600 shrink-0" />
-                <span>
-                  <strong>Account verification required:</strong> Account verification required to borrow physical equipment. Please verify your ID in Profile.
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate("/user/profile")}
-                className="font-semibold text-xs px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white transition-colors shrink-0 cursor-pointer"
-              >
-                Go to Profile
-              </button>
-            </div>
-          )}
-
           {/* ═══════════════════════════════════════
               5. CENTERED BOTTOM ACTION BUTTONS
               ═══════════════════════════════════════ */}
@@ -768,15 +1001,25 @@ export default function TermsAndConditions() {
             <button
               type="button"
               id="btn-terms-submit"
-              disabled={!isAgreed || !canBorrow}
+              disabled={!isAgreed || isSubmitting}
               onClick={handleSubmitRequest}
               className={`px-8 py-2.5 rounded-xl text-sm font-semibold transition-all select-none ${
-                !isAgreed || !canBorrow
+                !isAgreed || isSubmitting
                   ? "bg-[#d3d3d3] text-[#777777] cursor-not-allowed shadow-none"
                   : "bg-[#550000] hover:bg-[#3a0000] text-white shadow-md hover:shadow-lg active:scale-98 cursor-pointer"
               }`}
             >
-              Submit Request
+              {isSubmitting ? (
+                <span className="inline-flex items-center gap-2">
+                  <svg className="animate-spin w-4 h-4 text-white" viewBox="0 0 24 24" fill="none">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                  </svg>
+                  Submitting...
+                </span>
+              ) : (
+                "Submit Request"
+              )}
             </button>
           </div>
         </main>
@@ -988,6 +1231,135 @@ export default function TermsAndConditions() {
                 }`}
               >
                 I Agree
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════
+          SUCCESS POP-UP MODAL
+          ═══════════════════════════════════════ */}
+      {showSuccessModal && (
+        <div
+          className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-success-title"
+        >
+          <div className="bg-white rounded-2xl border border-[#d3d3d3] shadow-2xl max-w-md w-full p-6 sm:p-8 text-center">
+            {/* Green Check Icon inside Soft Emerald Circle */}
+            <div className="w-14 h-14 bg-emerald-50 border border-emerald-200 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4">
+              <svg
+                className="w-7 h-7"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </div>
+
+            {/* Heading */}
+            <h2
+              id="modal-success-title"
+              className="text-xl font-bold text-[#222222] mb-2"
+            >
+              Request Submitted Successfully!
+            </h2>
+
+            {/* Exact Required Body Text */}
+            <p className="text-xs sm:text-sm text-[#555555] leading-relaxed m-0">
+              Your request has been received and logged under ticket #{submittedReqId || "REF"}. It has been placed in Pending status awaiting admin review. You will be notified once it is ready to claim.
+            </p>
+
+            {/* Action Button: Go to My Requests */}
+            <button
+              type="button"
+              id="btn-go-to-my-requests"
+              onClick={() => {
+                setShowSuccessModal(false);
+                window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+                navigate("/user/requests");
+              }}
+              className="bg-[#550000] hover:bg-[#3a0000] text-white font-semibold px-6 py-2.5 rounded-xl w-full mt-6 transition-all cursor-pointer shadow-sm hover:shadow-md active:scale-98"
+            >
+              Go to My Requests
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════
+          ERROR POP-UP MODAL
+          ═══════════════════════════════════════ */}
+      {showErrorModal && (
+        <div
+          className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-error-title"
+          onClick={() => setShowErrorModal(false)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-[#d3d3d3] shadow-2xl max-w-md w-full p-6 sm:p-8 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Red Warning/Error Icon inside Soft Red Circle */}
+            <div className="w-14 h-14 bg-red-50 border border-red-200 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+              <svg
+                className="w-7 h-7"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+            </div>
+
+            {/* Heading */}
+            <h2
+              id="modal-error-title"
+              className="text-xl font-bold text-[#550000] mb-2"
+            >
+              Submission Failed
+            </h2>
+
+            {/* Body Text */}
+            <p className="text-xs sm:text-sm text-[#555555] leading-relaxed m-0">
+              {submitError || "We encountered an issue while saving your request to the database. Please check your connection and try again."}
+            </p>
+
+            {/* Action Buttons: Close and Retry Again */}
+            <div className="flex items-center justify-center gap-3 mt-6">
+              <button
+                type="button"
+                id="btn-error-close"
+                onClick={() => setShowErrorModal(false)}
+                className="bg-white border border-[#d3d3d3] text-[#444444] hover:bg-[#f7f3f3] font-semibold px-5 py-2.5 rounded-xl cursor-pointer transition-colors"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                id="btn-error-retry"
+                onClick={() => {
+                  setShowErrorModal(false);
+                  handleSubmitRequest();
+                }}
+                className="bg-[#550000] hover:bg-[#3a0000] text-white font-semibold px-6 py-2.5 rounded-xl cursor-pointer transition-all active:scale-98 shadow-sm"
+              >
+                Retry Again
               </button>
             </div>
           </div>

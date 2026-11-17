@@ -64,7 +64,7 @@ export default function AppRoutes() {
 
       {/* ── User Dashboard ── */}
       {/* Canonical: /user/dashboard */}
-      <Route path="/user/dashboard" element={<UserDashboard user={{ name: 'John Doe', role: 'student' }} />} />
+      <Route path="/user/dashboard" element={<UserDashboard />} />
       {/* Convenience alias: /dashboard → /user/dashboard */}
       <Route path="/dashboard" element={<Navigate to="/user/dashboard" replace />} />
 

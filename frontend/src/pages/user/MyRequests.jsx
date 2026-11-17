@@ -1,6 +1,8 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
+import { getStoredUser, fetchLatestUserProfile } from "../../utils/authSession";
+import { supabase } from "../../config/supabaseClient";
 
 /* ══════════════════════════════════════════════════════════════
    INLINE SVG ICONS
@@ -103,178 +105,8 @@ function IconInbox() {
 }
 
 /* ══════════════════════════════════════════════════════════════
-   INITIAL REALISTIC MOCK REQUESTS DATA
-   Section format: sample ex. "BSCS - 2B"
+   FORMATTING & NORMALIZATION HELPERS
    ══════════════════════════════════════════════════════════════ */
-
-const INITIAL_REQUESTS = [
-  {
-    req_id: "REQ-1001",
-    type: "Equipment",
-    equipment_name: "Projector",
-    model_code: "PRJ-2026-A",
-    model_name: "Epson EB-X06 3LCD Multimedia Projector",
-    specification:
-      "3600 Lumens Brightness, XGA (1024x768), 3LCD 3-Chip Technology, 16,000:1 Contrast, HDMI/VGA",
-    quantity: 1,
-    purpose: "Capstone project oral defense and live system demonstration",
-    subject: "CS 413 - Software Engineering",
-    location: "COS Lab 2",
-    endorsing_professor: "Prof. Alex Ramos",
-    section: "BSCS - 4B",
-    start_date: "Oct 24, 2026",
-    start_time: "9:00 AM",
-    end_date: "Oct 24, 2026",
-    end_time: "12:00 PM",
-    status: "Pending",
-  },
-  {
-    req_id: "REQ-1002",
-    type: "Resource",
-    title: "Adaptive Autonomous Drone Navigation for Disaster Surveillance",
-    author: "Gabriel Mendoza, Beatrice Alcantara, Kenneth Sy",
-    course: "BS Computer Science",
-    year: "2026",
-    category: "Artificial Intelligence (AI), Machine Learning & Computer Vision",
-    abstract:
-      "This study proposes an autonomous obstacle-avoidance and path-planning system for unmanned aerial vehicles (UAVs) operating in post-disaster terrains. Incorporating reinforcement learning and edge-accelerated LiDAR processing, the platform achieves robust waypoint navigation under zero-GPS conditions with real-time survivor heat-mapping.",
-    purpose: "Department research symposium and thesis citation reference",
-    subject: "CS 419 - Systems Seminar",
-    location: "Main AVR 2nd Flr",
-    endorsing_professor: "Engr. Maria Santos",
-    section: "BSCS - 4B",
-    start_date: "Oct 25, 2026",
-    start_time: "1:00 PM",
-    end_date: "Oct 25, 2026",
-    end_time: "5:00 PM",
-    status: "Ready to Claim",
-  },
-  {
-    req_id: "REQ-1003",
-    type: "Equipment",
-    equipment_name: "HDMI Cable",
-    model_code: "CBL-HDMI-10M",
-    model_name: "High-Speed HDMI 2.1 Ultra Cable (10m)",
-    specification:
-      "48Gbps Bandwidth, 8K@60Hz / 4K@120Hz, Braided Armor, Gold-plated Connectors",
-    quantity: 2,
-    purpose: "Dual-monitor presentation setup for laboratory examination",
-    subject: "IT 312 - Web Systems",
-    location: "COS Lab 1",
-    endorsing_professor: "Prof. Leo Hernandez",
-    section: "BSIT - 3A",
-    start_date: "Oct 22, 2026",
-    start_time: "10:30 AM",
-    end_date: "Oct 22, 2026",
-    end_time: "1:30 PM",
-    status: "Borrowed",
-  },
-  {
-    req_id: "REQ-1004",
-    type: "Resource",
-    title: "Automated Plant Disease Detection Using Convolutional Neural Networks",
-    author: "Sophia Rodriguez, Ethan Vance, Chloe Mercado",
-    course: "BS Computer Science",
-    year: "2025",
-    category: "Artificial Intelligence (AI), Machine Learning & Computer Vision",
-    abstract:
-      "An automated, deep learning-based diagnostic system for early detection and classification of foliar diseases in agricultural crops utilizing CNN architectures trained on augmented leaf images with 96.8% accuracy.",
-    purpose: "Hands-on algorithmic speed coding test and benchmark reference",
-    subject: "CS 211 - Data Structures",
-    location: "CL-3 Main Bldg",
-    endorsing_professor: "Dr. Roberto Cruz",
-    section: "BSCS - 2B",
-    start_date: "Oct 26, 2026",
-    start_time: "8:00 AM",
-    end_date: "Oct 26, 2026",
-    end_time: "11:00 AM",
-    status: "Pending",
-  },
-  {
-    req_id: "REQ-1005",
-    type: "Equipment",
-    equipment_name: "Smart TV",
-    model_code: "STV-2026-1",
-    model_name: 'Samsung 55" Crystal UHD 4K (CU7000)',
-    specification:
-      "3840x2160 4K UHD, HDR10+, 3x HDMI, 2x USB, Wireless Screen Mirroring & DeX support",
-    quantity: 1,
-    purpose: "Final multimedia display and interactive kiosk testing",
-    subject: "IT 421 - Capstone Project",
-    location: "IT Media Room",
-    endorsing_professor: "Prof. Grace Reyes",
-    section: "BSIT - 4C",
-    start_date: "Oct 20, 2026",
-    start_time: "2:00 PM",
-    end_date: "Oct 20, 2026",
-    end_time: "5:00 PM",
-    status: "Returned",
-  },
-  {
-    req_id: "REQ-1006",
-    type: "Resource",
-    title: "Blockchain-Based Microgrid Renewable Energy Trading System",
-    author: "Christian David, Monica Lopez, Sean Patrick Tan",
-    course: "BS Information Technology",
-    year: "2025",
-    category: "E-Commerce, Point of Sale (POS) & Online Booking/Service Platforms",
-    abstract:
-      "A peer-to-peer renewable energy trading protocol utilizing smart contracts and localized consensus mechanisms enabling solar microgrid owners to auction surplus wattage directly to neighboring facilities.",
-    purpose: "Energy system case analysis and schematic verification (Rescheduled)",
-    subject: "EE 322 - Instrumentation",
-    location: "Bldg 3 Room 304",
-    endorsing_professor: "Engr. Dan Castillo",
-    section: "BSEE - 3B",
-    start_date: "Oct 18, 2026",
-    start_time: "1:00 PM",
-    end_date: "Oct 18, 2026",
-    end_time: "4:00 PM",
-    status: "Cancelled",
-    cancellation_reason:
-      "Rescheduled by the faculty adviser due to department curriculum review and room reassignment.",
-  },
-  {
-    req_id: "REQ-1007",
-    type: "Equipment",
-    equipment_name: "Presentation Clicker",
-    model_code: "CLK-LOGI-R800",
-    model_name: "Logitech Professional Presenter R800",
-    specification:
-      "Green Laser Pointer, LCD Display, 100-ft Wireless Range, Intuitive Slideshow Controls",
-    quantity: 1,
-    purpose: "Neural networks research paper presentation slides",
-    subject: "CS 418 - Machine Learning",
-    location: "COS Room 204",
-    endorsing_professor: "Prof. Alex Ramos",
-    section: "BSCS - 4B",
-    start_date: "Oct 27, 2026",
-    start_time: "3:00 PM",
-    end_date: "Oct 27, 2026",
-    end_time: "6:00 PM",
-    status: "Ready to Claim",
-  },
-  {
-    req_id: "REQ-1008",
-    type: "Resource",
-    title: "Campus IoT Energy Monitoring and Predictive Power Management",
-    author: "Marcus Chen, Andrea Del Rosario, Rafael Gomez",
-    course: "BS Information Technology",
-    year: "2024",
-    category: "Internet of Things (IoT), Robotics, Biometrics & Geolocation Systems",
-    abstract:
-      "Interconnected campus-wide IoT sensor mesh to monitor, analyze, and optimize real-time energy consumption across university facilities with an average 18.4% reduction in electricity usage.",
-    purpose: "Thesis documentation and IoT architecture live reference",
-    subject: "IT 415 - Multimedia Tech",
-    location: "COS Studio Lab",
-    endorsing_professor: "Prof. Grace Reyes",
-    section: "BSIT - 4A",
-    start_date: "Oct 23, 2026",
-    start_time: "8:30 AM",
-    end_date: "Oct 23, 2026",
-    end_time: "12:30 PM",
-    status: "Borrowed",
-  },
-];
 
 /* Helper to get the first sentence for previewing abstract */
 function getShortAbstract(text) {
@@ -287,6 +119,155 @@ function getShortAbstract(text) {
     return text.slice(0, 130) + "...";
   }
   return text;
+}
+
+/* Helper to format ISO datetime to clean date and time strings */
+function formatDateTime(isoString) {
+  if (!isoString) return { date: "—", time: "—" };
+  const d = new Date(isoString);
+  if (isNaN(d.getTime())) return { date: "—", time: "—" };
+
+  const dateStr = d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+
+  const timeStr = d.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+
+  return { date: dateStr, time: timeStr };
+}
+
+/* Helper to format section e.g. "BSCS - 4B" */
+function formatSection(course, year, block) {
+  const parts = [];
+  if (course) parts.push(course);
+  const yearBlock = `${year || ""}${block || ""}`.trim();
+  if (yearBlock) {
+    return parts.length ? `${parts[0]} - ${yearBlock}` : yearBlock;
+  }
+  return parts[0] || "—";
+}
+
+/* Normalizes Supabase request rows into the exact UI shape */
+function normalizeRequests(rows) {
+  if (!Array.isArray(rows)) return [];
+
+  return rows.map((row) => {
+    const isEquipment = (row.type || "").toLowerCase() === "equipment";
+    const type = isEquipment ? "Equipment" : "Resource";
+
+    const startFormatted = formatDateTime(row.start_of_use);
+    const endFormatted = formatDateTime(row.end_of_use);
+
+    let mappedStatus = "Pending";
+    const s = (row.status || "").toLowerCase().trim();
+    if (s === "pending") mappedStatus = "Pending";
+    else if (s === "approved") mappedStatus = "Approved";
+    else if (s === "ready_to_claim" || s === "ready to claim") mappedStatus = "Ready to Claim";
+    else if (s === "claimed") mappedStatus = "Claimed";
+    else if (s === "borrowed") mappedStatus = "Borrowed";
+    else if (s === "returned") mappedStatus = "Returned";
+    else if (s === "completed") mappedStatus = "Completed";
+    else if (s === "cancelled") mappedStatus = "Cancelled";
+    else if (s === "rejected") mappedStatus = "Rejected";
+    else mappedStatus = row.status || "Pending";
+
+    const section = formatSection(row.course, row.year, row.block);
+
+    const req_id = typeof row.reqform_id === "number"
+      ? `REQ-${String(row.reqform_id).padStart(4, "0")}`
+      : (String(row.reqform_id).startsWith("REQ-") ? row.reqform_id : `REQ-${row.reqform_id}`);
+
+    if (isEquipment) {
+      const eqRequests = Array.isArray(row.equipment_request_tbl) ? row.equipment_request_tbl : [];
+      const equipments = eqRequests.map((item) => {
+        const details = item.equipment_list_tbl || {};
+        return {
+          equipment_id: item.equipment_id,
+          equipment_name: details.equipment_name || "Equipment Item",
+          model_code: details.model_code || "—",
+          model_name: details.model_name || details.equipment_name || "—",
+          specification: details.specification || "No specifications provided.",
+          category: details.category || "General",
+          quantity_requested: Number(item.quantity_requested || 1),
+        };
+      });
+
+      const totalQuantity = equipments.reduce((sum, item) => sum + item.quantity_requested, 0);
+      const primaryItem = equipments[0] || {
+        equipment_name: "Equipment",
+        model_code: "—",
+        model_name: "Equipment",
+        specification: "No specifications provided.",
+        quantity_requested: 1,
+      };
+
+      return {
+        raw_id: row.reqform_id,
+        reqform_id: row.reqform_id,
+        req_id,
+        type: "Equipment",
+        equipments,
+        equipment_name: primaryItem.equipment_name,
+        model_code: primaryItem.model_code,
+        model_name: primaryItem.model_name,
+        specification: primaryItem.specification,
+        quantity: totalQuantity,
+        purpose: row.purpose || "—",
+        subject: row.subject || "—",
+        location: row.location || "—",
+        endorsing_professor: row.endorsing_professor || "—",
+        section,
+        start_date: startFormatted.date,
+        start_time: startFormatted.time,
+        end_date: endFormatted.date,
+        end_time: endFormatted.time,
+        status: mappedStatus,
+        cancellation_reason: row.cancellation_reason || null,
+        rejection_reason: row.rejection_reason || null,
+        created_at: row.created_at,
+      };
+    } else {
+      const resRequest = Array.isArray(row.resource_request_tbl) && row.resource_request_tbl.length > 0
+        ? row.resource_request_tbl[0]
+        : null;
+      const resDetails = resRequest?.resource_list_tbl || {};
+
+      return {
+        raw_id: row.reqform_id,
+        reqform_id: row.reqform_id,
+        req_id,
+        type: "Resource",
+        title: resDetails.title || "Learning Resource",
+        author: resDetails.authors || resDetails.author || "—",
+        course: resDetails.course || row.course || "—",
+        year: resDetails.year ? String(resDetails.year) : "—",
+        category: resDetails.category || "General",
+        abstract: resDetails.abstract || "No abstract available.",
+        resource_code: resDetails.resource_code || "—",
+        quantity: 1,
+        purpose: row.purpose || "—",
+        subject: row.subject || "—",
+        location: row.address || row.location || "—",
+        address: row.address || row.location || "—",
+        endorsing_professor: row.endorsing_professor || "N/A",
+        section,
+        start_date: startFormatted.date,
+        start_time: startFormatted.time,
+        end_date: endFormatted.date,
+        end_time: endFormatted.time,
+        status: mappedStatus,
+        cancellation_reason: row.cancellation_reason || null,
+        rejection_reason: row.rejection_reason || null,
+        created_at: row.created_at,
+      };
+    }
+  });
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -309,42 +290,58 @@ function TypeBadge({ type }) {
 }
 
 function StatusBadge({ status }) {
-  switch (status) {
-    case "Pending":
+  const norm = (status || "").toLowerCase().trim();
+  switch (norm) {
+    case "pending":
       return (
         <span className="inline-flex items-center gap-1.5 bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap">
           <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
           Pending
         </span>
       );
-    case "Ready to Claim":
+    case "ready to claim":
+    case "ready_to_claim":
       return (
         <span className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
           Ready to Claim
         </span>
       );
-    case "Borrowed":
+    case "approved":
+      return (
+        <span className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+          Approved
+        </span>
+      );
+    case "borrowed":
+    case "claimed":
       return (
         <span className="inline-flex items-center gap-1.5 bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap">
           <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-          Borrowed
+          {norm === "borrowed" ? "Borrowed" : "Claimed"}
         </span>
       );
-    case "Returned":
-    case "Completed":
+    case "returned":
+    case "completed":
       return (
         <span className="inline-flex items-center gap-1.5 bg-gray-100 text-gray-700 border border-gray-200 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap">
           <span className="w-1.5 h-1.5 rounded-full bg-gray-500" />
           Returned
         </span>
       );
-    case "Cancelled":
-    case "Rejected":
+    case "cancelled":
       return (
         <span className="inline-flex items-center gap-1.5 bg-red-50 text-red-700 border border-red-200 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap">
           <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
           Cancelled
+        </span>
+      );
+    case "rejected":
+      return (
+        <span className="inline-flex items-center gap-1.5 bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap">
+          <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+          Rejected
         </span>
       );
     default:
@@ -363,8 +360,11 @@ function StatusBadge({ status }) {
 export default function MyRequests() {
   const navigate = useNavigate();
 
-  // Requests state
-  const [requests, setRequests] = useState(INITIAL_REQUESTS);
+  // Requests state - initialized empty, filled via live API
+  const [requests, setRequests] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [currentUserId, setCurrentUserId] = useState(null);
+  const [isCancelling, setIsCancelling] = useState(false);
 
   // Filter and search states
   const [selectedType, setSelectedType] = useState("All Types");
@@ -375,6 +375,86 @@ export default function MyRequests() {
   const [activeModalRequest, setActiveModalRequest] = useState(null);
   const [isAbstractExpanded, setIsAbstractExpanded] = useState(false);
   const [alertNotification, setAlertNotification] = useState(null);
+
+  // Fetch requests for user
+  const fetchUserRequests = useCallback(async (userId) => {
+    if (!userId) {
+      setIsLoading(false);
+      return;
+    }
+    setIsLoading(true);
+    try {
+      let res;
+      try {
+        res = await fetch(`/api/requests/user/${encodeURIComponent(userId)}`);
+      } catch {
+        res = await fetch(`http://localhost:5000/api/requests/user/${encodeURIComponent(userId)}`);
+      }
+
+      if (!res.ok) {
+        res = await fetch(`http://localhost:5000/api/requests/user/${encodeURIComponent(userId)}`);
+      }
+
+      const json = await res.json().catch(() => null);
+
+      if (json && json.success && Array.isArray(json.data)) {
+        setRequests(normalizeRequests(json.data));
+      } else {
+        setRequests([]);
+      }
+    } catch (err) {
+      console.error("Error fetching live requests:", err);
+      setRequests([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  // Fetch active user session on mount and load requests
+  useEffect(() => {
+    let isMounted = true;
+
+    async function initUserAndRequests() {
+      setIsLoading(true);
+      let user = getStoredUser();
+      let uid = user?.id || user?.user_id;
+
+      if (!uid) {
+        try {
+          const { data } = await supabase.auth.getUser();
+          if (data?.user?.id) {
+            uid = data.user.id;
+          }
+        } catch (authErr) {
+          console.warn("Could not retrieve user from Supabase client:", authErr);
+        }
+      }
+
+      if (!uid) {
+        try {
+          const fresh = await fetchLatestUserProfile();
+          uid = fresh?.id || fresh?.user_id;
+        } catch (freshErr) {
+          console.warn("Could not fetch latest user profile:", freshErr);
+        }
+      }
+
+      if (isMounted) {
+        if (uid) {
+          setCurrentUserId(uid);
+          await fetchUserRequests(uid);
+        } else {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    initUserAndRequests();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [fetchUserRequests]);
 
   // Open modal handler with abstract expansion reset
   const handleOpenDetails = (req) => {
@@ -396,26 +476,38 @@ export default function MyRequests() {
         return false;
       }
       // Status filter
-      if (selectedStatus !== "All Statuses" && req.status !== selectedStatus) {
-        return false;
+      if (selectedStatus !== "All Statuses") {
+        const selNorm = selectedStatus.toLowerCase();
+        const reqNorm = (req.status || "").toLowerCase();
+        if (selNorm === "claimed" || selNorm === "borrowed") {
+          if (reqNorm !== "claimed" && reqNorm !== "borrowed") return false;
+        } else if (selNorm !== reqNorm) {
+          return false;
+        }
       }
       // Search query across multiple fields
       if (searchQuery.trim() !== "") {
         const query = searchQuery.toLowerCase().trim();
-        const matchesId = req.req_id.toLowerCase().includes(query);
-        const matchesType = req.type.toLowerCase().includes(query);
+        const matchesId = (req.req_id || "").toLowerCase().includes(query);
+        const matchesType = (req.type || "").toLowerCase().includes(query);
         const matchesItem =
           req.type === "Equipment"
             ? (req.model_name || "").toLowerCase().includes(query) ||
               (req.equipment_name || "").toLowerCase().includes(query) ||
-              (req.model_code || "").toLowerCase().includes(query)
+              (req.model_code || "").toLowerCase().includes(query) ||
+              (req.equipments || []).some(
+                (eq) =>
+                  (eq.model_name || "").toLowerCase().includes(query) ||
+                  (eq.equipment_name || "").toLowerCase().includes(query) ||
+                  (eq.model_code || "").toLowerCase().includes(query)
+              )
             : (req.title || "").toLowerCase().includes(query) ||
               (req.author || "").toLowerCase().includes(query);
-        const matchesSubject = req.subject.toLowerCase().includes(query);
-        const matchesLocation = req.location.toLowerCase().includes(query);
-        const matchesProf = req.endorsing_professor.toLowerCase().includes(query);
-        const matchesSection = req.section.toLowerCase().includes(query);
-        const matchesStatus = req.status.toLowerCase().includes(query);
+        const matchesSubject = (req.subject || "").toLowerCase().includes(query);
+        const matchesLocation = (req.location || "").toLowerCase().includes(query);
+        const matchesProf = (req.endorsing_professor || "").toLowerCase().includes(query);
+        const matchesSection = (req.section || "").toLowerCase().includes(query);
+        const matchesStatus = (req.status || "").toLowerCase().includes(query);
 
         return (
           matchesId ||
@@ -432,33 +524,95 @@ export default function MyRequests() {
     });
   }, [requests, selectedType, selectedStatus, searchQuery]);
 
-  // Cancel pending/active request handler
-  const handleCancelRequest = (reqId) => {
-    setRequests((prev) =>
-      prev.map((r) =>
-        r.req_id === reqId
-          ? {
-              ...r,
-              status: "Cancelled",
-              cancellation_reason: r.cancellation_reason || "Cancelled by the borrower.",
-            }
-          : r
-      )
+  // Cancel pending request handler
+  const handleCancelRequest = async (reqId) => {
+    const targetReq = requests.find(
+      (r) => r.raw_id === reqId || r.reqform_id === reqId || r.req_id === reqId
     );
-    if (activeModalRequest && activeModalRequest.req_id === reqId) {
-      setActiveModalRequest((prev) => ({
-        ...prev,
-        status: "Cancelled",
-        cancellation_reason: prev.cancellation_reason || "Cancelled by the borrower.",
-      }));
+    const targetFormId = targetReq?.raw_id || targetReq?.reqform_id || reqId;
+
+    setIsCancelling(true);
+    try {
+      let res;
+      const body = JSON.stringify({
+        user_id: currentUserId,
+        cancellation_reason: "Cancelled by the borrower.",
+      });
+
+      try {
+        res = await fetch(`/api/requests/${targetFormId}/cancel`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body,
+        });
+      } catch {
+        res = await fetch(`http://localhost:5000/api/requests/${targetFormId}/cancel`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body,
+        });
+      }
+
+      if (!res.ok) {
+        res = await fetch(`http://localhost:5000/api/requests/${targetFormId}/cancel`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body,
+        });
+      }
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        throw new Error(json?.error || "Failed to cancel request.");
+      }
+
+      // Update local state
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.raw_id === targetFormId || r.reqform_id === targetFormId || r.req_id === reqId
+            ? {
+                ...r,
+                status: "Cancelled",
+                cancellation_reason: "Cancelled by the borrower.",
+              }
+            : r
+        )
+      );
+
+      if (
+        activeModalRequest &&
+        (activeModalRequest.raw_id === targetFormId ||
+          activeModalRequest.reqform_id === targetFormId ||
+          activeModalRequest.req_id === reqId)
+      ) {
+        setActiveModalRequest((prev) => ({
+          ...prev,
+          status: "Cancelled",
+          cancellation_reason: "Cancelled by the borrower.",
+        }));
+      }
+
+      const displayId = targetReq?.req_id || `#${targetFormId}`;
+      setAlertNotification({
+        type: "success",
+        message: `Request ${displayId} has been successfully cancelled.`,
+      });
+      setTimeout(() => {
+        setAlertNotification(null);
+      }, 4500);
+    } catch (err) {
+      console.error("Cancellation error:", err);
+      setAlertNotification({
+        type: "error",
+        message: err.message || "Failed to cancel request.",
+      });
+      setTimeout(() => {
+        setAlertNotification(null);
+      }, 4500);
+    } finally {
+      setIsCancelling(false);
     }
-    setAlertNotification({
-      type: "success",
-      message: `Request ${reqId} has been successfully cancelled.`,
-    });
-    setTimeout(() => {
-      setAlertNotification(null);
-    }, 4500);
   };
 
   // Reset filters handler
@@ -517,7 +671,11 @@ export default function MyRequests() {
         {alertNotification && (
           <div
             role="alert"
-            className="flex items-center justify-between px-4 py-3 rounded-xl border bg-emerald-50 border-emerald-200 text-emerald-800 text-sm font-medium transition-all"
+            className={`flex items-center justify-between px-4 py-3 rounded-xl border text-sm font-medium transition-all ${
+              alertNotification.type === "error"
+                ? "bg-red-50 border-red-200 text-red-800"
+                : "bg-emerald-50 border-emerald-200 text-emerald-800"
+            }`}
           >
             <div className="flex items-center gap-2">
               <IconCheck />
@@ -581,9 +739,12 @@ export default function MyRequests() {
               >
                 <option value="All Statuses">All Statuses</option>
                 <option value="Pending">Pending</option>
+                <option value="Approved">Approved</option>
                 <option value="Ready to Claim">Ready to Claim</option>
+                <option value="Claimed">Claimed</option>
                 <option value="Borrowed">Borrowed</option>
                 <option value="Returned">Returned</option>
+                <option value="Rejected">Rejected</option>
                 <option value="Cancelled">Cancelled</option>
               </select>
             </div>
@@ -650,7 +811,19 @@ export default function MyRequests() {
 
               {/* Table Body */}
               <tbody className="divide-y divide-[#f0f0f0]">
-                {filteredRequests.length > 0 ? (
+                {isLoading ? (
+                  /* Loading State */
+                  <tr>
+                    <td colSpan={7} className="px-4 py-12 text-center bg-white">
+                      <div className="flex flex-col items-center justify-center gap-2">
+                        <div className="w-7 h-7 border-3 border-[#550000] border-t-transparent rounded-full animate-spin" />
+                        <p className="text-sm text-[#666666] font-medium m-0">
+                          Loading requests...
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                ) : filteredRequests.length > 0 ? (
                   filteredRequests.map((req) => (
                     <tr
                       key={req.req_id}
@@ -668,7 +841,23 @@ export default function MyRequests() {
 
                       {/* 3. Item: Model name if Equipment, Title if Resource */}
                       <td className="px-4 py-3.5 text-sm font-medium text-[#222222]">
-                        {req.type === "Equipment" ? req.model_name : req.title}
+                        {req.type === "Equipment" ? (
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span>{req.model_name}</span>
+                            {req.equipments && req.equipments.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenDetails(req)}
+                                className="text-xs font-semibold text-[#550000] bg-[#550000]/10 hover:bg-[#550000]/20 px-2 py-0.5 rounded transition-colors cursor-pointer whitespace-nowrap"
+                                title="View all requested items"
+                              >
+                                +{req.equipments.length - 1} more
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          req.title
+                        )}
                       </td>
 
                       {/* 4. Start of Use: DATE & TIME stacked */}
@@ -722,22 +911,35 @@ export default function MyRequests() {
                         <div className="p-3 bg-[#f7f3f3] rounded-full">
                           <IconInbox />
                         </div>
-                        <h3 className="text-base font-bold text-[#222222] m-0">
-                          No requests found
-                        </h3>
-                        <p className="text-sm text-[#666666] max-w-sm m-0">
-                          We couldn't find any requests matching your filters or search query.
-                        </p>
-                        {(selectedType !== "All Types" ||
-                          selectedStatus !== "All Statuses" ||
-                          searchQuery.trim() !== "") && (
-                          <button
-                            type="button"
-                            onClick={handleClearFilters}
-                            className="mt-2 text-xs font-semibold text-[#550000] hover:text-[#3a0000] bg-[#550000]/10 hover:bg-[#550000]/20 px-4 py-2 rounded-lg transition-colors cursor-pointer"
-                          >
-                            Clear All Filters
-                          </button>
+                        {requests.length === 0 ? (
+                          <>
+                            <h3 className="text-base font-bold text-[#222222] m-0">
+                              No Requests Yet
+                            </h3>
+                            <p className="text-sm text-[#666666] max-w-sm m-0">
+                              You haven&apos;t submitted any equipment or learning resource requests yet. Click &apos;+ New Request&apos; above to submit your first request.
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            <h3 className="text-base font-bold text-[#222222] m-0">
+                              No requests found
+                            </h3>
+                            <p className="text-sm text-[#666666] max-w-sm m-0">
+                              We couldn&apos;t find any requests matching your filters or search query.
+                            </p>
+                            {(selectedType !== "All Types" ||
+                              selectedStatus !== "All Statuses" ||
+                              searchQuery.trim() !== "") && (
+                              <button
+                                type="button"
+                                onClick={handleClearFilters}
+                                className="mt-2 text-xs font-semibold text-[#550000] hover:text-[#3a0000] bg-[#550000]/10 hover:bg-[#550000]/20 px-4 py-2 rounded-lg transition-colors cursor-pointer"
+                              >
+                                Clear All Filters
+                              </button>
+                            )}
+                          </>
                         )}
                       </div>
                     </td>
@@ -778,7 +980,7 @@ export default function MyRequests() {
               ---------------------
               - purpose
               - subject
-              - location
+              - location / current address
               - endorsing professor
               - Section (sample ex. BSCS - 2B)
               - start of use
@@ -841,65 +1043,121 @@ export default function MyRequests() {
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-[#550000] uppercase tracking-wider">
-                        Equipment Information
+                        Equipment Information {activeModalRequest.equipments?.length > 1 ? `(${activeModalRequest.equipments.length} Items)` : ""}
                       </span>
                       <span className="text-xs font-semibold text-[#666666] sm:hidden">
                         {activeModalRequest.status}
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-[#fdfbfb] p-4 rounded-xl border border-[#ece8e8]">
-                      {/* Row 1: Equipment Name */}
-                      <div>
-                        <span className="text-xs font-semibold text-[#777777] uppercase tracking-wider block">
-                          Equipment Name
-                        </span>
-                        <span className="font-semibold text-[#222222] block mt-0.5">
-                          {activeModalRequest.equipment_name}
-                        </span>
-                      </div>
+                    {activeModalRequest.equipments && activeModalRequest.equipments.length > 1 ? (
+                      <div className="space-y-3">
+                        {activeModalRequest.equipments.map((eq, idx) => (
+                          <div
+                            key={idx}
+                            className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-[#fdfbfb] p-4 rounded-xl border border-[#ece8e8]"
+                          >
+                            <div>
+                              <span className="text-xs font-semibold text-[#777777] uppercase tracking-wider block">
+                                Equipment Name
+                              </span>
+                              <span className="font-semibold text-[#222222] block mt-0.5">
+                                {eq.equipment_name}
+                              </span>
+                            </div>
 
-                      {/* Row 1: Model Code */}
-                      <div>
-                        <span className="text-xs font-semibold text-[#777777] uppercase tracking-wider block">
-                          Model Code
-                        </span>
-                        <span className="font-semibold text-[#550000] block mt-0.5 text-xs bg-[#550000]/10 px-2 py-0.5 rounded w-fit">
-                          {activeModalRequest.model_code}
-                        </span>
-                      </div>
+                            <div>
+                              <span className="text-xs font-semibold text-[#777777] uppercase tracking-wider block">
+                                Model Code
+                              </span>
+                              <span className="font-semibold text-[#550000] block mt-0.5 text-xs bg-[#550000]/10 px-2 py-0.5 rounded w-fit">
+                                {eq.model_code}
+                              </span>
+                            </div>
 
-                      {/* Row 2: Model Name */}
-                      <div>
-                        <span className="text-xs font-semibold text-[#777777] uppercase tracking-wider block">
-                          Model Name
-                        </span>
-                        <span className="font-semibold text-[#222222] block mt-0.5 text-base">
-                          {activeModalRequest.model_name}
-                        </span>
-                      </div>
+                            <div>
+                              <span className="text-xs font-semibold text-[#777777] uppercase tracking-wider block">
+                                Model Name
+                              </span>
+                              <span className="font-semibold text-[#222222] block mt-0.5 text-base">
+                                {eq.model_name}
+                              </span>
+                            </div>
 
-                      {/* Row 2: Quantity */}
-                      <div>
-                        <span className="text-xs font-semibold text-[#777777] uppercase tracking-wider block">
-                          Quantity
-                        </span>
-                        <span className="font-semibold text-[#222222] block mt-0.5">
-                          {activeModalRequest.quantity} unit
-                          {activeModalRequest.quantity > 1 ? "s" : ""}
-                        </span>
-                      </div>
+                            <div>
+                              <span className="text-xs font-semibold text-[#777777] uppercase tracking-wider block">
+                                Quantity
+                              </span>
+                              <span className="font-semibold text-[#222222] block mt-0.5">
+                                {eq.quantity_requested} unit{eq.quantity_requested > 1 ? "s" : ""}
+                              </span>
+                            </div>
 
-                      {/* Row 3: Specification */}
-                      <div className="sm:col-span-2">
-                        <span className="text-xs font-semibold text-[#777777] uppercase tracking-wider block">
-                          Specification
-                        </span>
-                        <p className="text-xs sm:text-sm text-[#444444] mt-1 m-0 leading-relaxed bg-white p-2.5 rounded-lg border border-[#e5e0e0]">
-                          {activeModalRequest.specification}
-                        </p>
+                            <div className="sm:col-span-2">
+                              <span className="text-xs font-semibold text-[#777777] uppercase tracking-wider block">
+                                Specification
+                              </span>
+                              <p className="text-xs sm:text-sm text-[#444444] mt-1 m-0 leading-relaxed bg-white p-2.5 rounded-lg border border-[#e5e0e0]">
+                                {eq.specification}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                    </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-[#fdfbfb] p-4 rounded-xl border border-[#ece8e8]">
+                        {/* Row 1: Equipment Name */}
+                        <div>
+                          <span className="text-xs font-semibold text-[#777777] uppercase tracking-wider block">
+                            Equipment Name
+                          </span>
+                          <span className="font-semibold text-[#222222] block mt-0.5">
+                            {activeModalRequest.equipment_name}
+                          </span>
+                        </div>
+
+                        {/* Row 1: Model Code */}
+                        <div>
+                          <span className="text-xs font-semibold text-[#777777] uppercase tracking-wider block">
+                            Model Code
+                          </span>
+                          <span className="font-semibold text-[#550000] block mt-0.5 text-xs bg-[#550000]/10 px-2 py-0.5 rounded w-fit">
+                            {activeModalRequest.model_code}
+                          </span>
+                        </div>
+
+                        {/* Row 2: Model Name */}
+                        <div>
+                          <span className="text-xs font-semibold text-[#777777] uppercase tracking-wider block">
+                            Model Name
+                          </span>
+                          <span className="font-semibold text-[#222222] block mt-0.5 text-base">
+                            {activeModalRequest.model_name}
+                          </span>
+                        </div>
+
+                        {/* Row 2: Quantity */}
+                        <div>
+                          <span className="text-xs font-semibold text-[#777777] uppercase tracking-wider block">
+                            Quantity
+                          </span>
+                          <span className="font-semibold text-[#222222] block mt-0.5">
+                            {activeModalRequest.quantity} unit
+                            {activeModalRequest.quantity > 1 ? "s" : ""}
+                          </span>
+                        </div>
+
+                        {/* Row 3: Specification */}
+                        <div className="sm:col-span-2">
+                          <span className="text-xs font-semibold text-[#777777] uppercase tracking-wider block">
+                            Specification
+                          </span>
+                          <p className="text-xs sm:text-sm text-[#444444] mt-1 m-0 leading-relaxed bg-white p-2.5 rounded-lg border border-[#e5e0e0]">
+                            {activeModalRequest.specification}
+                          </p>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* ───────────────────── DIVIDER ───────────────────── */}
@@ -1084,13 +1342,15 @@ export default function MyRequests() {
                               <span>
                                 {getShortAbstract(activeModalRequest.abstract)}
                               </span>{" "}
-                              <button
-                                type="button"
-                                onClick={() => setIsAbstractExpanded(true)}
-                                className="text-[#550000] font-semibold text-xs hover:underline inline-block cursor-pointer ml-1"
-                              >
-                                View More...
-                              </button>
+                              {activeModalRequest.abstract && activeModalRequest.abstract.length > 130 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setIsAbstractExpanded(true)}
+                                  className="text-[#550000] font-semibold text-xs hover:underline inline-block cursor-pointer ml-1"
+                                >
+                                  View More...
+                                </button>
+                              )}
                             </div>
                           )}
                         </div>
@@ -1132,13 +1392,13 @@ export default function MyRequests() {
                       </span>
                     </div>
 
-                    {/* Location */}
+                    {/* Location / Current Address */}
                     <div>
                       <span className="text-xs font-semibold text-[#777777] uppercase tracking-wider block">
-                        Location
+                        Current Address
                       </span>
                       <span className="text-[#222222] font-medium block mt-0.5">
-                        {activeModalRequest.location}
+                        {activeModalRequest.address || activeModalRequest.location}
                       </span>
                     </div>
 
@@ -1193,7 +1453,7 @@ export default function MyRequests() {
                 </>
               )}
 
-              {/* Reason for Cancellation (Only for Cancelled Requests, directly beneath Borrowing & Schedule Details) */}
+              {/* Reason for Cancellation (Only for Cancelled Requests) */}
               {activeModalRequest.status?.toLowerCase() === "cancelled" && (
                 <div>
                   <span className="text-xs font-semibold text-[#666666] uppercase tracking-wider mb-1 block">
@@ -1201,6 +1461,18 @@ export default function MyRequests() {
                   </span>
                   <div className="bg-[#f7f3f3] border border-[#d3d3d3] rounded-xl p-3.5 text-sm text-[#222222] leading-relaxed">
                     {activeModalRequest.cancellation_reason || "No reason specified."}
+                  </div>
+                </div>
+              )}
+
+              {/* Reason for Rejection (Only for Rejected Requests) */}
+              {activeModalRequest.status?.toLowerCase() === "rejected" && (
+                <div>
+                  <span className="text-xs font-semibold text-[#666666] uppercase tracking-wider mb-1 block">
+                    Reason for Rejection
+                  </span>
+                  <div className="bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-sm text-[#222222] leading-relaxed">
+                    {activeModalRequest.rejection_reason || "No reason specified."}
                   </div>
                 </div>
               )}
@@ -1215,11 +1487,12 @@ export default function MyRequests() {
                   <button
                     type="button"
                     id="btn-modal-cancel-request"
-                    onClick={() => handleCancelRequest(activeModalRequest.req_id)}
-                    className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#dc2626] hover:bg-[#b91c1c] active:bg-[#991b1b] transition-all shadow-xs cursor-pointer flex items-center gap-2"
+                    disabled={isCancelling}
+                    onClick={() => handleCancelRequest(activeModalRequest.raw_id || activeModalRequest.reqform_id)}
+                    className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#dc2626] hover:bg-[#b91c1c] active:bg-[#991b1b] transition-all shadow-xs cursor-pointer flex items-center gap-2 disabled:opacity-50"
                     title={`Cancel request ${activeModalRequest.req_id}`}
                   >
-                    Cancel Request
+                    {isCancelling ? "Cancelling..." : "Cancel Request"}
                   </button>
                 ) : (
                   <button

@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import Navbar   from "../../components/Navbar";
 import StatCard from "../../components/StatCard";
+import { getStoredUser, fetchLatestUserProfile } from "../../utils/authSession";
 import "../../css/UserDashboard.css";
 
 /**
@@ -166,9 +167,38 @@ const ACTIONS = [
    MAIN COMPONENT
    ══════════════════════════════════════════════════════════════ */
 export default function UserDashboard({
-  user = { name: "John Doe", role: "student" },
+  user = null,
 }) {
   const navigate = useNavigate();
+
+  const [userProfile, setUserProfile] = useState(() => {
+    const stored = getStoredUser();
+    if (stored) return stored;
+    if (user && user.name !== "John Doe") return user;
+    return null;
+  });
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const stored = getStoredUser();
+    if (stored && isMounted) {
+      setUserProfile(stored);
+    }
+
+    async function loadLatestProfile() {
+      const latest = await fetchLatestUserProfile();
+      if (isMounted && latest) {
+        setUserProfile(latest);
+      }
+    }
+
+    loadLatestProfile();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   /**
    * Availability toggle — "resource" | "equipment"
@@ -181,6 +211,10 @@ export default function UserDashboard({
    * "This Week" is the default selected option.
    */
   const [statFilter, setStatFilter] = useState("week");
+
+  // Extract only the primary first name
+  const rawFirstName = userProfile?.first_name || userProfile?.name || user?.first_name || user?.name || 'User';
+  const primaryFirstName = rawFirstName.trim().split(/\s+/)[0] || 'User';
 
   return (
     <div className="ud-page">
@@ -202,8 +236,8 @@ export default function UserDashboard({
 
           {/* Left: greeting + subtitle */}
           <div className="ud-banner__text">
-            <h1 id="ud-greeting" className="ud-banner__greeting">
-              Hello, {user.name}!
+            <h1 id="ud-greeting" className="ud-banner__greeting text-2xl sm:text-3xl font-bold text-[#550000]">
+              Welcome, {primaryFirstName}!
             </h1>
             <p className="ud-banner__sub">
               Track your active borrowing requests, monitor real-time resource

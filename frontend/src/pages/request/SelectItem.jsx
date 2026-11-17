@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import RequestNavbar from "../../components/RequestNavbar";
 import CategoryDropdown from "../../components/CategoryDropdown";
+import { getStoredUser } from "../../utils/authSession";
 import {
   RESOURCE_CATEGORIES,
   getCategoryBadge,
@@ -342,7 +343,7 @@ const processEquipmentData = (rows) => {
     const maxQty = Number(row.max_quantity) ?? availableQty;
 
     map.get(name).models.push({
-      equipment_id: row.equipment_id,
+      equipment_id: Number(row.equipment_id),
       code: (row.model_code || "").trim(),
       model_code: (row.model_code || "").trim(),
       name: (row.model_name || "").trim(),
@@ -497,8 +498,31 @@ export default function SelectItem() {
   const navigate = useNavigate();
   const location = useLocation();
 
+  // ─── Selection State Persistence (sessionStorage + Router State) ───
+  // 1. Restore Tracked Selection on Mount / Return
+  const savedStep1 = useMemo(() => {
+    if (location.state?.itemType) return location.state;
+    try {
+      const raw = sessionStorage.getItem("erams_request_step1");
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }, [location.state]);
+
+  // Track the logged in user
+  const currentUser = useMemo(() => {
+    return (
+      location.state?.user ||
+      location.state?.currentUser ||
+      savedStep1?.user ||
+      getStoredUser() ||
+      null
+    );
+  }, [location.state, savedStep1]);
+
   // Local state for type selection: null | 'equipment' | 'resource'
-  const [itemType, setItemType] = useState(location.state?.itemType ?? null);
+  const [itemType, setItemType] = useState(() => savedStep1?.itemType ?? null);
 
   // Pre-populate from cache so data renders immediately on mount or type toggle
   const [equipments, setEquipments] = useState(() => cachedEquipments || []);
@@ -511,13 +535,17 @@ export default function SelectItem() {
   const [isBackendOff, setIsBackendOff] = useState(false);
 
   // Equipment configuration state: { [id]: { selected: boolean, model: string, quantity: number } }
-  const [selectedEquipments, setSelectedEquipments] = useState(
-    location.state?.selectedEquipments ?? {}
-  );
+  const [selectedEquipments, setSelectedEquipments] = useState(() => {
+    const raw = savedStep1?.selectedEquipments;
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+      return raw;
+    }
+    return {};
+  });
 
   // Single Resource selection state (strictly 1 resource)
   const [selectedResource, setSelectedResource] = useState(
-    location.state?.selectedResource ?? null
+    () => savedStep1?.selectedResource ?? null
   );
 
   // Modal states
@@ -609,6 +637,13 @@ export default function SelectItem() {
       if (json.success && Array.isArray(json.data)) {
         const mapped = json.data.map((r) => ({
           ...r,
+          resource_id: Number(r.resource_id),
+          resource_code: r.resource_code || "",
+          title: r.title || "",
+          authors: r.authors || "",
+          year: r.year,
+          course: r.course || "",
+          category: r.category || "",
           id: r.resource_code || String(r.resource_id),
           author: r.authors || "",
         }));
@@ -649,6 +684,36 @@ export default function SelectItem() {
       loadEquipments();
     }
   }, [itemType, loadEquipments, loadResources]);
+
+  // Clear opposite selection when itemType switches so stale items from the other category are never mixed
+  useEffect(() => {
+    if (itemType === "equipment") {
+      setSelectedResource(null);
+    } else if (itemType === "resource") {
+      setSelectedEquipments({});
+    }
+  }, [itemType]);
+
+  // 2. Sync Changes to sessionStorage
+  useEffect(() => {
+    const payloadToStore = {
+      user: currentUser,
+      itemType,
+      selectedEquipments: itemType === "equipment" ? selectedEquipments : {},
+      selectedResource: itemType === "resource" ? selectedResource : null,
+      formData: location.state?.formData || savedStep1?.formData,
+      formDetails:
+        location.state?.formDetails ||
+        location.state?.formData ||
+        savedStep1?.formDetails ||
+        savedStep1?.formData,
+    };
+    try {
+      sessionStorage.setItem("erams_request_step1", JSON.stringify(payloadToStore));
+    } catch (err) {
+      console.warn("Failed to sync step 1 state to sessionStorage:", err);
+    }
+  }, [itemType, selectedEquipments, selectedResource, currentUser, location.state, savedStep1]);
 
   // Notification / confirmation feedback
   const [stepNotification, setStepNotification] = useState(null);
@@ -871,20 +936,22 @@ export default function SelectItem() {
     const foundModel =
       pod.models.find(
         (m) =>
-          (m.code && m.code === current?.modelCode) ||
-          (m.name && m.name === current?.modelName) ||
+          (current?.equipment_id && Number(m.equipment_id) === Number(current.equipment_id)) ||
+          (m.code && m.code === (current?.model_code || current?.modelCode)) ||
+          (m.name && m.name === (current?.model_name || current?.modelName)) ||
           (current?.model && current.model.includes(m.code))
       ) || pod.models[0];
 
-    setSelectedModelCode(foundModel?.code || "");
-    const maxLimit = foundModel?.availableUnits || 1;
-    setTempQty(current?.quantity ? Math.min(current.quantity, maxLimit) : 1);
+    setSelectedModelCode(foundModel?.code || foundModel?.model_code || "");
+    const maxLimit = foundModel?.availableUnits || foundModel?.available_quantity || 1;
+    const currentQty = current?.quantity_requested || current?.quantity;
+    setTempQty(currentQty ? Math.min(currentQty, maxLimit) : 1);
   };
 
   // Switch selected model inside modal and cap quantity to new model's max units
   const handleSelectModel = (mod) => {
-    setSelectedModelCode(mod.code);
-    const maxLimit = mod.availableUnits || 1;
+    setSelectedModelCode(mod.code || mod.model_code);
+    const maxLimit = mod.availableUnits || mod.available_quantity || 1;
     setTempQty((prev) => Math.min(Math.max(1, Number(prev) || 1), maxLimit));
   };
 
@@ -892,10 +959,11 @@ export default function SelectItem() {
   const handleSavePod = () => {
     if (!activeModalPod) return;
     const chosenModel =
-      activeModalPod.models.find((m) => m.code === selectedModelCode) ||
-      activeModalPod.models[0];
+      activeModalPod.models.find(
+        (m) => (m.code || m.model_code) === selectedModelCode
+      ) || activeModalPod.models[0];
     if (!chosenModel) return;
-    const maxLimit = chosenModel.availableUnits || 1;
+    const maxLimit = chosenModel.availableUnits || chosenModel.available_quantity || 1;
     const finalQty = Math.min(
       Math.max(1, parseInt(tempQty, 10) || 1),
       maxLimit
@@ -904,13 +972,20 @@ export default function SelectItem() {
       ...prev,
       [activeModalPod.id]: {
         selected: true,
-        equipment_id: chosenModel.equipment_id,
+        equipment_id: Number(chosenModel.equipment_id), // PK from public.equipment_list_tbl
+        equipment_name: activeModalPod.equipment_name || activeModalPod.name,
+        category: activeModalPod.category,
+        model_code: (chosenModel.model_code || chosenModel.code || "").trim(),
+        model_name: (chosenModel.model_name || chosenModel.name || "").trim(),
+        specification: chosenModel.specification || chosenModel.specs || "",
+        quantity_requested: Number(finalQty),             // For equipment_request_tbl.quantity_requested
+        available_quantity: Number(chosenModel.available_quantity ?? chosenModel.availableUnits ?? maxLimit),
         title: activeModalPod.name,
-        model: `${chosenModel.code} : ${chosenModel.name}`,
-        modelCode: chosenModel.code,
-        modelName: chosenModel.name,
-        specs: chosenModel.specs,
-        quantity: finalQty,
+        model: `${(chosenModel.model_code || chosenModel.code || "").trim()} : ${(chosenModel.model_name || chosenModel.name || "").trim()}`,
+        modelCode: (chosenModel.model_code || chosenModel.code || "").trim(),
+        modelName: (chosenModel.model_name || chosenModel.name || "").trim(),
+        specs: chosenModel.specification || chosenModel.specs || "",
+        quantity: Number(finalQty),
         maxQty: maxLimit,
       },
     }));
@@ -930,15 +1005,15 @@ export default function SelectItem() {
 
   // Currently selected model object in active modal
   const selectedModelObj =
-    activeModalPod?.models.find((m) => m.code === selectedModelCode) ||
+    activeModalPod?.models.find((m) => (m.code || m.model_code) === selectedModelCode) ||
     activeModalPod?.models[0];
-  const currentModelMax = selectedModelObj?.availableUnits || 1;
+  const currentModelMax = selectedModelObj?.availableUnits || selectedModelObj?.available_quantity || 1;
 
   // Toggle resource row selection (Strict 1 resource limit)
   const handleSelectResourceRow = (res) => {
     const isCurrent =
       selectedResource &&
-      ((selectedResource.resource_id && res.resource_id && selectedResource.resource_id === res.resource_id) ||
+      ((selectedResource.resource_id && res.resource_id && Number(selectedResource.resource_id) === Number(res.resource_id)) ||
        (selectedResource.resource_code && res.resource_code && selectedResource.resource_code === res.resource_code) ||
        (selectedResource.id && res.id && selectedResource.id === res.id) ||
        (selectedResource.resource_code && res.id && selectedResource.resource_code === res.id) ||
@@ -947,7 +1022,19 @@ export default function SelectItem() {
     if (isCurrent) {
       setSelectedResource(null);
     } else {
-      setSelectedResource(res);
+      setSelectedResource({
+        resource_id: Number(res.resource_id), // PK from public.resource_list_tbl
+        resource_code: res.resource_code,
+        title: res.title,
+        authors: res.authors || res.author || "",
+        year: res.year,
+        course: res.course,
+        category: res.category,
+        abstract: res.abstract || "",
+        is_available: res.is_available,
+        id: res.resource_code || String(res.resource_id),
+        author: res.authors || res.author || "",
+      });
     }
   };
 
@@ -965,14 +1052,26 @@ export default function SelectItem() {
   const handleNext = () => {
     if (!hasItemsChosen || isBackendOff) return;
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    const trackedPayload = {
+      ...location.state,
+      user: currentUser,
+      itemType, // 'equipment' | 'resource'
+      selectedEquipments: itemType === "equipment" ? selectedEquipments : [],
+      selectedResource: itemType === "resource" ? selectedResource : null,
+      formData: location.state?.formData || savedStep1?.formData,
+      formDetails:
+        location.state?.formDetails ||
+        location.state?.formData ||
+        savedStep1?.formDetails ||
+        savedStep1?.formData,
+    };
+    try {
+      sessionStorage.setItem("erams_request_step1", JSON.stringify(trackedPayload));
+    } catch (err) {
+      console.warn("Failed to save step 1 state to sessionStorage:", err);
+    }
     navigate("/request/info", {
-      state: {
-        itemType,
-        selectedEquipments: itemType === "equipment" ? selectedEquipments : undefined,
-        selectedResource: itemType === "resource" ? selectedResource : undefined,
-        formData: location.state?.formData,
-        formDetails: location.state?.formDetails || location.state?.formData,
-      },
+      state: trackedPayload,
     });
   };
 
@@ -1123,11 +1222,13 @@ export default function SelectItem() {
                   tabIndex={0}
                   onClick={() => {
                     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+                    setSelectedEquipments({});
                     setItemType("resource");
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+                      setSelectedEquipments({});
                       setItemType("resource");
                     }
                   }}
@@ -1155,11 +1256,13 @@ export default function SelectItem() {
                   tabIndex={0}
                   onClick={() => {
                     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+                    setSelectedResource(null);
                     setItemType("equipment");
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+                      setSelectedResource(null);
                       setItemType("equipment");
                     }
                   }}

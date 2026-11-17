@@ -237,18 +237,32 @@ export const verifyOtpCode = async (req, res) => {
     }
 
     // Fetch user profile details for frontend session storage
-    const { data: profile } = await supabaseAdmin
+    let { data: profile, error: profileErr } = await supabaseAdmin
       .from('profiles')
-      .select('id, id_number, role, first_name, last_name, college, department, verification_status, rejection_reason')
+      .select('id, role, id_number, first_name, middle_name, last_name, ext_name, email, address, college, department, year, course, block, verification_status, rejection_reason')
       .eq('id', data.user.id)
       .maybeSingle();
+
+    if (!profile && (data.user.email || email)) {
+      const fallbackEmail = data.user.email || email;
+      const { data: emailProfile } = await supabaseAdmin
+        .from('profiles')
+        .select('id, role, id_number, first_name, middle_name, last_name, ext_name, email, address, college, department, year, course, block, verification_status, rejection_reason')
+        .eq('email', fallbackEmail)
+        .maybeSingle();
+      if (emailProfile) {
+        profile = emailProfile;
+      }
+    }
 
     return res.status(200).json({
       success: true,
       message: 'Verification successful',
       session: data.session,
       user: {
-        ...data.user,
+        id: data.user.id,
+        email: data.user.email,
+        ...(profile || {}),
         profile: profile || null,
       },
     });
@@ -324,6 +338,71 @@ export const resendOtp = async (req, res) => {
     return res.status(500).json({
       success: false,
       error: 'Server error resending verification code.',
+    });
+  }
+};
+
+/**
+ * Controller: getMe
+ * GET /api/auth/me/:userId
+ *
+ * Lightweight endpoint that queries public.profiles by user ID or email
+ * so frontend can refresh the user's latest verification_status and profile details.
+ */
+export const getMe = async (req, res) => {
+  try {
+    const rawIdentifier = req.params.userId || req.query.userId || req.query.id || req.query.email;
+
+    if (!rawIdentifier) {
+      return res.status(400).json({
+        success: false,
+        error: 'User ID or email is required.',
+      });
+    }
+
+    const trimmed = rawIdentifier.trim();
+    let query = supabaseAdmin
+      .from('profiles')
+      .select('id, role, id_number, first_name, middle_name, last_name, ext_name, email, address, college, department, year, course, block, verification_status, rejection_reason');
+
+    if (trimmed.includes('@')) {
+      query = query.eq('email', trimmed);
+    } else {
+      query = query.eq('id', trimmed);
+    }
+
+    const { data: profile, error: profileErr } = await query.maybeSingle();
+
+    if (profileErr) {
+      console.error('getMe DB Error:', profileErr);
+      return res.status(500).json({
+        success: false,
+        error: 'Database error fetching profile: ' + profileErr.message,
+      });
+    }
+
+    if (!profile) {
+      return res.status(404).json({
+        success: false,
+        error: 'Profile not found.',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      profile,
+      user: {
+        id: profile.id,
+        email: profile.email,
+        ...profile,
+        profile,
+      },
+    });
+  } catch (err) {
+    console.error('getMe Exception:', err);
+    return res.status(500).json({
+      success: false,
+      error: 'Internal server error fetching user profile.',
     });
   }
 };

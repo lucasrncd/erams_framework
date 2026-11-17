@@ -5,6 +5,7 @@ import {
   loginAndSendOtp,
   verifyOtpCode,
   resendOtp,
+  getMe,
 } from "../controllers/authController.js";
 
 const router = Router();
@@ -33,6 +34,13 @@ router.post("/verify-otp", verifyOtpCode);
  * Dispatches a new 6-digit OTP code to the user.
  */
 router.post("/resend-otp", resendOtp);
+
+/**
+ * GET /api/auth/me/:userId
+ * Refreshes user profile and verification status by ID or Email.
+ */
+router.get("/me/:userId", getMe);
+router.get("/me", getMe);
 
 export default router;
 

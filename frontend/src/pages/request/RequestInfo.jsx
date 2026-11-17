@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import RequestNavbar from "../../components/RequestNavbar";
 import DateTimePickerModal from "../../components/DateTimePickerModal";
+import { getStoredUser, fetchLatestUserProfile } from "../../utils/authSession";
 
 /* ══════════════════════════════════════════════════════════════
    INLINE SVG ICONS
@@ -515,6 +516,67 @@ const YEAR_LEVELS = ["1", "2", "3", "4"];
 const BLOCKS = ["A", "B", "C", "D"];
 
 /**
+ * Normalizes course strings from profiles into canonical standard course names.
+ * BSCS / Computer Science -> "BS Computer Science"
+ * BSIT / Information Technology -> "BS Information Technology"
+ * BSIS / Information Systems -> "BS Information Systems"
+ */
+function normalizeCourse(rawCourse) {
+  if (!rawCourse) return "";
+  const trimmed = String(rawCourse).trim();
+  const lower = trimmed.toLowerCase();
+
+  if (
+    lower === "computer science" ||
+    lower === "bscs" ||
+    lower === "bs cs" ||
+    lower === "bs computer science"
+  ) {
+    return "BS Computer Science";
+  }
+  if (
+    lower === "information technology" ||
+    lower === "bsit" ||
+    lower === "bs it" ||
+    lower === "bs information technology"
+  ) {
+    return "BS Information Technology";
+  }
+  if (
+    lower === "information systems" ||
+    lower === "information system" ||
+    lower === "bsis" ||
+    lower === "bs is" ||
+    lower === "bs information systems" ||
+    lower === "bs information system"
+  ) {
+    return "BS Information Systems";
+  }
+  return trimmed;
+}
+
+/**
+ * Normalizes year values from profiles (e.g., 1, 2, 3, 4, "1st", etc.) to string "1"-"4".
+ */
+function normalizeYear(rawYear) {
+  if (rawYear === null || rawYear === undefined || rawYear === "") return "";
+  const cleaned = String(rawYear).replace(/[^0-9]/g, "");
+  const num = parseInt(cleaned, 10);
+  if (!isNaN(num) && num >= 1 && num <= 4) {
+    return String(num);
+  }
+  return String(rawYear).trim();
+}
+
+/**
+ * Normalizes block values from profiles (e.g., "a", "A", etc.) to uppercase string.
+ */
+function normalizeBlock(rawBlock) {
+  if (!rawBlock) return "";
+  return String(rawBlock).trim().toUpperCase();
+}
+
+/**
  * RequestInfo (Step 2 of the Request Flow)
  * Strictly conforms to the scope rules (Step 2 only).
  */
@@ -522,22 +584,64 @@ export default function RequestInfo() {
   const location = useLocation();
   const navigate = useNavigate();
 
+  // Read sessionStorage step data for persistence across reloads / returns
+  const savedStep1 = useMemo(() => {
+    try {
+      const raw = sessionStorage.getItem("erams_request_step1");
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const savedStep2 = useMemo(() => {
+    try {
+      const raw = sessionStorage.getItem("erams_request_step2");
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }, []);
+
   // Read itemType strictly from previous step (SelectItem), fallback to 'equipment'
   const itemType =
-    location.state?.itemType === "resource" ? "resource" : "equipment";
+    location.state?.itemType ||
+    savedStep2?.itemType ||
+    savedStep1?.itemType ||
+    "equipment";
 
   // Read previous step selection data
   const selectedEquipments =
     location.state?.selectedEquipments ||
     location.state?.items?.selectedItems ||
+    savedStep1?.selectedEquipments ||
+    savedStep1?.items?.selectedItems ||
     {};
   const selectedResource =
     location.state?.selectedResource ||
     location.state?.items?.resource ||
+    savedStep1?.selectedResource ||
+    savedStep1?.items?.resource ||
     null;
 
   // Restore form details if navigating back from Step 3 or returning from Step 1
-  const incomingForm = location.state?.formData || location.state?.formDetails || {};
+  const incomingForm =
+    location.state?.formData ||
+    location.state?.formDetails ||
+    savedStep2?.formData ||
+    savedStep2?.formDetails ||
+    {};
+
+  // Active user session profile
+  const [currentUser, setCurrentUser] = useState(() => getStoredUser());
+  const userHasEditedAddressRef = useRef(
+    Boolean(
+      location.state?.formData?.address ||
+        incomingForm.address ||
+        savedStep2?.formData?.address ||
+        savedStep2?.address
+    )
+  );
 
   // Normalize schedule helper for saved or passed datetime objects
   const normalizeSchedule = (sched) => {
@@ -562,10 +666,18 @@ export default function RequestInfo() {
     location.state?.formData?.rawPurpose ??
     incomingForm.rawPurpose ??
     incomingForm.purpose ??
+    savedStep2?.formData?.purpose ??
+    savedStep2?.purpose ??
     "";
   let initialOtherPurpose =
     location.state?.formData?.otherPurpose ??
+    location.state?.formData?.customPurpose ??
     incomingForm.otherPurpose ??
+    incomingForm.customPurpose ??
+    savedStep2?.formData?.otherPurpose ??
+    savedStep2?.formData?.customPurpose ??
+    savedStep2?.otherPurpose ??
+    savedStep2?.customPurpose ??
     "";
 
   if (initialPurpose && initialPurpose.startsWith("Others")) {
@@ -581,13 +693,20 @@ export default function RequestInfo() {
 
   // Equipment specific fields
   const [subject, setSubject] = useState(
-    location.state?.formData?.subject || incomingForm.subject || ""
+    location.state?.formData?.subject ||
+      incomingForm.subject ||
+      savedStep2?.formData?.subject ||
+      savedStep2?.subject ||
+      ""
   );
   const [roomLocation, setRoomLocation] = useState(
     location.state?.formData?.location ||
       location.state?.formData?.roomLocation ||
       incomingForm.location ||
       incomingForm.roomLocation ||
+      savedStep2?.formData?.location ||
+      savedStep2?.formData?.roomLocation ||
+      savedStep2?.roomLocation ||
       ""
   );
   const [endorsingProf, setEndorsingProf] = useState(
@@ -597,36 +716,118 @@ export default function RequestInfo() {
       incomingForm.endorsing_professor ||
       incomingForm.endorsingProfessor ||
       incomingForm.endorsingProf ||
+      savedStep2?.formData?.endorsingProfessor ||
+      savedStep2?.endorsingProfessor ||
       ""
   );
 
-  // Resource specific fields
-  const [address, setAddress] = useState(
-    location.state?.formData?.address || incomingForm.address || ""
-  );
+  // Resource specific fields: Current Address auto-filled from profiles.address, still editable
+  const [address, setAddress] = useState(() => {
+    const passed =
+      location.state?.formData?.address ||
+      incomingForm.address ||
+      savedStep2?.formData?.address ||
+      savedStep2?.address;
+    if (passed !== undefined && passed !== null && passed !== "") {
+      return passed;
+    }
+    const user = getStoredUser();
+    return user?.address || "";
+  });
 
-  // Common Section Breakdown
-  const [course, setCourse] = useState(
-    location.state?.formData?.course ||
+  // Section Breakdown: Auto-filled from profiles and locked/uneditable for Resource requests
+  const [course, setCourse] = useState(() => {
+    const user = getStoredUser();
+    if (itemType === "resource" && user?.course) {
+      return normalizeCourse(user.course) || COURSES[0];
+    }
+    const incoming =
+      location.state?.formData?.course ||
       location.state?.formData?.section?.course ||
       incomingForm.section?.course ||
       incomingForm.course ||
-      COURSES[0]
-  );
-  const [yearLevel, setYearLevel] = useState(
-    location.state?.formData?.yearLevel ||
+      savedStep2?.formData?.course ||
+      savedStep2?.course;
+    if (incoming) return normalizeCourse(incoming) || COURSES[0];
+    if (user?.course) return normalizeCourse(user.course) || COURSES[0];
+    return COURSES[0];
+  });
+
+  const [yearLevel, setYearLevel] = useState(() => {
+    const user = getStoredUser();
+    if (itemType === "resource" && user?.year !== null && user?.year !== undefined) {
+      return normalizeYear(user.year) || YEAR_LEVELS[0];
+    }
+    const incoming =
+      location.state?.formData?.yearLevel ||
+      location.state?.formData?.year ||
       location.state?.formData?.section?.yearLevel ||
+      location.state?.formData?.section?.year ||
       incomingForm.section?.yearLevel ||
+      incomingForm.section?.year ||
       incomingForm.yearLevel ||
-      YEAR_LEVELS[0]
-  );
-  const [block, setBlock] = useState(
-    location.state?.formData?.block ||
+      incomingForm.year ||
+      savedStep2?.formData?.yearLevel ||
+      savedStep2?.formData?.year ||
+      savedStep2?.yearLevel ||
+      savedStep2?.year;
+    if (incoming !== null && incoming !== undefined && incoming !== "") {
+      return normalizeYear(incoming) || YEAR_LEVELS[0];
+    }
+    if (user?.year !== null && user?.year !== undefined) {
+      return normalizeYear(user.year) || YEAR_LEVELS[0];
+    }
+    return YEAR_LEVELS[0];
+  });
+
+  const [block, setBlock] = useState(() => {
+    const user = getStoredUser();
+    if (itemType === "resource" && user?.block) {
+      return normalizeBlock(user.block) || BLOCKS[0];
+    }
+    const incoming =
+      location.state?.formData?.block ||
       location.state?.formData?.section?.block ||
       incomingForm.section?.block ||
       incomingForm.block ||
-      BLOCKS[0]
-  );
+      savedStep2?.formData?.block ||
+      savedStep2?.block;
+    if (incoming) return normalizeBlock(incoming) || BLOCKS[0];
+    if (user?.block) return normalizeBlock(user.block) || BLOCKS[0];
+    return BLOCKS[0];
+  });
+
+  // Fetch latest user profile on mount to ensure fresh address, course, year, and block
+  useEffect(() => {
+    let isMounted = true;
+    (async () => {
+      try {
+        const latest = await fetchLatestUserProfile();
+        if (isMounted && latest) {
+          setCurrentUser(latest);
+          if (itemType === "resource") {
+            if (latest.course) {
+              setCourse(normalizeCourse(latest.course) || COURSES[0]);
+            }
+            if (latest.year !== null && latest.year !== undefined) {
+              setYearLevel(normalizeYear(latest.year) || YEAR_LEVELS[0]);
+            }
+            if (latest.block) {
+              setBlock(normalizeBlock(latest.block) || BLOCKS[0]);
+            }
+            if (latest.address && !userHasEditedAddressRef.current) {
+              setAddress((prev) => (!prev ? latest.address : prev));
+            }
+          }
+        }
+      } catch (err) {
+        console.warn("Could not fetch latest user profile in RequestInfo:", err);
+      }
+    })();
+    return () => {
+      isMounted = false;
+    };
+  }, [itemType]);
 
   // Date & Time states
   const [startSchedule, setStartSchedule] = useState(() =>
@@ -635,6 +836,8 @@ export default function RequestInfo() {
         location.state?.formData?.startOfUse ||
         location.state?.formData?.schedule?.start ||
         incomingForm.schedule?.start ||
+        savedStep2?.formData?.startSchedule ||
+        savedStep2?.startSchedule ||
         null
     )
   );
@@ -644,9 +847,81 @@ export default function RequestInfo() {
         location.state?.formData?.endOfUse ||
         location.state?.formData?.schedule?.end ||
         incomingForm.schedule?.end ||
+        savedStep2?.formData?.endSchedule ||
+        savedStep2?.endSchedule ||
         null
     )
   );
+
+  // Synchronize form draft changes to sessionStorage
+  useEffect(() => {
+    try {
+      const parsedYear = parseInt(yearLevel, 10);
+      const numericYear = !isNaN(parsedYear) ? parsedYear : yearLevel;
+      const startOfUseStr = startSchedule
+        ? `${startSchedule.dateString || ""} ${startSchedule.timeString || ""}`.trim()
+        : null;
+      const endOfUseStr = endSchedule
+        ? `${endSchedule.dateString || ""} ${endSchedule.timeString || ""}`.trim()
+        : null;
+
+      const draftPayload = {
+        itemType,
+        user_id: currentUser?.id || null,
+        formData: {
+          user_id: currentUser?.id || null,
+          purpose,
+          rawPurpose: purpose,
+          customPurpose: otherPurpose.trim(),
+          otherPurpose: otherPurpose.trim(),
+          subject: subject.trim(),
+          location: roomLocation.trim(),
+          roomLocation: roomLocation.trim(),
+          endorsingProfessor: endorsingProf.trim(),
+          endorsingProf: endorsingProf.trim(),
+          endorsing_professor: endorsingProf.trim(),
+          course,
+          yearLevel,
+          year: numericYear,
+          block,
+          address: address.trim(),
+          start_of_use: startOfUseStr,
+          end_of_use: endOfUseStr,
+          startSchedule,
+          endSchedule,
+          startOfUse: startSchedule,
+          endOfUse: endSchedule,
+          schedule: {
+            start: startSchedule,
+            end: endSchedule,
+          },
+          section: {
+            course,
+            yearLevel,
+            year: numericYear,
+            block,
+          },
+        },
+      };
+      sessionStorage.setItem("erams_request_step2", JSON.stringify(draftPayload));
+    } catch (err) {
+      console.warn("Failed to persist Step 2 data to sessionStorage:", err);
+    }
+  }, [
+    itemType,
+    currentUser,
+    purpose,
+    otherPurpose,
+    subject,
+    roomLocation,
+    endorsingProf,
+    course,
+    yearLevel,
+    block,
+    address,
+    startSchedule,
+    endSchedule,
+  ]);
 
   // Modal control
   const [activeModal, setActiveModal] = useState(null); // 'start' | 'end' | null
@@ -691,9 +966,20 @@ export default function RequestInfo() {
   // Navigate back to Step 1 preserving state
   const handleBack = () => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    const parsedYear = parseInt(yearLevel, 10);
+    const numericYear = !isNaN(parsedYear) ? parsedYear : yearLevel;
+    const startOfUseStr = startSchedule
+      ? `${startSchedule.dateString || ""} ${startSchedule.timeString || ""}`.trim()
+      : null;
+    const endOfUseStr = endSchedule
+      ? `${endSchedule.dateString || ""} ${endSchedule.timeString || ""}`.trim()
+      : null;
+
     const currentFormData = {
+      user_id: currentUser?.id || null,
       purpose,
       rawPurpose: purpose,
+      customPurpose: otherPurpose.trim(),
       otherPurpose,
       subject,
       location: roomLocation,
@@ -703,12 +989,15 @@ export default function RequestInfo() {
       endorsing_professor: endorsingProf,
       course,
       yearLevel,
+      year: numericYear,
       block,
       address,
       startSchedule,
       endSchedule,
       startOfUse: startSchedule,
       endOfUse: endSchedule,
+      start_of_use: startOfUseStr,
+      end_of_use: endOfUseStr,
       schedule: {
         start: startSchedule,
         end: endSchedule,
@@ -716,9 +1005,24 @@ export default function RequestInfo() {
       section: {
         course,
         yearLevel,
+        year: numericYear,
         block,
       },
     };
+
+    try {
+      sessionStorage.setItem(
+        "erams_request_step2",
+        JSON.stringify({
+          itemType,
+          user_id: currentUser?.id || null,
+          formData: currentFormData,
+          formDetails: currentFormData,
+        })
+      );
+    } catch (e) {
+      console.warn("Failed to write step 2 to sessionStorage on back:", e);
+    }
 
     navigate("/request", {
       state: {
@@ -798,9 +1102,20 @@ export default function RequestInfo() {
     }
 
     // Payload assembly
+    const parsedYear = parseInt(yearLevel, 10);
+    const numericYear = !isNaN(parsedYear) ? parsedYear : yearLevel;
+
+    const startOfUseStr = startSchedule
+      ? `${startSchedule.dateString || ""} ${startSchedule.timeString || ""}`.trim()
+      : null;
+    const endOfUseStr = endSchedule
+      ? `${endSchedule.dateString || ""} ${endSchedule.timeString || ""}`.trim()
+      : null;
+
     const payload = {
       step: 2,
       itemType,
+      user_id: currentUser?.id || null,
       items:
         itemType === "equipment"
           ? {
@@ -812,12 +1127,23 @@ export default function RequestInfo() {
               resource: selectedResource,
             },
       formDetails: {
+        user_id: currentUser?.id || null,
         purpose: purpose === "Others" ? `Others: ${otherPurpose.trim()}` : purpose,
+        rawPurpose: purpose,
+        customPurpose: otherPurpose.trim(),
+        otherPurpose: otherPurpose.trim(),
+        course,
+        year: numericYear,
+        yearLevel,
+        block,
         section: {
           course,
           yearLevel,
+          year: numericYear,
           block,
         },
+        start_of_use: startOfUseStr,
+        end_of_use: endOfUseStr,
         schedule: {
           start: {
             date: startSchedule.dateString,
@@ -834,6 +1160,7 @@ export default function RequestInfo() {
           ? {
               subject: subject.trim(),
               location: roomLocation.trim(),
+              roomLocation: roomLocation.trim(),
               endorsingProfessor: endorsingProf.trim(),
               endorsing_professor: endorsingProf.trim(),
             }
@@ -845,8 +1172,10 @@ export default function RequestInfo() {
     };
 
     const currentFormData = {
+      user_id: currentUser?.id || null,
       purpose: purpose === "Others" ? `Others: ${otherPurpose.trim()}` : purpose,
       rawPurpose: purpose,
+      customPurpose: otherPurpose.trim(),
       otherPurpose: otherPurpose.trim(),
       subject: subject.trim(),
       location: roomLocation.trim(),
@@ -856,8 +1185,11 @@ export default function RequestInfo() {
       endorsing_professor: endorsingProf.trim(),
       course,
       yearLevel,
+      year: numericYear,
       block,
       address: address.trim(),
+      start_of_use: startOfUseStr,
+      end_of_use: endOfUseStr,
       startSchedule,
       endSchedule,
       startOfUse: startSchedule,
@@ -869,9 +1201,22 @@ export default function RequestInfo() {
       section: {
         course,
         yearLevel,
+        year: numericYear,
         block,
       },
     };
+
+    try {
+      sessionStorage.setItem(
+        "erams_request_step2",
+        JSON.stringify({
+          ...payload,
+          formData: currentFormData,
+        })
+      );
+    } catch (e) {
+      console.warn("Could not save step 2 data to sessionStorage:", e);
+    }
 
     console.log("=== REQUEST FLOW STEP 2 PAYLOAD ===", payload);
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
@@ -1180,7 +1525,10 @@ export default function RequestInfo() {
                   id="resource-address"
                   type="text"
                   value={address}
+                  disabled={false}
+                  readOnly={false}
                   onChange={(e) => {
+                    userHasEditedAddressRef.current = true;
                     setAddress(e.target.value);
                     setErrors((prev) => ({ ...prev, address: null }));
                   }}
@@ -1208,15 +1556,26 @@ export default function RequestInfo() {
                 <div className="flex flex-col gap-1">
                   <span className="text-[11px] font-semibold text-gray-500">Course</span>
                   <select
+                    id="resource-course"
                     value={course}
+                    disabled={itemType === "resource"}
                     onChange={(e) => setCourse(e.target.value)}
-                    className="w-full rounded-sm border border-[#d3d3d3] px-3.5 py-2.5 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#550000] cursor-pointer"
+                    className={`w-full rounded-sm border border-[#d3d3d3] px-3.5 py-2.5 text-sm ${
+                      itemType === "resource"
+                        ? "pointer-events-none bg-[#f7f3f3] text-[#666666] cursor-not-allowed"
+                        : "bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#550000] cursor-pointer"
+                    }`}
                   >
                     {COURSES.map((c) => (
                       <option key={c} value={c}>
                         {c}
                       </option>
                     ))}
+                    {course && !COURSES.includes(course) && (
+                      <option key={course} value={course}>
+                        {course}
+                      </option>
+                    )}
                   </select>
                 </div>
 
@@ -1224,15 +1583,26 @@ export default function RequestInfo() {
                 <div className="flex flex-col gap-1">
                   <span className="text-[11px] font-semibold text-gray-500">Year Level</span>
                   <select
+                    id="resource-year"
                     value={yearLevel}
+                    disabled={itemType === "resource"}
                     onChange={(e) => setYearLevel(e.target.value)}
-                    className="w-full rounded-sm border border-[#d3d3d3] px-3.5 py-2.5 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#550000] cursor-pointer"
+                    className={`w-full rounded-sm border border-[#d3d3d3] px-3.5 py-2.5 text-sm ${
+                      itemType === "resource"
+                        ? "pointer-events-none bg-[#f7f3f3] text-[#666666] cursor-not-allowed"
+                        : "bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#550000] cursor-pointer"
+                    }`}
                   >
                     {YEAR_LEVELS.map((y) => (
                       <option key={y} value={y}>
                         {y}
                       </option>
                     ))}
+                    {yearLevel && !YEAR_LEVELS.includes(yearLevel) && (
+                      <option key={yearLevel} value={yearLevel}>
+                        {yearLevel}
+                      </option>
+                    )}
                   </select>
                 </div>
 
@@ -1240,15 +1610,26 @@ export default function RequestInfo() {
                 <div className="flex flex-col gap-1">
                   <span className="text-[11px] font-semibold text-gray-500">Block</span>
                   <select
+                    id="resource-block"
                     value={block}
+                    disabled={itemType === "resource"}
                     onChange={(e) => setBlock(e.target.value)}
-                    className="w-full rounded-sm border border-[#d3d3d3] px-3.5 py-2.5 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#550000] cursor-pointer"
+                    className={`w-full rounded-sm border border-[#d3d3d3] px-3.5 py-2.5 text-sm ${
+                      itemType === "resource"
+                        ? "pointer-events-none bg-[#f7f3f3] text-[#666666] cursor-not-allowed"
+                        : "bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#550000] cursor-pointer"
+                    }`}
                   >
                     {BLOCKS.map((b) => (
                       <option key={b} value={b}>
                         {b}
                       </option>
                     ))}
+                    {block && !BLOCKS.includes(block) && (
+                      <option key={block} value={block}>
+                        {block}
+                      </option>
+                    )}
                   </select>
                 </div>
               </div>

@@ -1,8 +1,12 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
-import { supabase } from "../../config/supabaseClient";
 import VerificationBadge from "../../components/VerificationBadge";
+import {
+  getStoredUser,
+  fetchLatestUserProfile,
+  clearUserSession,
+} from "../../utils/authSession";
 
 /* ══════════════════════════════════════════════════════════════
    INLINE SVG ICONS
@@ -277,9 +281,9 @@ export default function UserProfile({ initialData = null }) {
   // Hydrate from localStorage synchronously on initial render
   const [profile, setProfile] = useState(() => {
     try {
-      const cached = localStorage.getItem("user_profile");
+      const cached = getStoredUser();
       if (cached) {
-        return parseUserData(JSON.parse(cached));
+        return parseUserData(cached);
       }
     } catch (err) {
       console.warn("Unable to read cached user profile:", err);
@@ -287,67 +291,27 @@ export default function UserProfile({ initialData = null }) {
     return initialData ? parseUserData(initialData) : DEFAULT_PROFILE;
   });
 
-  // Dynamic Supabase session & profile loader
+  // Dynamic session & profile loader
   useEffect(() => {
     let isMounted = true;
 
-    async function fetchSessionAndProfile() {
+    async function loadUserProfile() {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-
-        let authUser = session?.user;
-        if (!authUser) {
-          const { data: { user } } = await supabase.auth.getUser();
-          authUser = user;
+        const cached = getStoredUser();
+        if (cached && isMounted) {
+          setProfile(parseUserData(cached));
         }
 
-        if (authUser) {
-          const { data: dbProfile } = await supabase
-            .from("profiles")
-            .select("*")
-            .eq("id", authUser.id)
-            .maybeSingle();
-
-          if (dbProfile) {
-            const merged = {
-              ...authUser,
-              profile: dbProfile,
-              ...dbProfile,
-              email: authUser.email || dbProfile.email,
-            };
-            if (isMounted) {
-              const parsed = parseUserData(merged);
-              setProfile(parsed);
-              localStorage.setItem("user_profile", JSON.stringify(merged));
-            }
-            return;
-          } else {
-            if (isMounted) {
-              const parsed = parseUserData(authUser);
-              setProfile(parsed);
-            }
-            return;
-          }
-        }
-
-        const cached = localStorage.getItem("user_profile");
-        if (cached) {
-          const parsedCached = parseUserData(JSON.parse(cached));
-          if (isMounted) {
-            setProfile(parsedCached);
-          }
-          return;
-        }
-
-        if (isMounted && initialData) {
-          setProfile(parseUserData(initialData));
+        const freshUser = await fetchLatestUserProfile();
+        if (isMounted && freshUser) {
+          setProfile(parseUserData(freshUser));
         }
       } catch (err) {
         console.error("Error loading user profile session:", err);
       }
     }
 
-    fetchSessionAndProfile();
+    loadUserProfile();
 
     return () => {
       isMounted = false;
@@ -357,10 +321,7 @@ export default function UserProfile({ initialData = null }) {
   // Handle Logout / Sign Out
   const handleSignOut = async () => {
     try {
-      localStorage.removeItem("user_profile");
-      localStorage.removeItem("sb_token");
-      sessionStorage.clear();
-      await supabase.auth.signOut();
+      await clearUserSession();
     } catch (err) {
       console.error("Sign out error:", err);
     } finally {
@@ -581,6 +542,11 @@ export default function UserProfile({ initialData = null }) {
                   <span className="text-red-700 bg-red-50 border border-red-200 px-2.5 py-0.5 rounded-full text-xs font-semibold flex items-center gap-1">
                     Rejected
                     <ChevronRightIcon className="w-4 h-4 text-red-400" />
+                  </span>
+                ) : profile.verification_status === "suspended" ? (
+                  <span className="text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full text-xs font-semibold flex items-center gap-1">
+                    Suspended
+                    <ChevronRightIcon className="w-4 h-4 text-amber-500" />
                   </span>
                 ) : (
                   <div className="flex items-center gap-1.5 text-[#666666] group-hover:text-[#222222] transition-colors">

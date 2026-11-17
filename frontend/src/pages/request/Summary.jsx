@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import RequestNavbar from "../../components/RequestNavbar";
 
@@ -135,285 +135,141 @@ function IconClose({ className = "w-5 h-5" }) {
 }
 
 /* ══════════════════════════════════════════════════════════════
-   EQUIPMENT LOOKUP DICTIONARY & MODEL SPECIFICATIONS
-   ══════════════════════════════════════════════════════════════ */
-const EQUIPMENT_TITLES = {
-  "interactive-board": "Interactive Board",
-  "smart-tv": "Smart TV",
-  projector: "Projector",
-  chair: "Chair",
-  table: "Table",
-  "hdmi-cable": "HDMI Cable",
-  "extension-cord": "Extension Cord",
-  "electric-fan": "Electric Fan",
-};
-
-const EQUIPMENT_MODEL_DETAILS = {
-  // Interactive Board
-  "IB-2026-1": {
-    name: "Promethean ActivPanel 75\" 4K Pro",
-    specs: "75\" 4K UHD Ultra-HD, 20-Point Multi-Touch, Stylus Pen, Android & Windows OS compatible, HDMI/USB-C",
-  },
-  // Smart TV
-  "STV-2026-1": {
-    name: "Samsung 55\" Crystal UHD 4K (CU7000)",
-    specs: "3840x2160 4K UHD, HDR10+, 3x HDMI, 2x USB, Wireless Screen Mirroring & DeX support",
-  },
-  "STV-2026-2": {
-    name: "LG 65\" UHD Commercial Display (UR7800)",
-    specs: "65\" 4K UHD Display, Quad Core 4K Processor, Apple AirPlay 2 & Miracast, HDMI 2.1 eARC",
-  },
-  "STV-2026-3": {
-    name: "TCL 43\" Digital Presentation Display (43S450G)",
-    specs: "43\" 4K UHD Google TV, Dolby Audio, Bluetooth 5.0, Chromecast built-in, 3x HDMI",
-  },
-  // Projector
-  "PRJ-2026-A": {
-    name: "Epson EB-X06 3LCD Multimedia Projector",
-    specs: "3600 Lumens Brightness, XGA (1024x768), 3LCD 3-Chip Technology, 16,000:1 Contrast, HDMI/VGA",
-  },
-  "PRJ-2026-B": {
-    name: "ViewSonic PA503W WXGA Projector",
-    specs: "3800 Lumens, WXGA (1280x800), SuperColor Technology, 22,000:1 Contrast, HDMI/VGA Inputs",
-  },
-  "PRJ-2026-C": {
-    name: "Acer X1123HP SVGA DLP Projector",
-    specs: "3600 Lumens, HDMI/VGA, XGA Resolution",
-  },
-  // Chair
-  "CHR-2026-BLK": {
-    name: "Black Ergonomic Mesh Stacking Chair",
-    specs: "Breathable lumbar mesh back, contoured cushioned foam seat, chrome steel frame, integrated armrests",
-  },
-  "CHR-2026-WHT": {
-    name: "White Conference Sled Chair",
-    specs: "High-impact polypropylene white shell, sled-base chrome steel legs, non-marking protective floor glides",
-  },
-  "CHR-2026-CRM": {
-    name: "Cream Stacking Event Chair",
-    specs: "High-density stackable up to 12 chairs high, padded cream vinyl upholstery, powder-coated steel frame",
-  },
-  // Table
-  "TBL-2026-LAB": {
-    name: "Standard Lab Workstation Table",
-    specs: "150cm x 75cm x 75cm, Chemical-resistant heavy laminate top, dual cable grommets, steel box-beam frame",
-  },
-  "TBL-2026-CNF": {
-    name: "Foldable Conference Utility Table",
-    specs: "180cm x 60cm x 74cm, High-density blow-molded polyethylene top, heavy-duty folding steel legs with locking rings",
-  },
-  // HDMI Cable
-  "HDMI-2026-1.5M": {
-    name: "HDMI 1.5m 4K High-Speed Cable",
-    specs: "1.5 meters, HDMI 2.0 18Gbps Bandwidth, 4K@60Hz HDR, 24K Gold-Plated Connectors, Nylon Braided",
-  },
-  "HDMI-2026-3M": {
-    name: "HDMI 3m 4K Extended Reach Cable",
-    specs: "3.0 meters, HDMI 2.0 4K UHD, Triple-Shielded Oxygen-Free Copper, Molded Strain-Relief Boots",
-  },
-  "HDMI-2026-5M": {
-    name: "HDMI 5m High-Speed Long-Run Cable",
-    specs: "5.0 meters, 4K UHD 60Hz, Dual Ferrite Cores for EMI/RFI Noise Suppression, Flexible PVC Jacket",
-  },
-  "HDMI-2026-10M": {
-    name: "HDMI 10m Heavy Duty Reel Cable",
-    specs: "10.0 meters, Integrated Active Signal Booster Chipset, Heavy-Duty Armored Sheath for Stage/Auditorium",
-  },
-  "HDMI-2026-USBC": {
-    name: "Type-C to HDMI 4K Adapter Cable (2m)",
-    specs: "2.0 meters, USB Type-C (Thunderbolt 3/4 compatible) to HDMI Male, 4K@60Hz Plug-and-Play, Aluminum Shell",
-  },
-  "HDMI-01": {
-    name: "HDMI 1.5m 4K High-Speed Cable",
-    specs: "1.5 meters, HDMI 2.0 18Gbps Bandwidth, 4K@60Hz HDR, 24K Gold-Plated Connectors, Nylon Braided",
-  },
-  // Extension Cord
-  "EXT-2026-3G": {
-    name: "3-Gang 3m Universal Extension Strip",
-    specs: "3 Universal Grounded Outlets, 3-Meter Cord, 10A / 2500W Max, Individual Illuminated Safety Switches",
-  },
-  "EXT-2026-4G": {
-    name: "4-Gang 5m Heavy Duty Wheel Reel",
-    specs: "4 Universal Grounded Sockets, 5-Meter Heavy-Gauge Cord, Resettable Thermal Breaker, High-Impact Reel Frame",
-  },
-  "EXT-2026-6G": {
-    name: "6-Gang Surge Protector Power Strip",
-    specs: "6 Grounded Outlets + 2 USB-A Charging Ports, 1050 Joules Surge Protection, Overload Switch, 3m Cable",
-  },
-  // Electric Fan
-  "EF-2026-IND": {
-    name: "Industrial Stand Fan 18\"",
-    specs: "18-inch Precision Aluminum Blades, 3-Speed Rotary Control, 90° Wide Oscillation, Height-Adjustable Heavy Steel Pole",
-  },
-  "EF-2026-WAL": {
-    name: "Wall-Mounted Oscillating Fan 16\"",
-    specs: "16-inch Aerodynamic Blades, Dual Pull-String Speed & Oscillation Control, Thermal Fuse Motor Safety",
-  },
-  "EF-2026-DSK": {
-    name: "Desk Turbo Air Circulator 12\"",
-    specs: "12-inch Deep-Pitch Aerodynamic Grill, 3-Speed Quiet Induction Motor, 90° Vertical Tilt Head",
-  },
-};
-
-function resolveEquipmentDetails(id, rawItem) {
-  let modelCode = rawItem?.modelCode || "";
-  let modelName = rawItem?.modelName || "";
-  let specs = rawItem?.specs || rawItem?.specification || "";
-
-  if (!modelCode && rawItem?.model) {
-    if (rawItem.model.includes(" : ")) {
-      const parts = rawItem.model.split(" : ");
-      modelCode = parts[0].trim();
-      if (!modelName) modelName = parts.slice(1).join(" : ").trim();
-    } else if (rawItem.model.includes(" - ")) {
-      const parts = rawItem.model.split(" - ");
-      modelCode = parts[0].trim();
-      if (!modelName) modelName = parts.slice(1).join(" - ").trim();
-    } else {
-      modelCode = rawItem.model.trim();
-    }
-  }
-
-  const lookup =
-    EQUIPMENT_MODEL_DETAILS[modelCode] ||
-    EQUIPMENT_MODEL_DETAILS[rawItem?.model] ||
-    null;
-
-  if (lookup) {
-    if (!modelName) modelName = lookup.name;
-    if (!specs) specs = lookup.specs;
-  }
-
-  if (!modelCode) modelCode = "STD-01";
-  if (!modelName) modelName = rawItem?.title || EQUIPMENT_TITLES[id] || "Standard Unit";
-  if (!specs) specs = "3600 Lumens, HDMI/VGA, XGA Resolution";
-
-  return { modelCode, modelName, specs };
-}
-
-/* ══════════════════════════════════════════════════════════════
-   FALLBACK MOCK DATA (renders smoothly if navigated directly)
-   ══════════════════════════════════════════════════════════════ */
-const FALLBACK_EQUIPMENTS = {
-  projector: {
-    selected: true,
-    title: "Projector",
-    model: "PRJ-2026-C",
-    modelCode: "PRJ-2026-C",
-    modelName: "Acer X1123HP SVGA DLP Projector",
-    specs: "3600 Lumens, HDMI/VGA, XGA Resolution",
-    quantity: 1,
-  },
-  "hdmi-cable": {
-    selected: true,
-    title: "HDMI Cable",
-    model: "HDMI-2026-1.5M",
-    modelCode: "HDMI-2026-1.5M",
-    modelName: "HDMI 1.5m 4K High-Speed Cable",
-    specs: "1.5 meters, HDMI 2.0 18Gbps Bandwidth, 4K@60Hz HDR, 24K Gold-Plated Connectors, Nylon Braided",
-    quantity: 1,
-  },
-};
-
-const FALLBACK_RESOURCE = {
-  id: "TH-2026-001",
-  title: "Adaptive Autonomous Drone Navigation for Disaster Surveillance",
-  author: "Gabriel Mendoza, Beatrice Alcantara, Kenneth Sy",
-  year: "2026",
-  course: "BSCS",
-  category: "Artificial Intelligence (AI), Machine Learning & Computer Vision",
-  abstract:
-    "This study proposes an autonomous obstacle-avoidance and path-planning system for unmanned aerial vehicles (UAVs) operating in post-disaster terrains.",
-};
-
-const FALLBACK_FORM_DETAILS = {
-  purpose: "Lecture",
-  subject: "CS401 - Advanced Software Engineering",
-  roomLocation: "Room 402 - Tech Building",
-  endorsingProfessor: "Dr. Roberto Hernandez",
-  address: "123 Ayala Blvd, Ermita, Manila",
-  section: {
-    course: "BS Computer Science",
-    yearLevel: "4",
-    block: "B",
-  },
-  schedule: {
-    start: {
-      dateString: "2026-04-24",
-      timeString: "08:30 AM",
-      display: "Thu, Apr 24, 2026 • 08:30 AM",
-    },
-    end: {
-      dateString: "2026-04-24",
-      timeString: "11:30 AM",
-      display: "Thu, Apr 24, 2026 • 11:30 AM",
-    },
-  },
-};
-
-/* ══════════════════════════════════════════════════════════════
    HELPER FORMATTING UTILITIES
    ══════════════════════════════════════════════════════════════ */
 
 /**
- * Formats schedule object into standard display format:
- * "Thursday, April 24, 2026 at 08:30 AM"
+ * Formats schedule into standard display format:
+ * "[Month] [D], [YYYY] at [HH:MM AM/PM] ([Day of Week])"
+ * Example: "November 7, 2026 at 10:30 AM (Saturday)"
  */
-function formatScheduleDateTime(scheduleObj) {
-  if (!scheduleObj) return "Not specified";
+function formatScheduleDateTime(scheduleInput, fallbackTime = "") {
+  if (!scheduleInput) return "Not specified";
 
-  const dateStr =
-    scheduleObj.dateString ||
-    scheduleObj.date ||
-    (typeof scheduleObj === "string" ? scheduleObj : null);
-  const timeStr = scheduleObj.timeString || scheduleObj.time || "";
+  let dateStr = "";
+  let timeStr = "";
 
-  if (dateStr && timeStr) {
+  if (typeof scheduleInput === "object") {
+    dateStr =
+      scheduleInput.dateString ||
+      scheduleInput.date ||
+      scheduleInput.startDate ||
+      "";
+    timeStr =
+      scheduleInput.timeString ||
+      scheduleInput.time ||
+      scheduleInput.startTime ||
+      fallbackTime ||
+      "";
+  } else if (typeof scheduleInput === "string") {
+    const trimmed = scheduleInput.trim();
+    if (!trimmed) return "Not specified";
+
+    // ISO string format with T (e.g. 2026-11-07T10:30:00)
+    if (trimmed.includes("T")) {
+      const d = new Date(trimmed);
+      if (!isNaN(d.getTime())) {
+        const monthName = d.toLocaleDateString("en-US", { month: "long" });
+        const dayNum = d.getDate();
+        const yearNum = d.getFullYear();
+        const weekday = d.toLocaleDateString("en-US", { weekday: "long" });
+        const timePart = d.toLocaleTimeString("en-US", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+        });
+        return `${monthName} ${dayNum}, ${yearNum} at ${timePart} (${weekday})`;
+      }
+    }
+
+    // Match "YYYY-MM-DD" or "YYYY-MM-DD HH:MM [AM/PM]"
+    const match = trimmed.match(/^(\d{4}-\d{2}-\d{2})(?:\s+(.*))?$/);
+    if (match) {
+      dateStr = match[1];
+      timeStr = match[2] || fallbackTime;
+    } else {
+      return trimmed;
+    }
+  }
+
+  if (dateStr) {
     try {
       const parts = dateStr.split("-");
       if (parts.length === 3) {
         const [y, m, d] = parts.map(Number);
-        const date = new Date(y, m - 1, d);
-        const longDate = date.toLocaleDateString("en-US", {
-          weekday: "long",
-          month: "long",
-          day: "numeric",
-          year: "numeric",
-        });
-        return `${longDate} at ${timeStr}`;
+        const dateObj = new Date(y, m - 1, d);
+        if (!isNaN(dateObj.getTime())) {
+          const monthName = dateObj.toLocaleDateString("en-US", {
+            month: "long",
+          });
+          const dayNum = dateObj.getDate();
+          const yearNum = dateObj.getFullYear();
+          const weekday = dateObj.toLocaleDateString("en-US", {
+            weekday: "long",
+          });
+
+          let formattedTime = (timeStr || "").trim();
+          if (formattedTime) {
+            // If 24h format e.g. "14:30" or "09:30" without AM/PM
+            const time24Match = formattedTime.match(/^(\d{1,2}):(\d{2})$/);
+            if (time24Match) {
+              const hour = parseInt(time24Match[1], 10);
+              const min = time24Match[2];
+              const ampm = hour >= 12 ? "PM" : "AM";
+              const hour12 = hour % 12 || 12;
+              formattedTime = `${String(hour12).padStart(2, "0")}:${min} ${ampm}`;
+            }
+            return `${monthName} ${dayNum}, ${yearNum} at ${formattedTime} (${weekday})`;
+          }
+          return `${monthName} ${dayNum}, ${yearNum} (${weekday})`;
+        }
       }
     } catch {
-      // Fallback below
+      // Fallback
     }
-  }
-
-  if (scheduleObj.displayString) return scheduleObj.displayString;
-  if (scheduleObj.display) return scheduleObj.display;
-  if (scheduleObj.formattedDate && timeStr) {
-    return `${scheduleObj.formattedDate} at ${timeStr}`;
   }
 
   return "Schedule specified";
 }
 
 /**
- * Formats section object into "Course - Year & Block"
- * e.g. "BS Computer Science - 4th Year, Block B"
+ * Displays Section in compact format: "[Course] - [Year][Block]"
+ * e.g., "BS Computer Science - 4B"
  */
-function formatSection(section) {
-  if (!section) return "Not specified";
-  if (typeof section === "string") return section;
+function formatSectionDisplay(fd) {
+  if (!fd) return "Not specified";
 
-  const course = section.course || "BS Computer Science";
-  let yearStr = String(section.yearLevel || "1");
-  if (yearStr === "1") yearStr = "1st Year";
-  else if (yearStr === "2") yearStr = "2nd Year";
-  else if (yearStr === "3") yearStr = "3rd Year";
-  else if (yearStr === "4") yearStr = "4th Year";
-  else if (!yearStr.toLowerCase().includes("year")) yearStr = `${yearStr} Year`;
+  const course = (fd.course || fd.section?.course || "").trim();
+  let year =
+    fd.year ?? fd.yearLevel ?? fd.section?.year ?? fd.section?.yearLevel ?? "";
+  let block = (fd.block || fd.section?.block || "").toString().trim();
 
-  const block = section.block ? `Block ${section.block}` : "";
-  return `${course} - ${yearStr}${block ? `, ${block}` : ""}`;
+  // Extract numeric year from strings like "4th Year" or "4"
+  if (typeof year === "string") {
+    const match = year.match(/\d+/);
+    if (match) year = match[0];
+  }
+
+  // Strip prefix "Block" if present (e.g. "Block B" -> "B")
+  if (block) {
+    block = block.replace(/^block\s*/i, "").trim();
+  }
+
+  const yearBlock = `${year}${block}`.trim();
+
+  if (course && yearBlock) {
+    return `${course} - ${yearBlock}`;
+  }
+  if (course) {
+    return course;
+  }
+  if (yearBlock) {
+    return yearBlock;
+  }
+  if (typeof fd.section === "string" && fd.section) {
+    return fd.section;
+  }
+  return "Not specified";
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -430,139 +286,192 @@ export default function Summary() {
   // Verification finalize state
   const [isFinalized, setIsFinalized] = useState(false);
 
-  // 1. Determine item type ('equipment' | 'resource')
-  const itemType =
-    location.state?.itemType === "resource" ? "resource" : "equipment";
+  // 1. Retrieve Tracked Data from Step 1 & Step 2 (location.state with sessionStorage fallback)
+  const step1Data = useMemo(() => {
+    if (
+      location.state?.itemType ||
+      location.state?.selectedEquipments ||
+      location.state?.selectedResource
+    ) {
+      return location.state;
+    }
+    try {
+      const raw = sessionStorage.getItem("erams_request_step1");
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }, [location.state]);
 
-  // 2. Extract selected items with fallback
+  const step2Data = useMemo(() => {
+    if (location.state?.formData) return location.state.formData;
+    if (location.state?.formDetails) return location.state.formDetails;
+    try {
+      const raw = sessionStorage.getItem("erams_request_step2");
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed?.formData || parsed?.formDetails || parsed;
+    } catch {
+      return null;
+    }
+  }, [location.state]);
+
+  // Determine item type ('equipment' | 'resource')
+  const itemType =
+    location.state?.itemType ||
+    step1Data?.itemType ||
+    step2Data?.itemType ||
+    (step1Data?.selectedResource ? "resource" : "equipment");
+
+  // Redirect if accessed directly without any valid selection or step data
+  useEffect(() => {
+    if (!step1Data && !step2Data && !location.state) {
+      navigate("/request", { replace: true });
+    }
+  }, [step1Data, step2Data, location.state, navigate]);
+
+  // 2. Extract selected items directly from incoming payload (No mock/hardcoded data)
   const rawEquipments =
     location.state?.selectedEquipments ||
+    step1Data?.selectedEquipments ||
+    step2Data?.selectedEquipments ||
     location.state?.items?.selectedItems ||
+    step1Data?.items?.selectedItems ||
     null;
+
   const rawResource =
     location.state?.selectedResource ||
+    step1Data?.selectedResource ||
+    step2Data?.selectedResource ||
     location.state?.items?.resource ||
+    step1Data?.items?.resource ||
     null;
 
-  // Filter equipment entries that are selected and have quantity > 0
+  // Build verified selectedEquipments list directly from payload
   let equipmentList = [];
-  if (itemType === "equipment") {
-    if (rawEquipments && Object.keys(rawEquipments).length > 0) {
+  if (itemType === "equipment" && rawEquipments) {
+    if (Array.isArray(rawEquipments)) {
+      equipmentList = rawEquipments
+        .filter(
+          (item) =>
+            item &&
+            item.selected !== false &&
+            Number(item.quantity_requested || item.quantity || 0) > 0
+        )
+        .map((item) => ({
+          ...item,
+          equipment_id: item.equipment_id ?? item.id,
+          equipment_name:
+            item.equipment_name || item.title || item.name || "Equipment",
+          model_code: item.model_code || item.modelCode || "",
+          model_name: item.model_name || item.modelName || "",
+          specification: item.specification || item.specs || "",
+          quantity_requested: Number(
+            item.quantity_requested || item.quantity || 1
+          ),
+          quantity: Number(item.quantity_requested || item.quantity || 1),
+        }));
+    } else if (typeof rawEquipments === "object") {
       equipmentList = Object.entries(rawEquipments)
-        .filter(([, item]) => item && item.selected && item.quantity > 0)
-        .map(([id, item]) => {
-          const details = resolveEquipmentDetails(id, item);
-          return {
-            id,
-            name: item.title || EQUIPMENT_TITLES[id] || id,
-            modelCode: details.modelCode,
-            modelName: details.modelName,
-            specs: details.specs,
-            quantity: item.quantity || 1,
-          };
-        });
-    }
-
-    // Fallback if empty
-    if (equipmentList.length === 0) {
-      equipmentList = Object.entries(FALLBACK_EQUIPMENTS).map(([id, item]) => {
-        const details = resolveEquipmentDetails(id, item);
-        return {
-          id,
-          name: item.title || EQUIPMENT_TITLES[id] || id,
-          modelCode: details.modelCode,
-          modelName: details.modelName,
-          specs: details.specs,
-          quantity: item.quantity,
-        };
-      });
+        .filter(
+          ([, item]) =>
+            item &&
+            item.selected !== false &&
+            Number(item.quantity_requested || item.quantity || 0) > 0
+        )
+        .map(([id, item]) => ({
+          ...item,
+          equipment_id: item.equipment_id ?? item.id ?? id,
+          equipment_name:
+            item.equipment_name || item.title || item.name || "Equipment",
+          model_code: item.model_code || item.modelCode || "",
+          model_name: item.model_name || item.modelName || "",
+          specification: item.specification || item.specs || "",
+          quantity_requested: Number(
+            item.quantity_requested || item.quantity || 1
+          ),
+          quantity: Number(item.quantity_requested || item.quantity || 1),
+        }));
     }
   }
 
-  // Resource data with fallback
-  const selectedResource =
-    itemType === "resource"
-      ? rawResource || FALLBACK_RESOURCE
-      : null;
+  const selectedEquipments = equipmentList;
 
-  // Total counts for equipment
-  const totalEquipmentTypes = equipmentList.length;
-  const totalEquipmentUnits = equipmentList.reduce(
-    (sum, item) => sum + (Number(item.quantity) || 0),
+  // Resource data bound directly from incoming payload (No mock/hardcoded data)
+  const selectedResource = useMemo(() => {
+    if (itemType !== "resource" || !rawResource) return null;
+    return {
+      ...rawResource,
+      resource_id: rawResource.resource_id ?? rawResource.id,
+      resource_code:
+        rawResource.resource_code || rawResource.id || "RESOURCE",
+      id: rawResource.resource_code || String(rawResource.resource_id || rawResource.id),
+      title: rawResource.title || "Resource Title",
+      authors: rawResource.authors || rawResource.author || "Not specified",
+      author: rawResource.authors || rawResource.author || "Not specified",
+      year: rawResource.year || "Not specified",
+      course: rawResource.course || "Not specified",
+      category: rawResource.category || "Not specified",
+      quantity: 1,
+      quantity_requested: 1,
+    };
+  }, [itemType, rawResource]);
+
+  // Total counts for equipment (dynamically calculated)
+  const totalEquipmentTypes = selectedEquipments.length;
+  const totalEquipmentUnits = selectedEquipments.reduce(
+    (sum, item) => sum + Number(item.quantity_requested || item.quantity || 1),
     0
   );
 
-  // 3. Extract borrower and schedule details with fallback
-  const formDetails = location.state?.formDetails || FALLBACK_FORM_DETAILS;
+  // 3. Extract borrower and schedule details (binding from Step 2)
+  const formData =
+    step2Data ||
+    location.state?.formData ||
+    location.state?.formDetails ||
+    null;
 
-  const purpose =
-    formDetails.purpose ||
-    FALLBACK_FORM_DETAILS.purpose;
+  // Purpose formatting
+  const purposeDisplay =
+    formData?.purpose === "Others"
+      ? formData?.customPurpose || formData?.otherPurpose || "Others"
+      : formData?.purpose || "Not specified";
 
-  const section =
-    formDetails.section ||
-    FALLBACK_FORM_DETAILS.section;
+  // Section formatting in compact [Course] - [Year][Block] format
+  const sectionDisplay = formatSectionDisplay(formData);
 
-  const subjectOrEvent =
-    formDetails.subject ||
-    FALLBACK_FORM_DETAILS.subject;
+  // Schedule formatting in [Month] [D], [YYYY] at [HH:MM AM/PM] ([Day of Week]) format
+  const startOfUseDisplay = formatScheduleDateTime(
+    formData?.start_of_use ||
+      formData?.startSchedule ||
+      formData?.startDate ||
+      formData?.schedule?.start,
+    formData?.startTime
+  );
 
-  const roomLocation =
-    formDetails.location ||
-    formDetails.roomLocation ||
-    FALLBACK_FORM_DETAILS.roomLocation;
-
-  const endorsingProf =
-    formDetails.endorsingProfessor ||
-    formDetails.endorsingProf ||
-    FALLBACK_FORM_DETAILS.endorsingProfessor;
-
-  const address =
-    formDetails.address ||
-    FALLBACK_FORM_DETAILS.address;
-
-  const startSchedule =
-    formDetails.schedule?.start ||
-    FALLBACK_FORM_DETAILS.schedule.start;
-
-  const endSchedule =
-    formDetails.schedule?.end ||
-    FALLBACK_FORM_DETAILS.schedule.end;
+  const endOfUseDisplay = formatScheduleDateTime(
+    formData?.end_of_use ||
+      formData?.endSchedule ||
+      formData?.endDate ||
+      formData?.schedule?.end,
+    formData?.endTime
+  );
 
   // 4. Navigation Handlers
   const handleBackToStep2 = () => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-    const persistentFormData = {
-      purpose: formDetails.rawPurpose || formDetails.purpose || location.state?.formData?.purpose || "",
-      rawPurpose: formDetails.rawPurpose || formDetails.purpose || location.state?.formData?.rawPurpose || "",
-      otherPurpose: formDetails.otherPurpose || location.state?.formData?.otherPurpose || "",
-      subject: formDetails.subject || location.state?.formData?.subject || "",
-      location: formDetails.location || formDetails.roomLocation || location.state?.formData?.location || "",
-      roomLocation: formDetails.location || formDetails.roomLocation || location.state?.formData?.roomLocation || "",
-      endorsingProfessor: formDetails.endorsingProfessor || formDetails.endorsingProf || formDetails.endorsing_professor || location.state?.formData?.endorsingProfessor || "",
-      endorsingProf: formDetails.endorsingProfessor || formDetails.endorsingProf || formDetails.endorsing_professor || location.state?.formData?.endorsingProf || "",
-      endorsing_professor: formDetails.endorsingProfessor || formDetails.endorsingProf || formDetails.endorsing_professor || location.state?.formData?.endorsing_professor || "",
-      course: formDetails.section?.course || formDetails.course || location.state?.formData?.course || "",
-      yearLevel: formDetails.section?.yearLevel || formDetails.yearLevel || location.state?.formData?.yearLevel || "",
-      block: formDetails.section?.block || formDetails.block || location.state?.formData?.block || "",
-      address: formDetails.address || location.state?.formData?.address || "",
-      startSchedule: formDetails.schedule?.start || location.state?.formData?.startSchedule || null,
-      endSchedule: formDetails.schedule?.end || location.state?.formData?.endSchedule || null,
-      startOfUse: formDetails.schedule?.start || location.state?.formData?.startOfUse || null,
-      endOfUse: formDetails.schedule?.end || location.state?.formData?.endOfUse || null,
-      schedule: formDetails.schedule || location.state?.formData?.schedule,
-      section: formDetails.section || location.state?.formData?.section,
+    const returnPayload = {
+      ...step1Data,
+      ...location.state,
+      itemType,
+      selectedEquipments: rawEquipments || selectedEquipments,
+      selectedResource,
+      formData: step2Data || formData,
+      formDetails: step2Data || formData,
     };
 
     navigate("/request/info", {
-      state: {
-        ...location.state,
-        itemType,
-        selectedEquipments: rawEquipments || FALLBACK_EQUIPMENTS,
-        selectedResource,
-        formDetails,
-        formData: persistentFormData,
-      },
+      state: returnPayload,
     });
   };
 
@@ -570,12 +479,13 @@ export default function Summary() {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     navigate("/request", {
       state: {
+        ...step1Data,
         ...location.state,
         itemType,
-        selectedEquipments: rawEquipments || FALLBACK_EQUIPMENTS,
+        selectedEquipments: rawEquipments || selectedEquipments,
         selectedResource,
-        formDetails,
-        formData: location.state?.formData || formDetails,
+        formData: step2Data || formData,
+        formDetails: step2Data || formData,
       },
     });
   };
@@ -583,14 +493,36 @@ export default function Summary() {
   const handleNextStep4 = () => {
     if (!isFinalized) return;
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+
+    const verifiedPayload = {
+      ...location.state,
+      ...step1Data,
+      itemType,
+      selectedEquipments: itemType === "equipment" ? selectedEquipments : [],
+      selectedResource: itemType === "resource" ? selectedResource : null,
+      formData: step2Data || formData,
+      formDetails: step2Data || formData,
+      user_id:
+        step2Data?.user_id ||
+        formData?.user_id ||
+        location.state?.user_id ||
+        step1Data?.user?.id ||
+        null,
+      user: location.state?.user || step1Data?.user || null,
+      isFinalized: true,
+    };
+
+    try {
+      sessionStorage.setItem(
+        "erams_request_verified",
+        JSON.stringify(verifiedPayload)
+      );
+    } catch (err) {
+      console.warn("Failed to save verified payload to sessionStorage:", err);
+    }
+
     navigate("/request/terms", {
-      state: {
-        ...location.state,
-        itemType,
-        selectedEquipments: rawEquipments || FALLBACK_EQUIPMENTS,
-        selectedResource,
-        formDetails,
-      },
+      state: verifiedPayload,
     });
   };
 
@@ -761,34 +693,40 @@ export default function Summary() {
                       The following equipment and selected models will be reserved for your schedule:
                     </p>
 
-                    <div className="flex flex-col gap-2.5 max-h-[360px] overflow-y-auto pr-1">
-                      {equipmentList.map((item) => (
-                        <div
-                          key={item.id}
-                          className="border border-[#d3d3d3] rounded-2xl bg-white p-5 flex flex-col gap-1.5 transition-all hover:border-gray-400"
-                        >
-                          {/* Line 1 (Horizontal Row / Flex justify-between) */}
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-sm text-[#222222]">
-                              {item.name} · {item.modelCode}
-                            </span>
-                            <span className="font-bold text-sm text-[#222222]">
-                              {item.quantity} {item.quantity === 1 ? "unit" : "units"}
-                            </span>
-                          </div>
+                    {selectedEquipments.length === 0 ? (
+                      <div className="border border-dashed border-[#d3d3d3] rounded-2xl bg-white p-6 text-center text-xs text-[#666666]">
+                        No equipment selected. Please return to Step 1 to select equipment.
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-2.5 max-h-[360px] overflow-y-auto pr-1">
+                        {selectedEquipments.map((item) => (
+                          <div
+                            key={item.equipment_id || item.id}
+                            className="border border-[#d3d3d3] rounded-2xl bg-white p-5 flex flex-col gap-1.5 transition-all hover:border-gray-400"
+                          >
+                            {/* Line 1 (Horizontal row) */}
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-sm text-[#222222]">
+                                {item.equipment_name} · {item.model_code}
+                              </span>
+                              <span className="font-bold text-sm text-[#222222]">
+                                {item.quantity_requested || item.quantity} unit(s)
+                              </span>
+                            </div>
 
-                          {/* Line 2 */}
-                          <div className="text-xs font-semibold text-[#550000]">
-                            {item.modelName}
-                          </div>
+                            {/* Line 2 */}
+                            <div className="text-xs font-semibold text-[#550000]">
+                              {item.model_name}
+                            </div>
 
-                          {/* Line 3 */}
-                          <div className="text-xs text-[#666666] leading-relaxed">
-                            {item.specs}
+                            {/* Line 3 */}
+                            <div className="text-xs text-[#666666] leading-relaxed">
+                              {item.specification}
+                            </div>
                           </div>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   /* Resource Item Display */
@@ -797,11 +735,15 @@ export default function Summary() {
                       Selected learning resource / thesis book:
                     </p>
 
-                    {selectedResource && (
+                    {!selectedResource ? (
+                      <div className="border border-dashed border-[#d3d3d3] rounded-2xl bg-white p-6 text-center text-xs text-[#666666]">
+                        No learning resource selected. Please return to Step 1 to select a resource.
+                      </div>
+                    ) : (
                       <div className="border border-[#d3d3d3] rounded-2xl bg-white p-5 flex flex-col gap-3 relative">
                         <div className="flex items-start justify-between gap-2">
                           <span className="text-[10px] font-bold text-[#550000] uppercase tracking-wider bg-white px-2 py-0.5 rounded border border-[#d3d3d3]">
-                            {selectedResource.id}
+                            {selectedResource.resource_code || selectedResource.id}
                           </span>
                           <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
                             1 unit
@@ -820,7 +762,7 @@ export default function Summary() {
                               Authors
                             </span>
                             <span className="text-xs font-medium text-[#222222]">
-                              {selectedResource.author}
+                              {selectedResource.authors}
                             </span>
                           </div>
 
@@ -903,7 +845,7 @@ export default function Summary() {
                     Purpose
                   </span>
                   <p className="text-sm font-semibold text-[#222222] mt-0.5 m-0">
-                    {purpose}
+                    {purposeDisplay}
                   </p>
                 </div>
 
@@ -915,7 +857,7 @@ export default function Summary() {
                         Subject / Event Title
                       </span>
                       <p className="text-sm font-semibold text-[#222222] mt-0.5 m-0">
-                        {subjectOrEvent || "Not specified"}
+                        {formData?.subject || "Not specified"}
                       </p>
                     </div>
 
@@ -924,7 +866,9 @@ export default function Summary() {
                         Location / Room
                       </span>
                       <p className="text-sm font-semibold text-[#222222] mt-0.5 m-0">
-                        {roomLocation || "Not specified"}
+                        {formData?.location ||
+                          formData?.roomLocation ||
+                          "Not specified"}
                       </p>
                     </div>
 
@@ -933,17 +877,20 @@ export default function Summary() {
                         Endorsing Professor
                       </span>
                       <p className="text-sm font-semibold text-[#222222] mt-0.5 m-0">
-                        {endorsingProf || "Not specified"}
+                        {formData?.endorsing_professor ||
+                          formData?.endorsingProfessor ||
+                          formData?.endorsingProf ||
+                          "Not specified"}
                       </p>
                     </div>
                   </>
                 ) : (
                   <div className="border-b border-gray-200/80 pb-2.5">
                     <span className="text-xs font-semibold text-[#666666] uppercase tracking-wider block">
-                      Current Borrower Address
+                      CURRENT ADDRESS
                     </span>
                     <p className="text-sm font-semibold text-[#222222] mt-0.5 m-0">
-                      {address || "Not specified"}
+                      {formData?.address || "Not specified"}
                     </p>
                   </div>
                 )}
@@ -954,7 +901,7 @@ export default function Summary() {
                     Section
                   </span>
                   <p className="text-sm font-semibold text-[#222222] mt-0.5 m-0">
-                    {formatSection(section)}
+                    {sectionDisplay}
                   </p>
                 </div>
 
@@ -965,7 +912,7 @@ export default function Summary() {
                     Start of Use
                   </span>
                   <p className="text-sm font-semibold text-[#222222] mt-0.5 m-0">
-                    {formatScheduleDateTime(startSchedule)}
+                    {startOfUseDisplay}
                   </p>
                 </div>
 
@@ -976,7 +923,7 @@ export default function Summary() {
                     End of Use / Return Schedule
                   </span>
                   <p className="text-sm font-semibold text-[#222222] mt-0.5 m-0">
-                    {formatScheduleDateTime(endSchedule)}
+                    {endOfUseDisplay}
                   </p>
                 </div>
               </div>
@@ -1020,6 +967,8 @@ export default function Summary() {
               <button
                 type="button"
                 id="btn-finalize-toggle"
+                role="checkbox"
+                aria-checked={isFinalized}
                 onClick={() => setIsFinalized((prev) => !prev)}
                 className={`w-full sm:w-auto px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm ${
                   isFinalized

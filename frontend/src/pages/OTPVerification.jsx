@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import logo from '../assets/logo.png';
+import { supabase } from '../config/supabaseClient';
 import '../css/LoginPage.css';
 import '../css/OTPVerification.css';
 
@@ -93,6 +94,18 @@ export default function OTPVerification() {
       }
       if (data.user) {
         localStorage.setItem('user_profile', JSON.stringify(data.user));
+      }
+
+      // Synchronize client-side Supabase session if tokens are returned
+      if (data.session?.access_token && data.session?.refresh_token) {
+        try {
+          await supabase.auth.setSession({
+            access_token: data.session.access_token,
+            refresh_token: data.session.refresh_token,
+          });
+        } catch (sErr) {
+          console.warn('Could not sync Supabase client session:', sErr);
+        }
       }
 
       // Brief pause for visual confirmation, then navigate to Dashboard
