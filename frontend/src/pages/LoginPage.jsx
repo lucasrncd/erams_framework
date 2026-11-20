@@ -4,6 +4,7 @@ import InputField from '../components/InputField';
 import GoogleIcon from '../components/GoogleIcon';
 import logo from '../assets/logo.png';
 import { supabase } from '../config/supabaseClient';
+import { saveSession } from '../services/api';
 import '../css/LoginPage.css';
 
 /**
@@ -20,21 +21,17 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage]       = useState('');
   const [isLoading, setIsLoading]             = useState(false);
 
-  // Detect Google OAuth return ONLY if user initiated Google Sign-In
+  // Handle an OAuth return only when the user started Google sign-in.
   useEffect(() => {
     const handleGoogleCallback = async () => {
-      // 1. Check if user actually initiated Google Sign-In from this browser
       const isGoogleAuthInProgress = sessionStorage.getItem('google_auth_in_progress') === 'true';
 
-      // If NOT initiated by the user clicking the button, do NOTHING (stay on login screen)
       if (!isGoogleAuthInProgress) {
         return;
       }
 
-      // 2. Clear the flag immediately to prevent re-triggering on refresh
       sessionStorage.removeItem('google_auth_in_progress');
 
-      // 3. Inspect the session returned by Supabase
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
 
       if (sessionError || !session?.user) {
@@ -50,7 +47,7 @@ export default function LoginPage() {
         // Check if user exists in public.profiles
         const { data: profile, error: profileErr } = await supabase
           .from('profiles')
-          .select('id, email, role')
+            .select('id, email, role, id_number, first_name, middle_name, last_name, ext_name, verification_status')
           .eq('id', userId)
           .maybeSingle();
 
@@ -61,33 +58,12 @@ export default function LoginPage() {
         }
 
         if (profile && profile.id) {
-          // CASE A: User is registered -> Dispatch OTP directly via Brevo and route to /verify-otp
-          let otpResponse;
-          try {
-            otpResponse = await fetch('http://localhost:5000/api/auth/resend-otp', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email: userEmail }),
-            });
-          } catch {
-            otpResponse = await fetch('/api/auth/resend-otp', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email: userEmail }),
-            });
-          }
-
-          const otpData = await otpResponse.json();
-          if (!otpResponse.ok) {
-            setErrorMessage(otpData.error || 'Failed to dispatch verification code.');
-            setIsLoading(false);
-            return;
-          }
-
-          navigate('/verify-otp', {
-            replace: true,
-            state: { email: userEmail, role: profile.role },
-          });
+          // Google already authenticated this user. Keep that real session;
+          // do not create a custom OTP entry without a session attached.
+          const user = { ...profile, id: userId, email: userEmail };
+          localStorage.setItem('user_profile', JSON.stringify(user));
+          saveSession(session, user);
+          navigate(profile.role === 'admin' ? '/admin/dashboard' : '/user/dashboard', { replace: true });
         } else {
           // CASE B: User is NOT registered -> Redirect to /register with modal
           sessionStorage.setItem('google_reg_email', userEmail);

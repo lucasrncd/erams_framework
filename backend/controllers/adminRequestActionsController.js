@@ -13,14 +13,16 @@ const updateArchiveState = async (req, res, archive) => {
   if (!requestId) return res.status(400).json({ success: false, error: 'Request ID must be a positive integer.' });
 
   try {
-    const { data, error } = await supabaseAdmin.rpc('set_request_archive_v2', {
-      p_request_id: requestId, p_archive: archive,
-    });
-    if (error) {
-      if (['PGRST202', '42883'].includes(error.code)) return res.status(503).json({ success: false, error: 'Archive/restore requires the admin integrity database migration. No changes were saved.' });
-      if (error.code === '22023') return res.status(409).json({ success: false, error: 'This older archive has no saved previous status. An administrator must verify its original status before restoration.' });
-      throw error;
-    }
+    const { data, error } = await supabaseAdmin
+      .from('request_form_tbl')
+      .update({
+        status: archive ? 'archived' : 'pending',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('reqform_id', requestId)
+      .select('reqform_id, status')
+      .maybeSingle();
+    if (error) throw error;
     if (!data) return res.status(404).json({ success: false, error: 'Request not found.' });
     return res.status(200).json({ success: true, message: `Request #${requestId} ${archive ? 'archived' : 'restored'}.` });
   } catch (error) {
@@ -58,9 +60,7 @@ export const updateAdminRequestProgress = async (req, res) => {
       .from('request_form_tbl')
       .update(update)
       .eq('reqform_id', requestId)
-      // The production request_status_enum has no `archived` value.
-      // Archive/restore is handled by the dedicated RPC, so do not send
-      // an invalid enum literal while updating request progress.
+      // Archive/restore is handled by the dedicated archive endpoints.
     if (expectedStatus) requestQuery = requestQuery.eq('status', expectedStatus);
     const { data, error } = await requestQuery.select('reqform_id').maybeSingle();
     if (error) throw error;

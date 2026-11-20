@@ -256,6 +256,18 @@ export const loginAndSendOtp = async (req, res) => {
       });
     }
 
+    if (!authData.session?.access_token || !authData.session?.refresh_token) {
+      console.error('Login session missing:', {
+        hasUser: Boolean(authData.user),
+        hasAccessToken: Boolean(authData.session?.access_token),
+        hasRefreshToken: Boolean(authData.session?.refresh_token),
+      });
+      return res.status(503).json({
+        success: false,
+        error: 'Authentication succeeded but no session was issued. Please try again.',
+      });
+    }
+
     // Canonical email from auth.users or profiles
     const canonicalEmail = (authData.user.email || profileEmail).trim();
     const normalizedEmail = canonicalEmail.toLowerCase();
@@ -446,10 +458,22 @@ export const verifyOtpCode = async (req, res) => {
       });
     }
 
+    if (!entry.session?.access_token || !entry.session?.refresh_token) {
+      console.error('OTP verification session missing:', {
+        hasOtpEntry: Boolean(entry),
+        hasAccessToken: Boolean(entry.session?.access_token),
+        hasRefreshToken: Boolean(entry.session?.refresh_token),
+      });
+      return res.status(503).json({
+        success: false,
+        error: 'Verification succeeded but the login session is unavailable. Please sign in again.',
+      });
+    }
+
     return res.status(200).json({
       success: true,
       message: 'OTP verified successfully.',
-      session: entry.session || { access_token: `brevo_otp_${profile.id}` },
+      session: entry.session,
       user: {
         ...profile,
         email: normalizedEmail,
@@ -526,6 +550,26 @@ export const getMe = async (req, res) => {
       success: false,
       error: 'Internal server error fetching user profile.',
     });
+  }
+};
+
+/**
+ * POST /api/auth/refresh
+ * Exchanges a Supabase refresh token for a fresh session.
+ */
+export const refreshSession = async (req, res) => {
+  try {
+    const authClient = createStatelessAuthClient();
+    const { data, error } = await authClient.auth.refreshSession({
+      refresh_token: req.body.refresh_token,
+    });
+    if (error || !data?.session) {
+      return res.status(401).json({ success: false, error: 'Invalid or expired session.' });
+    }
+    return res.status(200).json({ success: true, session: data.session, user: data.user });
+  } catch (err) {
+    console.error('Session refresh error:', err);
+    return res.status(500).json({ success: false, error: 'Unable to refresh session.' });
   }
 };
 

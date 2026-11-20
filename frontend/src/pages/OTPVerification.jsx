@@ -4,6 +4,7 @@ import logo from '../assets/logo.png';
 import { supabase } from '../config/supabaseClient';
 import '../css/LoginPage.css';
 import '../css/OTPVerification.css';
+import { saveSession } from '../services/api';
 
 /**
  * OTPVerification Component — ERAMS Two-Step Verification
@@ -91,11 +92,12 @@ export default function OTPVerification() {
       setStatus('success');
       setNotificationMessage('Verification successful! Identity confirmed.');
 
-      // Store session data in localStorage
-      if (data.session?.access_token) {
-        localStorage.setItem('sb_token', data.session.access_token);
-      }
+      // Keep route-guard and API session keys in sync.
+      if (data.session?.access_token) localStorage.setItem('sb_token', data.session.access_token);
       localStorage.setItem('user_profile', JSON.stringify(data.user));
+      if (data.session?.access_token) {
+        saveSession(data.session, data.user);
+      }
 
       // Synchronize client-side Supabase session if tokens are returned
       if (data.session?.access_token && data.session?.refresh_token) {
