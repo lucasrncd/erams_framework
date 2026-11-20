@@ -104,6 +104,67 @@ function IconCheck({ className = "w-3.5 h-3.5" }) {
   );
 }
 
+function IconCalendarCheck({ className = "w-5 h-5" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+      <path d="m9 16 2 2 4-4" />
+    </svg>
+  );
+}
+
+function formatReservationSlot(startIso, endIso) {
+  if (!startIso) return { dateStr: "N/A", timeStr: "N/A" };
+  const start = new Date(startIso);
+  const end = endIso ? new Date(endIso) : null;
+
+  if (isNaN(start.getTime())) {
+    return { dateStr: String(startIso), timeStr: endIso ? String(endIso) : "" };
+  }
+
+  const startDateStr = start.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+
+  const formatTime = (d) =>
+    d.toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+
+  let dateStr = startDateStr;
+  let timeStr = formatTime(start);
+
+  if (end && !isNaN(end.getTime())) {
+    const endDateStr = end.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+    if (endDateStr !== startDateStr) {
+      dateStr = `${startDateStr} – ${endDateStr}`;
+    }
+    timeStr = `${formatTime(start)} – ${formatTime(end)}`;
+  }
+
+  return { dateStr, timeStr };
+}
+
 function IconBox({ className = "w-5 h-5" }) {
   return (
     <svg
@@ -356,12 +417,14 @@ const processEquipmentData = (rows) => {
       max_quantity: maxQty,
       is_available: row.is_available,
       status: row.is_available !== false ? "Available" : "Unavailable",
+      reservations: Array.isArray(row.reservations) ? row.reservations : [],
     });
   });
 
   return Array.from(map.values())
     .map((item) => ({
       ...item,
+      is_available: item.models.some((m) => m.is_available !== false),
       totalQuantity: item.models.reduce(
         (sum, m) => sum + (Number(m.available_quantity) || 0),
         0
@@ -553,6 +616,8 @@ export default function SelectItem() {
   const [selectedModelCode, setSelectedModelCode] = useState("");
   const [tempQty, setTempQty] = useState(1);
   const [abstractResource, setAbstractResource] = useState(null);
+  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+  const [hasCheckedSchedule, setHasCheckedSchedule] = useState(false);
 
   // Close modals with Escape key & disable body scroll
   useEffect(() => {
@@ -560,10 +625,11 @@ export default function SelectItem() {
       if (e.key === "Escape") {
         if (activeModalPod) setActiveModalPod(null);
         if (abstractResource) setAbstractResource(null);
+        if (isScheduleModalOpen) setIsScheduleModalOpen(false);
       }
     };
 
-    if (activeModalPod || abstractResource) {
+    if (activeModalPod || abstractResource || isScheduleModalOpen) {
       document.body.style.overflow = "hidden";
     } else {
       document.body.style.overflow = "unset";
@@ -574,26 +640,28 @@ export default function SelectItem() {
       document.body.style.overflow = "unset";
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [activeModalPod, abstractResource]);
+  }, [activeModalPod, abstractResource, isScheduleModalOpen]);
 
   // ─── Fetch helpers (defined outside effects so both effects can call them) ───
 
   // Load equipments: cache-first, only fetches from network when cache is stale/empty
-  const loadEquipments = useCallback(async () => {
+  const loadEquipments = useCallback(async (force = false) => {
     const now = Date.now();
     // Instant cache hit — render immediately, skip network
-    if (cachedEquipments && now - lastEquipmentsFetchTime < CACHE_DURATION) {
+    if (!force && cachedEquipments && now - lastEquipmentsFetchTime < CACHE_DURATION) {
       setEquipments(cachedEquipments);
       setIsLoadingEquipments(false);
       setIsBackendOff(false);
       return;
     }
     // Show skeleton only when there is no cached data to display yet
-    setIsLoadingEquipments(!cachedEquipments);
+    if (!cachedEquipments) {
+      setIsLoadingEquipments(true);
+    }
     try {
       let res;
-      try { res = await fetch("http://localhost:5000/api/equipments"); }
-      catch { res = await fetch("/api/equipments"); }
+      try { res = await fetch("http://localhost:5000/api/equipments", { cache: "no-store" }); }
+      catch { res = await fetch("/api/equipments", { cache: "no-store" }); }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
@@ -617,21 +685,23 @@ export default function SelectItem() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Load resources: cache-first, only fetches from network when cache is stale/empty
-  const loadResources = useCallback(async () => {
+  const loadResources = useCallback(async (force = false) => {
     const now = Date.now();
     // Instant cache hit — render immediately, skip network
-    if (cachedResources && now - lastResourcesFetchTime < CACHE_DURATION) {
+    if (!force && cachedResources && now - lastResourcesFetchTime < CACHE_DURATION) {
       setResources(cachedResources);
       setIsLoadingResources(false);
       setIsBackendOff(false);
       return;
     }
     // Show skeleton only when there is no cached data to display yet
-    setIsLoadingResources(!cachedResources);
+    if (!cachedResources) {
+      setIsLoadingResources(true);
+    }
     try {
       let res;
-      try { res = await fetch("http://localhost:5000/api/resources"); }
-      catch { res = await fetch("/api/resources"); }
+      try { res = await fetch("http://localhost:5000/api/resources", { cache: "no-store" }); }
+      catch { res = await fetch("/api/resources", { cache: "no-store" }); }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
@@ -646,6 +716,7 @@ export default function SelectItem() {
           category: r.category || "",
           id: r.resource_code || String(r.resource_id),
           author: r.authors || "",
+          reservations: Array.isArray(r.reservations) ? r.reservations : [],
         }));
         cachedResources = mapped;
         lastResourcesFetchTime = Date.now();
@@ -665,6 +736,17 @@ export default function SelectItem() {
       setIsLoadingResources(false);
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Handler to open schedule modal and immediately refresh fresh bookings from backend
+  const handleOpenScheduleModal = () => {
+    if (!hasItemsChosen || isBackendOff) return;
+    setIsScheduleModalOpen(true);
+    if (itemType === "resource") {
+      loadResources(true);
+    } else if (itemType === "equipment") {
+      loadEquipments(true);
+    }
+  };
 
   // Effect 1 — Pre-warm both caches immediately on first mount (runs once)
   useEffect(() => {
@@ -687,6 +769,7 @@ export default function SelectItem() {
 
   // Clear opposite selection when itemType switches so stale items from the other category are never mixed
   useEffect(() => {
+    setHasCheckedSchedule(false);
     if (itemType === "equipment") {
       setSelectedResource(null);
     } else if (itemType === "resource") {
@@ -931,6 +1014,14 @@ export default function SelectItem() {
 
   // Open modal for pod configuration
   const handleOpenPodModal = (pod) => {
+    if (
+      pod.is_available === false ||
+      (Array.isArray(pod.models) &&
+        pod.models.length > 0 &&
+        pod.models.every((m) => m.is_available === false))
+    ) {
+      return;
+    }
     const current = selectedEquipments[pod.id];
     setActiveModalPod(pod);
     const foundModel =
@@ -940,7 +1031,9 @@ export default function SelectItem() {
           (m.code && m.code === (current?.model_code || current?.modelCode)) ||
           (m.name && m.name === (current?.model_name || current?.modelName)) ||
           (current?.model && current.model.includes(m.code))
-      ) || pod.models[0];
+      ) ||
+      pod.models.find((m) => m.is_available !== false && (m.availableUnits > 0 || m.available_quantity > 0)) ||
+      pod.models[0];
 
     setSelectedModelCode(foundModel?.code || foundModel?.model_code || "");
     const maxLimit = foundModel?.availableUnits || foundModel?.available_quantity || 1;
@@ -950,6 +1043,7 @@ export default function SelectItem() {
 
   // Switch selected model inside modal and cap quantity to new model's max units
   const handleSelectModel = (mod) => {
+    if (mod.is_available === false || (Number(mod.availableUnits) <= 0 && Number(mod.available_quantity) <= 0)) return;
     setSelectedModelCode(mod.code || mod.model_code);
     const maxLimit = mod.availableUnits || mod.available_quantity || 1;
     setTempQty((prev) => Math.min(Math.max(1, Number(prev) || 1), maxLimit));
@@ -963,11 +1057,13 @@ export default function SelectItem() {
         (m) => (m.code || m.model_code) === selectedModelCode
       ) || activeModalPod.models[0];
     if (!chosenModel) return;
+    if (chosenModel.is_available === false || (Number(chosenModel.availableUnits) <= 0 && Number(chosenModel.available_quantity) <= 0)) return;
     const maxLimit = chosenModel.availableUnits || chosenModel.available_quantity || 1;
     const finalQty = Math.min(
       Math.max(1, parseInt(tempQty, 10) || 1),
       maxLimit
     );
+    setHasCheckedSchedule(false);
     setSelectedEquipments((prev) => ({
       ...prev,
       [activeModalPod.id]: {
@@ -987,6 +1083,8 @@ export default function SelectItem() {
         specs: chosenModel.specification || chosenModel.specs || "",
         quantity: Number(finalQty),
         maxQty: maxLimit,
+        is_available: chosenModel.is_available,
+        reservations: Array.isArray(chosenModel.reservations) ? chosenModel.reservations : [],
       },
     }));
     setActiveModalPod(null);
@@ -995,6 +1093,7 @@ export default function SelectItem() {
   // Remove configured pod
   const handleRemovePod = () => {
     if (!activeModalPod) return;
+    setHasCheckedSchedule(false);
     setSelectedEquipments((prev) => {
       const copy = { ...prev };
       delete copy[activeModalPod.id];
@@ -1011,6 +1110,8 @@ export default function SelectItem() {
 
   // Toggle resource row selection (Strict 1 resource limit)
   const handleSelectResourceRow = (res) => {
+    if (res.is_available === false) return;
+    setHasCheckedSchedule(false);
     const isCurrent =
       selectedResource &&
       ((selectedResource.resource_id && res.resource_id && Number(selectedResource.resource_id) === Number(res.resource_id)) ||
@@ -1034,6 +1135,7 @@ export default function SelectItem() {
         is_available: res.is_available,
         id: res.resource_code || String(res.resource_id),
         author: res.authors || res.author || "",
+        reservations: Array.isArray(res.reservations) ? res.reservations : [],
       });
     }
   };
@@ -1050,7 +1152,7 @@ export default function SelectItem() {
 
   // Next button click handler
   const handleNext = () => {
-    if (!hasItemsChosen || isBackendOff) return;
+    if (!hasItemsChosen || isBackendOff || !hasCheckedSchedule) return;
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     const trackedPayload = {
       ...location.state,
@@ -1432,6 +1534,11 @@ export default function SelectItem() {
                         const PodIcon = pod.icon || resolveEquipmentIcon(pod.name, pod.category);
                         const current = selectedEquipments[pod.id];
                         const isSaved = current && current.selected && current.quantity > 0;
+                        const isPodUnavailable =
+                          pod.is_available === false ||
+                          (Array.isArray(pod.models) &&
+                            pod.models.length > 0 &&
+                            pod.models.every((m) => m.is_available === false));
                         const totalUnits = pod.totalQuantity ?? pod.models.reduce(
                           (sum, m) => sum + (m.totalUnits || m.availableUnits || 0),
                           0
@@ -1441,18 +1548,22 @@ export default function SelectItem() {
                           <div
                             key={pod.id}
                             id={`pod-${pod.id}`}
-                            className={`bg-white rounded-2xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between h-full group relative ${
-                              isSaved
+                            className={`rounded-2xl p-5 transition-all flex flex-col justify-between h-full group relative ${
+                              isPodUnavailable
+                                ? "bg-gray-100 border border-gray-300 text-gray-400 cursor-not-allowed select-none"
+                                : isSaved
                                 ? "border-2 border-[#550000] bg-[#550000]/[0.02] shadow-xs"
-                                : "border border-[#d3d3d3] hover:border-[#a12f2f]"
+                                : "bg-white border border-[#d3d3d3] hover:border-[#a12f2f] shadow-sm hover:shadow-md"
                             }`}
                           >
                             <div>
-                              {/* Top Row: Icon + Indicator (if configured) */}
+                              {/* Top Row: Icon + Indicator (if configured / unavailable) */}
                               <div className="flex items-start justify-between gap-2 mb-3">
                                 <div
                                   className={`p-3 rounded-xl inline-flex items-center justify-center w-12 h-12 shrink-0 transition-colors ${
-                                    isSaved
+                                    isPodUnavailable
+                                      ? "bg-gray-200 text-gray-400"
+                                      : isSaved
                                       ? "bg-[#550000] text-white"
                                       : "bg-[#f7f3f3] text-[#550000] group-hover:bg-[#550000]/10"
                                   }`}
@@ -1460,7 +1571,11 @@ export default function SelectItem() {
                                   <PodIcon className="w-6 h-6" />
                                 </div>
 
-                                {isSaved ? (
+                                {isPodUnavailable ? (
+                                  <span className="bg-gray-200 text-gray-600 border border-gray-300 text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap">
+                                    Unavailable
+                                  </span>
+                                ) : isSaved ? (
                                   <span className="bg-[#550000] text-white text-xs font-bold px-2.5 py-1 rounded-full shadow-2xs flex items-center gap-1">
                                     <IconCheck className="w-3.5 h-3.5" />
                                     <span>{current.quantity} {current.quantity === 1 ? "Unit" : "Units"}</span>
@@ -1469,22 +1584,39 @@ export default function SelectItem() {
                               </div>
 
                               {/* Title */}
-                              <h3 className="text-lg font-bold text-[#222222] mb-3 group-hover:text-[#550000] transition-colors leading-tight">
+                              <h3
+                                className={`text-lg font-bold mb-3 leading-tight ${
+                                  isPodUnavailable
+                                    ? "text-gray-500"
+                                    : "text-[#222222] group-hover:text-[#550000] transition-colors"
+                                }`}
+                                title={pod.name}
+                              >
                                 {pod.name}
                               </h3>
 
                               {/* Models count & Total units */}
                               <div className="flex items-center justify-between mt-1 mb-4">
-                                <span className="bg-gray-100 text-[#222222] border border-[#d3d3d3] px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap">
+                                <span
+                                  className={`border px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${
+                                    isPodUnavailable
+                                      ? "bg-gray-200 text-gray-500 border-gray-300"
+                                      : "bg-gray-100 text-[#222222] border-[#d3d3d3]"
+                                  }`}
+                                >
                                   {pod.models.length} {pod.models.length === 1 ? "Model" : "Models"}
                                 </span>
-                                <span className="text-xs font-medium text-[#444444] whitespace-nowrap">
+                                <span
+                                  className={`text-xs font-medium whitespace-nowrap ${
+                                    isPodUnavailable ? "text-gray-400" : "text-[#444444]"
+                                  }`}
+                                >
                                   Total: {totalUnits} {totalUnits === 1 ? "Unit" : "Units"}
                                 </span>
                               </div>
 
-                              {/* Selected Model Tag (if configured) */}
-                              {isSaved && (
+                              {/* Selected Model Tag (if configured and not unavailable) */}
+                              {!isPodUnavailable && isSaved && (
                                 <div className="mb-4 text-xs bg-[#550000]/5 text-[#550000] border border-[#550000]/20 rounded-lg px-2.5 py-1.5 font-medium truncate">
                                   Selected: <strong className="font-semibold">{current.modelCode || current.model}</strong>
                                 </div>
@@ -1493,19 +1625,29 @@ export default function SelectItem() {
 
                             {/* Card Footer / Action Button */}
                             <div className="mt-auto pt-2">
-                              <button
-                                id={`btn-configure-${pod.id}`}
-                                type="button"
-                                onClick={() => handleOpenPodModal(pod)}
-                                className={`w-full py-2.5 px-4 rounded-xl font-semibold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs ${
-                                  isSaved
-                                    ? "bg-[#550000] hover:bg-[#3a0000] text-white"
-                                    : "border border-[#550000] text-[#550000] hover:bg-[#550000] hover:text-white"
-                                }`}
-                              >
-                                <span>{isSaved ? "Modify Configuration" : "Configure"}</span>
-                                <span>{isSaved ? "✎" : "→"}</span>
-                              </button>
+                              {isPodUnavailable ? (
+                                <button
+                                  type="button"
+                                  disabled
+                                  className="w-full py-2.5 px-4 rounded-xl font-semibold text-xs bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed select-none"
+                                >
+                                  Unavailable
+                                </button>
+                              ) : (
+                                <button
+                                  id={`btn-configure-${pod.id}`}
+                                  type="button"
+                                  onClick={() => handleOpenPodModal(pod)}
+                                  className={`w-full py-2.5 px-4 rounded-xl font-semibold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs ${
+                                    isSaved
+                                      ? "bg-[#550000] hover:bg-[#3a0000] text-white"
+                                      : "border border-[#550000] text-[#550000] hover:bg-[#550000] hover:text-white"
+                                  }`}
+                                >
+                                  <span>{isSaved ? "Modify Configuration" : "Configure"}</span>
+                                  <span>{isSaved ? "✎" : "→"}</span>
+                                </button>
+                              )}
                             </div>
                           </div>
                         );
@@ -1712,40 +1854,55 @@ export default function SelectItem() {
                             paginatedResources.map((res) => {
                               const resCode = res.resource_code || res.id;
                               const resAuthors = res.authors || res.author || "";
+                              const isUnavailable = res.is_available === false;
                               const isSelected = Boolean(
                                 selectedResource &&
-                                ((selectedResource.resource_id && res.resource_id && selectedResource.resource_id === res.resource_id) ||
+                                ((selectedResource.resource_id && res.resource_id && Number(selectedResource.resource_id) === Number(res.resource_id)) ||
                                  (selectedResource.resource_code && res.resource_code && selectedResource.resource_code === res.resource_code) ||
                                  (selectedResource.id && res.id && selectedResource.id === res.id) ||
                                  (selectedResource.resource_code && res.id && selectedResource.resource_code === res.id) ||
                                  (selectedResource.id && res.resource_code && selectedResource.id === res.resource_code))
                               );
-                              const isMuted = selectedResource !== null && !isSelected;
-
                               return (
                                 <tr
                                   key={res.resource_id || resCode}
-                                  onClick={() => handleSelectResourceRow(res)}
-                                  className={`transition-all cursor-pointer ${
-                                    isSelected
-                                      ? "border-2 border-[#550000] bg-[#550000]/5 font-semibold"
-                                      : isMuted
-                                      ? "opacity-50 hover:opacity-80 hover:bg-gray-50"
-                                      : "hover:bg-gray-50/80"
+                                  onClick={() => {
+                                    if (isUnavailable) return;
+                                    handleSelectResourceRow(res);
+                                  }}
+                                  className={`relative group border-b border-[#f0f0f0] transition-all ${
+                                    isUnavailable
+                                      ? "bg-gray-50 text-gray-500 cursor-not-allowed select-none"
+                                      : isSelected
+                                      ? "bg-[#550000]/[0.06] ring-2 ring-inset ring-[#550000] cursor-pointer"
+                                      : "bg-white hover:bg-[#faf8f8] cursor-pointer"
                                   }`}
                                 >
-                                  <td className="px-4 py-3 font-bold text-[#550000] whitespace-nowrap align-top">
+                                  {/* Standard Table Cells: CODE, TITLE & AUTHOR (no hover tooltip), YEAR, COURSE, CATEGORY, ACTION */}
+                                  <td className={`px-4 py-3 font-bold whitespace-nowrap align-top ${
+                                    isUnavailable ? "text-gray-400" : "text-[#550000]"
+                                  }`}>
                                     {resCode}
                                   </td>
                                   <td className="px-4 py-3 align-top">
-                                    <div className="text-gray-900 font-bold leading-snug">
+                                    <div
+                                      className={`font-bold leading-snug ${
+                                        isUnavailable ? "text-gray-700" : "text-gray-900"
+                                      }`}
+                                    >
                                       {res.title}
                                     </div>
-                                    <div className="text-[11px] text-gray-500 mt-0.5">
+                                    <div
+                                      className={`text-[11px] mt-0.5 ${
+                                        isUnavailable ? "text-gray-400" : "text-gray-500"
+                                      }`}
+                                    >
                                       {resAuthors}
                                     </div>
                                   </td>
-                                  <td className="px-4 py-3 text-center text-gray-700 whitespace-nowrap align-top">
+                                  <td className={`px-4 py-3 text-center whitespace-nowrap align-top ${
+                                    isUnavailable ? "text-gray-400" : "text-gray-700"
+                                  }`}>
                                     {res.year}
                                   </td>
                                   <td className="px-4 py-3 text-center align-top">
@@ -1759,17 +1916,35 @@ export default function SelectItem() {
                                     </span>
                                   </td>
                                   <td className="px-4 py-3 text-center whitespace-nowrap align-top">
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setAbstractResource(res);
-                                      }}
-                                      className="border border-[#550000] text-[#550000] hover:bg-[#550000] hover:text-white px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer"
-                                    >
-                                      View Abstract
-                                    </button>
+                                    {isUnavailable ? (
+                                      <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-gray-200 text-gray-500 border border-gray-300 pointer-events-none select-none">
+                                        Unavailable
+                                      </span>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setAbstractResource(res);
+                                        }}
+                                        className="border border-[#550000] text-[#550000] hover:bg-[#550000] hover:text-white px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer"
+                                      >
+                                        View Abstract
+                                      </button>
+                                    )}
                                   </td>
+
+                                  {/* Full-Row Gray/Ash Overlay for Unavailable Items (Disappears on Hover) */}
+                                  {isUnavailable && (
+                                    <td
+                                      colSpan={6}
+                                      className="absolute inset-0 bg-gray-200/95 backdrop-blur-xs flex items-center justify-center opacity-100 group-hover:opacity-0 pointer-events-none transition-opacity duration-200 z-10"
+                                    >
+                                      <span className="text-sm font-bold text-gray-600 tracking-wider uppercase">
+                                        Unavailable
+                                      </span>
+                                    </td>
+                                  )}
                                 </tr>
                               );
                             })
@@ -1886,51 +2061,48 @@ export default function SelectItem() {
           )}
 
           {/* ─────────────────────────────────────
-              4. BOTTOM TOTAL BAR & CENTERED ACTIONS
+              4. BOTTOM CONFIRM SELECTION & SCHEDULE BAR & CENTERED ACTIONS
               (Only rendered once itemType !== null)
               ───────────────────────────────────── */}
           {itemType !== null && (
             <div className="mt-auto pt-4" aria-label="Selection Summary & Actions">
-              {/* Warning placed at the bottom before Selected Resource: {title} */}
-              {!isBackendOff && itemType === "resource" && (
-                <div className="bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-3 text-sm font-medium mb-3 flex items-center gap-2 shadow-2xs">
-                  <span>⚠️</span>
-                  <span>1 learning resource per requestor only.</span>
-                </div>
-              )}
-
-              {/* Total Selected Bar */}
-              <div
-                id="total-selected-bar"
-                className="w-full bg-[#550000] text-white rounded-xl py-3 px-6 shadow-sm flex items-center justify-between mb-6 flex-wrap gap-2"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-white shrink-0">
-                    <IconBox className="w-5 h-5 text-white" />
+              {/* Confirm Selection & Schedule Card */}
+              <div className="bg-[#f7f3f3] border border-[#d3d3d3] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 mt-6">
+                {/* Left Side (Icon + Title + Selected Item Subtitle) */}
+                <div className="flex items-center gap-3 w-full sm:w-auto">
+                  <div className="w-10 h-10 rounded-full bg-white border border-[#d3d3d3] flex items-center justify-center text-[#550000] shrink-0">
+                    <IconCalendarCheck className="w-5 h-5 text-[#550000]" />
                   </div>
-                  <span className="text-xs sm:text-sm font-semibold tracking-wide">
-                    {itemType === "equipment" && (
-                      totalEquipTypes > 0
-                        ? `${totalEquipTypes} equipment types, ${totalEquipUnits} total units selected`
-                        : "No items selected"
-                    )}
-                    {itemType === "resource" && (
-                      selectedResource
-                        ? `Selected Resource: ${selectedResource.title} (1 unit)`
-                        : "No items selected"
-                    )}
-                  </span>
+                  <div>
+                    <h3 className="text-sm sm:text-base font-bold text-[#111111] m-0">
+                      Confirm Item &amp; Check Reserved Schedules
+                    </h3>
+                    <p className="text-xs text-[#666666] m-0 mt-0.5">
+                      Check existing reserved schedules for your selected item(s) before proceeding to Step 2.
+                    </p>
+                  </div>
                 </div>
 
-                {hasItemsChosen && !isBackendOff && (
-                  <span className="text-[11px] bg-white/20 text-white px-2.5 py-0.5 rounded-full font-semibold">
-                    Step 1 Ready
-                  </span>
-                )}
+                {/* Right Side Action Button */}
+                <button
+                  id="btn-check-schedule"
+                  type="button"
+                  onClick={handleOpenScheduleModal}
+                  disabled={!hasItemsChosen || isBackendOff}
+                  className={`font-bold text-xs sm:text-sm px-6 py-2.5 rounded-full transition-all shrink-0 ${
+                    !hasItemsChosen || isBackendOff
+                      ? "bg-white border-2 border-[#d3d3d3] text-[#999999] opacity-50 cursor-not-allowed shadow-2xs"
+                      : hasCheckedSchedule
+                      ? "bg-emerald-600 hover:bg-emerald-700 border-2 border-emerald-600 text-white shadow-xs cursor-pointer"
+                      : "bg-white border-2 border-[#550000] text-[#550000] hover:bg-[#550000] hover:text-white shadow-2xs cursor-pointer"
+                  }`}
+                >
+                  {hasCheckedSchedule ? "✓ Schedule Checked" : "Check Schedule"}
+                </button>
               </div>
 
               {/* Centered Action Buttons */}
-              <div className="flex items-center justify-center gap-4">
+              <div className="flex items-center justify-center gap-4 mt-6">
                 {/* Back Button */}
                 <button
                   id="btn-flow-back"
@@ -1946,9 +2118,9 @@ export default function SelectItem() {
                   id="btn-flow-next"
                   type="button"
                   onClick={handleNext}
-                  disabled={!hasItemsChosen || isBackendOff}
+                  disabled={!hasItemsChosen || isBackendOff || !hasCheckedSchedule}
                   className={`font-semibold text-xs sm:text-sm px-8 py-3 rounded-xl shadow-md transition-all cursor-pointer ${
-                    !hasItemsChosen || isBackendOff
+                    !hasItemsChosen || isBackendOff || !hasCheckedSchedule
                       ? "bg-gray-300 text-gray-500 cursor-not-allowed shadow-none"
                       : "bg-[#550000] hover:bg-[#3a0000] text-white hover:shadow-lg active:scale-95"
                   }`}
@@ -2033,19 +2205,19 @@ export default function SelectItem() {
 
               <div className="space-y-3">
                 {activeModalPod.models.map((mod) => {
-                  const isModelSelected = selectedModelCode === mod.code;
-                  const isAvailable = mod.availableUnits > 0;
+                  const isModelSelected = selectedModelCode === (mod.code || mod.model_code);
+                  const isAvailable = mod.is_available !== false && (Number(mod.availableUnits) > 0 || Number(mod.available_quantity) > 0);
 
                   return (
                     <div
-                      key={mod.code}
+                      key={mod.code || mod.model_code || mod.equipment_id}
                       onClick={() => {
                         if (!isAvailable) return;
                         handleSelectModel(mod);
                       }}
                       className={`rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${
                         !isAvailable
-                          ? "opacity-50 border border-gray-200 bg-gray-50 cursor-not-allowed"
+                          ? "bg-gray-100 border border-gray-300 text-gray-400 cursor-not-allowed select-none"
                           : isModelSelected
                           ? "border-2 border-[#550000] bg-[#550000]/5 ring-1 ring-[#550000] cursor-pointer shadow-2xs"
                           : "border border-[#d3d3d3] bg-[#f7f3f3] hover:border-[#a12f2f]/60 hover:bg-[#faf7f7] cursor-pointer"
@@ -2055,31 +2227,48 @@ export default function SelectItem() {
                       <div className="flex items-start sm:items-center gap-3 flex-1 min-w-0 pr-0 sm:pr-4">
                         <div
                           className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 transition-colors ${
-                            isModelSelected
+                            !isAvailable
+                              ? "border-gray-300 bg-gray-200"
+                              : isModelSelected
                               ? "border-[#550000] bg-[#550000]"
                               : "border-[#d3d3d3] bg-white"
                           }`}
                         >
-                          {isModelSelected && (
+                          {isModelSelected && isAvailable && (
                             <div className="w-2 h-2 rounded-full bg-white" />
                           )}
                         </div>
 
                         <div className="flex-1 min-w-0">
-                          <div className="text-sm font-bold text-[#222222] leading-snug">
+                          <div
+                            className={`text-sm font-bold leading-snug ${
+                              !isAvailable ? "text-gray-500" : "text-[#222222]"
+                            }`}
+                            title={`${mod.code} : ${mod.name}`}
+                          >
                             {mod.code} : {mod.name}
                           </div>
-                          <div className="text-xs text-[#666666] mt-1 leading-relaxed">
+                          <div
+                            className={`text-xs mt-1 leading-relaxed ${
+                              !isAvailable ? "text-gray-400" : "text-[#666666]"
+                            }`}
+                          >
                             {mod.specs}
                           </div>
                         </div>
                       </div>
 
-                      {/* Right / Stock Capsule */}
+                      {/* Right / Stock or Unavailable Badge */}
                       <div className="flex items-center justify-end shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#d3d3d3]/50">
-                        <span className="bg-gray-100 text-[#222222] border border-[#d3d3d3] px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap">
-                          {mod.availableUnits} {mod.availableUnits === 1 ? "Unit" : "Units"}
-                        </span>
+                        {!isAvailable ? (
+                          <span className="bg-gray-200 text-gray-600 border border-gray-300 px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap">
+                            Unavailable
+                          </span>
+                        ) : (
+                          <span className="bg-gray-100 text-[#222222] border border-[#d3d3d3] px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap">
+                            {mod.availableUnits} {mod.availableUnits === 1 ? "Unit" : "Units"}
+                          </span>
+                        )}
                       </div>
                     </div>
                   );
@@ -2095,7 +2284,11 @@ export default function SelectItem() {
                 </span>
                 <span className="text-xs text-[#666666] mt-0.5 block">
                   Available for <strong className="text-[#550000]">{selectedModelObj?.code || "selected model"}</strong>:{" "}
-                  <strong className="text-[#222222]">{currentModelMax} {currentModelMax === 1 ? "unit" : "units"} max</strong>
+                  <strong className="text-[#222222]">
+                    {selectedModelObj?.is_available === false || currentModelMax <= 0
+                      ? "Unavailable (0 units)"
+                      : `${currentModelMax} ${currentModelMax === 1 ? "unit" : "units"} max`}
+                  </strong>
                 </span>
               </div>
 
@@ -2105,8 +2298,8 @@ export default function SelectItem() {
                   <button
                     type="button"
                     onClick={() => setTempQty((q) => Math.max(1, (Number(q) || 1) - 1))}
-                    disabled={Number(tempQty) <= 1}
-                    className="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-100 text-gray-700 hover:bg-[#550000] hover:text-white transition-colors disabled:opacity-40 text-sm font-bold cursor-pointer"
+                    disabled={selectedModelObj?.is_available === false || currentModelMax <= 0 || Number(tempQty) <= 1}
+                    className="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-100 text-gray-700 hover:bg-[#550000] hover:text-white transition-colors disabled:opacity-40 text-sm font-bold cursor-pointer disabled:cursor-not-allowed"
                     aria-label="Decrease quantity"
                   >
                     -
@@ -2115,7 +2308,8 @@ export default function SelectItem() {
                     type="number"
                     min="1"
                     max={currentModelMax}
-                    value={tempQty}
+                    value={selectedModelObj?.is_available === false || currentModelMax <= 0 ? 0 : tempQty}
+                    disabled={selectedModelObj?.is_available === false || currentModelMax <= 0}
                     onChange={(e) => {
                       const val = e.target.value;
                       if (val === "") {
@@ -2135,14 +2329,14 @@ export default function SelectItem() {
                         setTempQty(currentModelMax);
                       }
                     }}
-                    className="w-14 text-center font-bold text-sm text-[#3a0000] bg-transparent border-0 focus:outline-none"
+                    className="w-14 text-center font-bold text-sm text-[#3a0000] bg-transparent border-0 focus:outline-none disabled:text-gray-400"
                     aria-label="Quantity input"
                   />
                   <button
                     type="button"
                     onClick={() => setTempQty((q) => Math.min(currentModelMax, (Number(q) || 0) + 1))}
-                    disabled={Number(tempQty) >= currentModelMax}
-                    className="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-100 text-gray-700 hover:bg-[#550000] hover:text-white transition-colors disabled:opacity-40 text-sm font-bold cursor-pointer"
+                    disabled={selectedModelObj?.is_available === false || currentModelMax <= 0 || Number(tempQty) >= currentModelMax}
+                    className="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-100 text-gray-700 hover:bg-[#550000] hover:text-white transition-colors disabled:opacity-40 text-sm font-bold cursor-pointer disabled:cursor-not-allowed"
                     aria-label="Increase quantity"
                   >
                     +
@@ -2176,7 +2370,12 @@ export default function SelectItem() {
                   id="btn-save-equipment-config"
                   type="button"
                   onClick={handleSavePod}
-                  className="bg-[#550000] hover:bg-[#3a0000] text-white px-5 py-2.5 rounded-xl font-semibold text-xs transition-all shadow-sm cursor-pointer"
+                  disabled={!selectedModelObj || selectedModelObj.is_available === false || currentModelMax <= 0}
+                  className={`px-5 py-2.5 rounded-xl font-semibold text-xs transition-all shadow-sm ${
+                    !selectedModelObj || selectedModelObj.is_available === false || currentModelMax <= 0
+                      ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                      : "bg-[#550000] hover:bg-[#3a0000] text-white cursor-pointer"
+                  }`}
                 >
                   Confirm Configuration
                 </button>
@@ -2235,14 +2434,31 @@ export default function SelectItem() {
             </div>
 
             <div className="flex items-center justify-between pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  handleSelectResourceRow(abstractResource);
-                  setAbstractResource(null);
-                }}
-                className={`px-4 py-2 rounded-xl text-xs font-semibold shadow-2xs transition-all cursor-pointer ${
-                  Boolean(
+              {abstractResource.is_available === false ? (
+                <span className="bg-gray-200 text-gray-600 border border-gray-300 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">
+                  Unavailable
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleSelectResourceRow(abstractResource);
+                    setAbstractResource(null);
+                  }}
+                  className={`px-4 py-2 rounded-xl text-xs font-semibold shadow-2xs transition-all cursor-pointer ${
+                    Boolean(
+                      selectedResource &&
+                      ((selectedResource.resource_id && abstractResource.resource_id && selectedResource.resource_id === abstractResource.resource_id) ||
+                       (selectedResource.resource_code && abstractResource.resource_code && selectedResource.resource_code === abstractResource.resource_code) ||
+                       (selectedResource.id && abstractResource.id && selectedResource.id === abstractResource.id) ||
+                       (selectedResource.resource_code && abstractResource.id && selectedResource.resource_code === abstractResource.id) ||
+                       (selectedResource.id && abstractResource.resource_code && selectedResource.id === abstractResource.resource_code))
+                    )
+                      ? "bg-gray-200 text-gray-700 hover:bg-gray-300"
+                      : "bg-[#550000] hover:bg-[#3a0000] text-white"
+                  }`}
+                >
+                  {Boolean(
                     selectedResource &&
                     ((selectedResource.resource_id && abstractResource.resource_id && selectedResource.resource_id === abstractResource.resource_id) ||
                      (selectedResource.resource_code && abstractResource.resource_code && selectedResource.resource_code === abstractResource.resource_code) ||
@@ -2250,27 +2466,225 @@ export default function SelectItem() {
                      (selectedResource.resource_code && abstractResource.id && selectedResource.resource_code === abstractResource.id) ||
                      (selectedResource.id && abstractResource.resource_code && selectedResource.id === abstractResource.resource_code))
                   )
-                    ? "bg-gray-200 text-gray-700 hover:bg-gray-300"
-                    : "bg-[#550000] hover:bg-[#3a0000] text-white"
-                }`}
-              >
-                {Boolean(
-                  selectedResource &&
-                  ((selectedResource.resource_id && abstractResource.resource_id && selectedResource.resource_id === abstractResource.resource_id) ||
-                   (selectedResource.resource_code && abstractResource.resource_code && selectedResource.resource_code === abstractResource.resource_code) ||
-                   (selectedResource.id && abstractResource.id && selectedResource.id === abstractResource.id) ||
-                   (selectedResource.resource_code && abstractResource.id && selectedResource.resource_code === abstractResource.id) ||
-                   (selectedResource.id && abstractResource.resource_code && selectedResource.id === abstractResource.resource_code))
-                )
-                  ? "Deselect Resource"
-                  : "Select this Resource"}
-              </button>
+                    ? "Deselect Resource"
+                    : "Select this Resource"}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setAbstractResource(null)}
                 className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-600 hover:bg-gray-100 cursor-pointer"
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════
+          RESERVED SCHEDULES POP-UP MODAL
+          ═══════════════════════════════════════ */}
+      {isScheduleModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-schedule-title"
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
+          onClick={() => setIsScheduleModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-3xl border border-[#d3d3d3] shadow-2xl max-w-xl w-full p-6 sm:p-7 max-h-[85vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="flex items-start justify-between pb-4 border-b border-[#f0f0f0]">
+              <div>
+                <h2
+                  id="modal-schedule-title"
+                  className="text-xl font-bold text-[#550000] m-0 leading-tight"
+                >
+                  Reserved Schedules
+                </h2>
+                <p className="text-xs text-[#666666] mt-0.5 m-0">
+                  Avoid overlapping with these booked dates and times in Step 2.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsScheduleModalOpen(false)}
+                className="w-8 h-8 rounded-full hover:bg-[#f4f4f4] text-[#666666] flex items-center justify-center cursor-pointer transition-colors"
+                aria-label="Close modal"
+              >
+                <IconClose className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Scrollable Body */}
+            <div className="overflow-y-auto space-y-4 my-5 pr-1 flex-1">
+              {/* A. If Requesting a Resource */}
+              {itemType === "resource" && selectedResource && (() => {
+                const found = resources.find(
+                  (r) => Number(r.resource_id) === Number(selectedResource.resource_id)
+                );
+                const resvs = (found && Array.isArray(found.reservations))
+                  ? found.reservations
+                  : (selectedResource.reservations || []);
+                const activeSlots = resvs.filter((r) => {
+                  if (!r.end_of_use) return false;
+                  return new Date(r.end_of_use).getTime() > Date.now();
+                });
+
+                return (
+                  <div className="bg-[#f7f3f3] border border-[#d3d3d3] rounded-2xl p-4">
+                    <div className="text-sm font-bold text-[#111111] uppercase mb-3 pb-2 border-b border-[#e5e5e5]">
+                      {selectedResource.title}
+                    </div>
+                    {activeSlots.length > 0 ? (
+                      <div className="space-y-2">
+                        {activeSlots.map((slot, sIdx) => {
+                          const { dateStr, timeStr } = formatReservationSlot(
+                            slot.start_of_use,
+                            slot.end_of_use
+                          );
+                          return (
+                            <div
+                              key={slot.reqform_id || sIdx}
+                              className="bg-white border border-[#e5e5e5] rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-[#222222]"
+                            >
+                              <span>{dateStr}</span>
+                              <span className="text-[#555555] font-medium">{timeStr}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl p-3 text-xs font-semibold">
+                        ✓ No active reservations. All open schedules are available.
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* B. If Requesting Equipment */}
+              {itemType === "equipment" && (() => {
+                const groups = {};
+                for (const [, item] of savedEquipmentEntries) {
+                  const eqName = item.equipment_name || item.title || "Equipment";
+                  if (!groups[eqName]) {
+                    groups[eqName] = [];
+                  }
+                  let resvs = [];
+                  for (const eq of equipments) {
+                    for (const m of eq.models || []) {
+                      if (
+                        Number(m.equipment_id) === Number(item.equipment_id) &&
+                        Array.isArray(m.reservations)
+                      ) {
+                        resvs = m.reservations;
+                        break;
+                      }
+                    }
+                  }
+                  if (!resvs.length && Array.isArray(item.reservations)) {
+                    resvs = item.reservations;
+                  }
+                  groups[eqName].push({
+                    ...item,
+                    reservations: resvs,
+                  });
+                }
+
+                const groupKeys = Object.keys(groups);
+                if (groupKeys.length === 0) {
+                  return (
+                    <div className="text-center py-6 text-xs text-gray-500">
+                      No equipment selected yet.
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="space-y-4">
+                    {groupKeys.map((eqName) => {
+                      const modelsList = groups[eqName];
+                      return (
+                        <div
+                          key={eqName}
+                          className="bg-[#f7f3f3] border border-[#d3d3d3] rounded-2xl p-4 space-y-3"
+                        >
+                          <div className="text-sm font-extrabold text-[#550000] uppercase tracking-wide">
+                            {eqName}
+                          </div>
+                          <div className="space-y-3">
+                            {modelsList.map((model) => {
+                              const slots = (model.reservations || []).filter((r) => {
+                                if (!r.end_of_use) return false;
+                                return new Date(r.end_of_use).getTime() > Date.now();
+                              });
+
+                              return (
+                                <div
+                                  key={model.equipment_id || model.modelCode || model.model_name}
+                                  className="bg-white border border-[#e5e5e5] rounded-xl p-3"
+                                >
+                                  <div className="text-xs font-bold text-[#111111] mb-2">
+                                    {model.model_name || model.modelName || model.modelCode || "Standard Model"}
+                                  </div>
+                                  {slots.length > 0 ? (
+                                    <div className="space-y-1.5">
+                                      {slots.map((slot, sIdx) => {
+                                        const { dateStr, timeStr } = formatReservationSlot(
+                                          slot.start_of_use,
+                                          slot.end_of_use
+                                        );
+                                        return (
+                                          <div
+                                            key={slot.reqform_id || sIdx}
+                                            className="bg-white border border-[#e5e5e5] rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-[#222222]"
+                                          >
+                                            <span>{dateStr}</span>
+                                            <span className="text-[#555555] font-medium">{timeStr}</span>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  ) : (
+                                    <div className="text-xs text-emerald-700 font-medium">
+                                      No reserved schedules for this model.
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#d3d3d3]">
+              <button
+                type="button"
+                onClick={() => setIsScheduleModalOpen(false)}
+                className="px-5 py-2.5 rounded-full border border-[#d3d3d3] text-xs font-semibold text-[#444444] hover:bg-[#f7f3f3] cursor-pointer transition-colors"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setHasCheckedSchedule(true);
+                  setIsScheduleModalOpen(false);
+                }}
+                className="px-7 py-2.5 rounded-full bg-[#550000] hover:bg-[#3a0000] text-white text-xs font-bold shadow-sm transition-all cursor-pointer"
+              >
+                Proceed
               </button>
             </div>
           </div>

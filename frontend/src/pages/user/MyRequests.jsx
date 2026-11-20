@@ -104,6 +104,26 @@ function IconInbox() {
   );
 }
 
+function IconAlert() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+      <line x1="12" y1="9" x2="12" y2="13" />
+      <line x1="12" y1="17" x2="12.01" y2="17" />
+    </svg>
+  );
+}
+
 /* ══════════════════════════════════════════════════════════════
    FORMATTING & NORMALIZATION HELPERS
    ══════════════════════════════════════════════════════════════ */
@@ -171,6 +191,7 @@ function normalizeRequests(rows) {
     else if (s === "ready_to_claim" || s === "ready to claim") mappedStatus = "Ready to Claim";
     else if (s === "claimed") mappedStatus = "Claimed";
     else if (s === "borrowed") mappedStatus = "Borrowed";
+    else if (s === "return_pending" || s === "return pending" || s === "request pending") mappedStatus = "return_pending";
     else if (s === "returned") mappedStatus = "Returned";
     else if (s === "completed") mappedStatus = "Completed";
     else if (s === "cancelled") mappedStatus = "Cancelled";
@@ -230,6 +251,9 @@ function normalizeRequests(rows) {
         status: mappedStatus,
         cancellation_reason: row.cancellation_reason || null,
         rejection_reason: row.rejection_reason || null,
+        return_requested_at: row.return_requested_at || null,
+        is_late: row.is_late || false,
+        late_minutes: row.late_minutes || 0,
         created_at: row.created_at,
       };
     } else {
@@ -264,6 +288,9 @@ function normalizeRequests(rows) {
         status: mappedStatus,
         cancellation_reason: row.cancellation_reason || null,
         rejection_reason: row.rejection_reason || null,
+        return_requested_at: row.return_requested_at || null,
+        is_late: row.is_late || false,
+        late_minutes: row.late_minutes || 0,
         created_at: row.created_at,
       };
     }
@@ -322,6 +349,15 @@ function StatusBadge({ status }) {
           {norm === "borrowed" ? "Borrowed" : "Claimed"}
         </span>
       );
+    case "return_pending":
+    case "return pending":
+    case "request pending":
+      return (
+        <span className="bg-amber-50 text-amber-800 border border-amber-300 px-3 py-1 rounded-full inline-flex flex-col items-center justify-center leading-tight whitespace-nowrap">
+          <span className="text-[11px] font-bold">Request</span>
+          <span className="text-[11px] font-bold">Pending</span>
+        </span>
+      );
     case "returned":
     case "completed":
       return (
@@ -365,6 +401,9 @@ export default function MyRequests() {
   const [isLoading, setIsLoading] = useState(true);
   const [currentUserId, setCurrentUserId] = useState(null);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [isReturning, setIsReturning] = useState(false);
+  const [returnModalRequest, setReturnModalRequest] = useState(null);
+  const [cancelModalRequest, setCancelModalRequest] = useState(null);
 
   // Filter and search states
   const [selectedType, setSelectedType] = useState("All Types");
@@ -477,10 +516,12 @@ export default function MyRequests() {
       }
       // Status filter
       if (selectedStatus !== "All Statuses") {
-        const selNorm = selectedStatus.toLowerCase();
-        const reqNorm = (req.status || "").toLowerCase();
+        const selNorm = selectedStatus.toLowerCase().replace(/\s+/g, "_");
+        const reqNorm = (req.status || "").toLowerCase().replace(/\s+/g, "_");
         if (selNorm === "claimed" || selNorm === "borrowed") {
           if (reqNorm !== "claimed" && reqNorm !== "borrowed") return false;
+        } else if (selNorm === "request_pending" || selNorm === "return_pending") {
+          if (reqNorm !== "return_pending" && reqNorm !== "request_pending") return false;
         } else if (selNorm !== reqNorm) {
           return false;
         }
@@ -507,7 +548,10 @@ export default function MyRequests() {
         const matchesLocation = (req.location || "").toLowerCase().includes(query);
         const matchesProf = (req.endorsing_professor || "").toLowerCase().includes(query);
         const matchesSection = (req.section || "").toLowerCase().includes(query);
-        const matchesStatus = (req.status || "").toLowerCase().includes(query);
+        const matchesStatus =
+          (req.status || "").toLowerCase().includes(query) ||
+          ((req.status || "").toLowerCase() === "return_pending" &&
+            ("request pending".includes(query) || "return pending".includes(query)));
 
         return (
           matchesId ||
@@ -615,6 +659,121 @@ export default function MyRequests() {
     }
   };
 
+  // Return item handler
+  const handleReturnItem = async (reqToReturn) => {
+    if (!reqToReturn) return;
+    const formId = reqToReturn.raw_id || reqToReturn.reqform_id;
+    if (!formId) return;
+
+    let uid = currentUserId;
+    if (!uid) {
+      const stored = getStoredUser();
+      uid = stored?.id || stored?.user_id;
+    }
+
+    if (!uid) {
+      setAlertNotification({
+        type: "error",
+        message: "User session is missing. Please log in again.",
+      });
+      return;
+    }
+
+    setIsReturning(true);
+    try {
+      const body = JSON.stringify({ user_id: uid });
+      let res;
+
+      try {
+        res = await fetch(`/api/requests/${formId}/return-item`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body,
+        });
+      } catch {
+        res = await fetch(`http://localhost:5000/api/requests/${formId}/return-item`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body,
+        });
+      }
+
+      if (!res.ok) {
+        res = await fetch(`http://localhost:5000/api/requests/${formId}/return-item`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body,
+        });
+      }
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        throw new Error(json?.error || "Failed to mark item as returned.");
+      }
+
+      // Update local state so row's status immediately changes to return_pending
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.raw_id === formId || r.reqform_id === formId || r.req_id === reqToReturn.req_id
+            ? {
+                ...r,
+                status: "return_pending",
+                return_requested_at: json?.data?.return_requested_at || new Date().toISOString(),
+                is_late: json?.is_late ?? false,
+                late_minutes: json?.late_minutes ?? 0,
+              }
+            : r
+        )
+      );
+
+      if (
+        activeModalRequest &&
+        (activeModalRequest.raw_id === formId ||
+          activeModalRequest.reqform_id === formId ||
+          activeModalRequest.req_id === reqToReturn.req_id)
+      ) {
+        setActiveModalRequest((prev) => ({
+          ...prev,
+          status: "return_pending",
+          return_requested_at: json?.data?.return_requested_at || new Date().toISOString(),
+          is_late: json?.is_late ?? false,
+          late_minutes: json?.late_minutes ?? 0,
+        }));
+      }
+
+      setReturnModalRequest(null);
+
+      // Handle toast notification
+      if (json?.is_late) {
+        setAlertNotification({
+          type: "warning",
+          message: `Return submitted, but exceeded the 30-minute grace period (${json.late_minutes} mins late). A late return warning was recorded on your profile.`,
+        });
+      } else {
+        setAlertNotification({
+          type: "success",
+          message: "Item return requested successfully within the grace period. Pending admin verification.",
+        });
+      }
+
+      setTimeout(() => {
+        setAlertNotification(null);
+      }, 6000);
+    } catch (err) {
+      console.error("Return item error:", err);
+      setAlertNotification({
+        type: "error",
+        message: err.message || "Failed to submit return request.",
+      });
+      setTimeout(() => {
+        setAlertNotification(null);
+      }, 5000);
+    } finally {
+      setIsReturning(false);
+    }
+  };
+
   // Reset filters handler
   const handleClearFilters = () => {
     setSelectedType("All Types");
@@ -674,11 +833,17 @@ export default function MyRequests() {
             className={`flex items-center justify-between px-4 py-3 rounded-xl border text-sm font-medium transition-all ${
               alertNotification.type === "error"
                 ? "bg-red-50 border-red-200 text-red-800"
+                : alertNotification.type === "warning"
+                ? "bg-amber-50 border-amber-300 text-amber-900"
                 : "bg-emerald-50 border-emerald-200 text-emerald-800"
             }`}
           >
             <div className="flex items-center gap-2">
-              <IconCheck />
+              {alertNotification.type === "warning" || alertNotification.type === "error" ? (
+                <IconAlert />
+              ) : (
+                <IconCheck />
+              )}
               <span>{alertNotification.message}</span>
             </div>
             <button
@@ -743,6 +908,7 @@ export default function MyRequests() {
                 <option value="Ready to Claim">Ready to Claim</option>
                 <option value="Claimed">Claimed</option>
                 <option value="Borrowed">Borrowed</option>
+                <option value="Request Pending">Request Pending</option>
                 <option value="Returned">Returned</option>
                 <option value="Rejected">Rejected</option>
                 <option value="Cancelled">Cancelled</option>
@@ -831,7 +997,14 @@ export default function MyRequests() {
                     >
                       {/* 1. Req ID */}
                       <td className="px-4 py-3.5 text-sm font-semibold text-[#550000] whitespace-nowrap">
-                        {req.req_id}
+                        <button
+                          type="button"
+                          onClick={() => handleOpenDetails(req)}
+                          className="text-[#550000] hover:underline cursor-pointer font-semibold text-left p-0 bg-transparent border-0"
+                          title={`View details for ${req.req_id}`}
+                        >
+                          {req.req_id}
+                        </button>
                       </td>
 
                       {/* 2. Type */}
@@ -889,17 +1062,69 @@ export default function MyRequests() {
                         <StatusBadge status={req.status} />
                       </td>
 
-                      {/* 7. Action: One button only - 'View Details' */}
+                      {/* 7. Action column */}
                       <td className="px-4 py-3.5 text-sm text-center whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenDetails(req)}
-                          className="inline-flex items-center justify-center px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#550000] text-white hover:bg-[#3a0000] active:scale-95 transition-all shadow-xs cursor-pointer"
-                          title={`View details for ${req.req_id}`}
-                          aria-label={`View details for request ${req.req_id}`}
-                        >
-                          View Details
-                        </button>
+                        {(() => {
+                          const s = (req.status || "").toLowerCase().trim();
+                          if (s === "pending") {
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => setCancelModalRequest(req)}
+                                className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-red-50 text-red-700 border border-red-300 hover:bg-red-100 hover:text-red-800 transition-all cursor-pointer shadow-2xs"
+                                title={`Cancel request ${req.req_id}`}
+                              >
+                                Cancel
+                              </button>
+                            );
+                          }
+                          if (s === "ready_to_claim" || s === "ready to claim") {
+                            return (
+                              <button
+                                type="button"
+                                disabled
+                                aria-disabled="true"
+                                className="bg-gray-100 text-gray-500 border border-gray-300 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-not-allowed select-none"
+                                title="Available once item is borrowed"
+                              >
+                                Return Item
+                              </button>
+                            );
+                          }
+                          if (s === "borrowed") {
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => setReturnModalRequest(req)}
+                                className="bg-[#550000] hover:bg-[#3a0000] text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer shadow-2xs"
+                                title={`Return item for ${req.req_id}`}
+                              >
+                                Return Item
+                              </button>
+                            );
+                          }
+                          if (s === "return_pending" || s === "return pending" || s === "request pending") {
+                            return (
+                              <span
+                                className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 select-none whitespace-nowrap"
+                                title="Return requested, awaiting admin verification"
+                              >
+                                Awaiting Verification
+                              </span>
+                            );
+                          }
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenDetails(req)}
+                              className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#550000] text-white hover:bg-[#3a0000] active:scale-95 transition-all shadow-2xs cursor-pointer"
+                              title={`View details for ${req.req_id}`}
+                              aria-label={`View details for request ${req.req_id}`}
+                            >
+                              View Details
+                            </button>
+                          );
+                        })()}
                       </td>
                     </tr>
                   ))
@@ -1481,19 +1706,39 @@ export default function MyRequests() {
             {/* 3. Modal Actions Footer */}
             {/* Cancel button at the left side, Close button at the right side */}
             <div className="flex items-center justify-between px-6 py-4 bg-[#faf8f8] border-t border-[#e5e0e0]">
-              {/* Left Side: Cancel button (Active for Pending only; Disabled/Unavailable otherwise) */}
+              {/* Left Side: Cancel or Return button based on status */}
               <div>
                 {activeModalRequest.status?.toLowerCase() === "pending" ? (
                   <button
                     type="button"
                     id="btn-modal-cancel-request"
                     disabled={isCancelling}
-                    onClick={() => handleCancelRequest(activeModalRequest.raw_id || activeModalRequest.reqform_id)}
+                    onClick={() => setCancelModalRequest(activeModalRequest)}
                     className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#dc2626] hover:bg-[#b91c1c] active:bg-[#991b1b] transition-all shadow-xs cursor-pointer flex items-center gap-2 disabled:opacity-50"
                     title={`Cancel request ${activeModalRequest.req_id}`}
                   >
                     {isCancelling ? "Cancelling..." : "Cancel Request"}
                   </button>
+                ) : activeModalRequest.status?.toLowerCase() === "borrowed" ? (
+                  <button
+                    type="button"
+                    id="btn-modal-return-item"
+                    disabled={isReturning}
+                    onClick={() => setReturnModalRequest(activeModalRequest)}
+                    className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#550000] hover:bg-[#3a0000] active:scale-95 transition-all shadow-xs cursor-pointer flex items-center gap-2 disabled:opacity-50"
+                    title={`Return item for ${activeModalRequest.req_id}`}
+                  >
+                    Return Item
+                  </button>
+                ) : activeModalRequest.status === "return_pending" ||
+                  activeModalRequest.status?.toLowerCase() === "return pending" ||
+                  activeModalRequest.status?.toLowerCase() === "request pending" ? (
+                  <span
+                    className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 select-none whitespace-nowrap"
+                    title="Return requested, awaiting admin verification"
+                  >
+                    Awaiting Verification
+                  </span>
                 ) : (
                   <button
                     type="button"
@@ -1516,6 +1761,110 @@ export default function MyRequests() {
                 className="px-6 py-2.5 rounded-xl text-sm font-semibold text-[#222222] bg-white hover:bg-gray-100 border border-[#d3d3d3] transition-colors cursor-pointer"
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─────────────────────────────────────
+          F. CONFIRM RETURN ITEM MODAL
+          ───────────────────────────────────── */}
+      {returnModalRequest && (
+        <div
+          className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="return-modal-title"
+          onClick={() => !isReturning && setReturnModalRequest(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-[#d3d3d3] max-w-md w-full shadow-2xl overflow-hidden p-6 relative animate-in fade-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="return-modal-title" className="text-lg font-bold text-[#550000] m-0">
+              Confirm Item Return
+            </h3>
+            <p className="text-sm text-[#444444] mt-2 mb-6 leading-relaxed">
+              Are you sure you want to mark this item as returned? This will log your return timestamp immediately and notify the admin for verification.
+            </p>
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={isReturning}
+                onClick={() => setReturnModalRequest(null)}
+                className="px-4 py-2 rounded-xl text-sm font-semibold text-[#222222] bg-white hover:bg-gray-100 border border-[#d3d3d3] transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isReturning}
+                onClick={() => handleReturnItem(returnModalRequest)}
+                className="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-[#550000] hover:bg-[#3a0000] active:scale-95 transition-all shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-2"
+              >
+                {isReturning ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>Submitting...</span>
+                  </>
+                ) : (
+                  "Confirm Return"
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─────────────────────────────────────
+          G. CONFIRM CANCEL REQUEST MODAL
+          ───────────────────────────────────── */}
+      {cancelModalRequest && (
+        <div
+          className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cancel-modal-title"
+          onClick={() => !isCancelling && setCancelModalRequest(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-[#d3d3d3] max-w-md w-full shadow-2xl overflow-hidden p-6 relative animate-in fade-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="cancel-modal-title" className="text-lg font-bold text-[#550000] m-0">
+              Confirm Request Cancellation
+            </h3>
+            <p className="text-sm text-[#444444] mt-2 mb-6 leading-relaxed">
+              Are you sure you want to cancel request <strong className="text-[#222222]">{cancelModalRequest.req_id}</strong>? This action cannot be undone.
+            </p>
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={isCancelling}
+                onClick={() => setCancelModalRequest(null)}
+                className="px-4 py-2 rounded-xl text-sm font-semibold text-[#222222] bg-white hover:bg-gray-100 border border-[#d3d3d3] transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Keep Request
+              </button>
+              <button
+                type="button"
+                disabled={isCancelling}
+                onClick={async () => {
+                  const reqId = cancelModalRequest.raw_id || cancelModalRequest.reqform_id;
+                  await handleCancelRequest(reqId);
+                  setCancelModalRequest(null);
+                }}
+                className="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-[#dc2626] hover:bg-[#b91c1c] active:bg-[#991b1b] transition-all shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-2"
+              >
+                {isCancelling ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>Cancelling...</span>
+                  </>
+                ) : (
+                  "Confirm Cancel"
+                )}
               </button>
             </div>
           </div>

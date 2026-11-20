@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import RequestNavbar from "../../components/RequestNavbar";
 import { getStoredUser } from "../../utils/authSession";
 import { supabase } from "../../config/supabaseClient";
+import { submitRequest } from "../../services/requestService";
 
 /* ══════════════════════════════════════════════════════════════
    HELPER UTILITIES
@@ -404,28 +405,6 @@ export default function TermsAndConditions() {
         throw new Error("Missing or invalid start/end schedule dates. Please review Step 2.");
       }
 
-      const resolvedCourse =
-        effectiveFormData.course ||
-        effectiveFormData.section?.course ||
-        userProfile?.course ||
-        storedUser?.course ||
-        null;
-
-      const rawYear =
-        effectiveFormData.year ??
-        effectiveFormData.yearLevel ??
-        effectiveFormData.section?.year ??
-        userProfile?.year ??
-        storedUser?.year ??
-        null;
-
-      const resolvedBlock =
-        effectiveFormData.block ||
-        effectiveFormData.section?.block ||
-        userProfile?.block ||
-        storedUser?.block ||
-        null;
-
       const rawEquipments =
         location.state?.selectedEquipments ||
         vDraft?.selectedEquipments ||
@@ -440,6 +419,42 @@ export default function TermsAndConditions() {
         s2Draft?.items?.resource ||
         null;
 
+      let equipmentRows = [];
+      if (Array.isArray(rawEquipments)) {
+        equipmentRows = rawEquipments
+          .filter(
+            (item) =>
+              item &&
+              item.selected !== false &&
+              Number(item.quantity_requested || item.quantity || 0) > 0
+          )
+          .map((item) => ({
+            equipment_id: Number(item.equipment_id || item.id),
+            quantity_requested: Number(item.quantity_requested || item.quantity || 1),
+          }));
+      } else if (rawEquipments && typeof rawEquipments === "object") {
+        equipmentRows = Object.entries(rawEquipments)
+          .filter(
+            ([, item]) =>
+              item &&
+              item.selected !== false &&
+              Number(item.quantity_requested || item.quantity || 0) > 0
+          )
+          .map(([key, item]) => ({
+            equipment_id: Number(item.equipment_id || item.id || key),
+            quantity_requested: Number(item.quantity_requested || item.quantity || 1),
+          }));
+      }
+
+      const resolvedResourceId =
+        rawResource?.resource_id ||
+        rawResource?.id ||
+        location.state?.selectedResource?.resource_id ||
+        location.state?.selectedResource?.id ||
+        null;
+
+      // Schema constraint: address, course, year, and block reside in public.profiles.
+      // NEVER send address, course, year, or block to public.request_form_tbl.
       const payload = {
         user_id: activeUserId,
         type: itemType,
@@ -449,13 +464,6 @@ export default function TermsAndConditions() {
           itemType === "equipment"
             ? (effectiveFormData.location || effectiveFormData.roomLocation || null)
             : null,
-        address:
-          itemType === "resource"
-            ? (effectiveFormData.address || userProfile?.address || storedUser?.address || null)
-            : null,
-        course: resolvedCourse,
-        year: rawYear,
-        block: resolvedBlock,
         start_of_use: resolvedStartIso,
         end_of_use: resolvedEndIso,
         endorsing_professor:
@@ -467,40 +475,17 @@ export default function TermsAndConditions() {
             : null,
         selectedEquipments:
           itemType === "equipment"
-            ? rawEquipments.map((item) => ({
-                equipment_id: Number(item.equipment_id),
-                quantity_requested: Number(item.quantity_requested || item.quantity || 1),
-              }))
+            ? equipmentRows
             : [],
         selectedResource:
-          itemType === "resource" && (rawResource?.resource_id || location.state?.selectedResource?.resource_id)
-            ? { resource_id: Number(rawResource?.resource_id || location.state?.selectedResource?.resource_id) }
+          itemType === "resource" && resolvedResourceId
+            ? { resource_id: Number(resolvedResourceId) }
             : null,
       };
 
       console.log("Submitting request payload to /api/requests:", payload);
 
-      let response;
-      try {
-        response = await fetch("/api/requests", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-      } catch {
-        // Fallback to direct backend URL if proxy fails
-        response = await fetch("http://localhost:5000/api/requests", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-      }
-
-      const data = await response.json().catch(() => null);
-
-      if (!response.ok) {
-        throw new Error(data?.error || data?.message || `Request failed with status ${response.status}`);
-      }
+      const data = await submitRequest(payload);
 
       // Success
       setSubmittedReqId(data?.reqform_id || null);

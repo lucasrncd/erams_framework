@@ -8,10 +8,6 @@ export const createRequest = async (req, res) => {
       purpose,
       subject,
       location,
-      address,
-      course,
-      year,
-      block,
       start_of_use,
       end_of_use,
       endorsing_professor,
@@ -24,11 +20,12 @@ export const createRequest = async (req, res) => {
     if (!user_id) {
       return res.status(400).json({ error: 'User session is missing. Please log in again.' });
     }
-    if (!purpose || !start_of_use || !end_of_use) {
-      return res.status(400).json({ error: 'Missing required request schedule or purpose details.' });
+    if (!purpose || !String(purpose).trim()) {
+      return res.status(400).json({ error: 'Missing required request purpose details.' });
     }
-
-    const parsedYear = year ? parseInt(String(year).replace(/\D/g, ''), 10) : null;
+    if (!start_of_use || !end_of_use) {
+      return res.status(400).json({ error: 'Missing required request schedule details.' });
+    }
 
     // Validate dates
     const startDate = new Date(start_of_use);
@@ -36,8 +33,31 @@ export const createRequest = async (req, res) => {
     if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
       return res.status(400).json({ error: 'Invalid date/time format for start or end of use.' });
     }
+    if (endDate.getTime() <= startDate.getTime()) {
+      return res.status(400).json({ error: 'End of use must be after start of use.' });
+    }
+
+    // Pre-validate item selection before creating master record
+    if (normalizedType === 'equipment') {
+      if (!Array.isArray(selectedEquipments) || selectedEquipments.length === 0) {
+        return res.status(400).json({ error: 'No equipment items were provided in the request.' });
+      }
+      const hasInvalidItem = selectedEquipments.some(
+        (item) => !item || (!item.equipment_id && !item.id) || isNaN(Number(item.equipment_id || item.id))
+      );
+      if (hasInvalidItem) {
+        return res.status(400).json({ error: 'Invalid equipment selection provided.' });
+      }
+    } else {
+      const resourceId = selectedResource?.resource_id || selectedResource?.id;
+      if (!resourceId || isNaN(Number(resourceId))) {
+        return res.status(400).json({ error: 'No valid learning resource ID was provided in the request.' });
+      }
+    }
 
     // 1. Insert Master Record into request_form_tbl
+    // NOTE: address, course, year, and block have been dropped from request_form_tbl and reside in public.profiles.
+    // NEVER send address, course, year, or block in this insert.
     const { data: reqForm, error: reqFormError } = await supabaseAdmin
       .from('request_form_tbl')
       .insert({
@@ -45,13 +65,9 @@ export const createRequest = async (req, res) => {
         type: normalizedType,
         status: 'pending',
         reviewed_by: null, // Strictly BLANK
-        purpose,
+        purpose: String(purpose).trim(),
         subject: normalizedType === 'equipment' ? (subject || null) : null,
         location: normalizedType === 'equipment' ? (location || null) : null,
-        address: normalizedType === 'resource' ? (address || null) : null,
-        course: course || null,
-        year: parsedYear >= 1 && parsedYear <= 4 ? parsedYear : null,
-        block: block || null,
         start_of_use: startDate.toISOString(),
         end_of_use: endDate.toISOString(),
         endorsing_professor: normalizedType === 'equipment' ? (endorsing_professor || null) : null
@@ -59,20 +75,20 @@ export const createRequest = async (req, res) => {
       .select('reqform_id')
       .single();
 
-    if (reqFormError) throw reqFormError;
+    if (reqFormError) {
+      console.error('Error inserting into request_form_tbl:', reqFormError);
+      return res.status(500).json({
+        error: reqFormError.message || 'Failed to save request form to database.'
+      });
+    }
 
     const reqform_id = reqForm.reqform_id;
 
     // 2. Insert Child Record(s) linked by reqform_id Foreign Key
     if (normalizedType === 'equipment') {
-      if (!Array.isArray(selectedEquipments) || selectedEquipments.length === 0) {
-        await supabaseAdmin.from('request_form_tbl').delete().eq('reqform_id', reqform_id);
-        return res.status(400).json({ error: 'No equipment items were provided in the request.' });
-      }
-
       const equipmentRows = selectedEquipments.map((item) => ({
         reqform_id,
-        equipment_id: Number(item.equipment_id),
+        equipment_id: Number(item.equipment_id || item.id),
         quantity_requested: Number(item.quantity_requested || item.quantity || 1)
       }));
 
@@ -82,27 +98,28 @@ export const createRequest = async (req, res) => {
 
       if (eqError) {
         // Rollback parent row if child insert fails
+        console.error('Error inserting equipment child rows, rolling back request_form_tbl:', eqError);
         await supabaseAdmin.from('request_form_tbl').delete().eq('reqform_id', reqform_id);
-        throw eqError;
+        return res.status(500).json({
+          error: eqError.message || 'Failed to attach equipment items to your request. Rolled back.'
+        });
       }
     } else {
-      const resourceId = selectedResource?.resource_id;
-      if (!resourceId) {
-        await supabaseAdmin.from('request_form_tbl').delete().eq('reqform_id', reqform_id);
-        return res.status(400).json({ error: 'No learning resource ID was provided in the request.' });
-      }
-
+      const resourceId = Number(selectedResource?.resource_id || selectedResource?.id);
       const { error: resError } = await supabaseAdmin
         .from('resource_request_tbl')
         .insert({
           reqform_id,
-          resource_id: Number(resourceId)
+          resource_id: resourceId
         });
 
       if (resError) {
         // Rollback parent row if child insert fails
+        console.error('Error inserting resource child rows, rolling back request_form_tbl:', resError);
         await supabaseAdmin.from('request_form_tbl').delete().eq('reqform_id', reqform_id);
-        throw resError;
+        return res.status(500).json({
+          error: resError.message || 'Failed to attach resource item to your request. Rolled back.'
+        });
       }
     }
 
@@ -135,10 +152,6 @@ export const getUserRequests = async (req, res) => {
         purpose,
         subject,
         location,
-        address,
-        course,
-        year,
-        block,
         start_of_use,
         end_of_use,
         endorsing_professor,
@@ -147,7 +160,19 @@ export const getUserRequests = async (req, res) => {
         rejection_reason,
         claimed_at,
         returned_at,
+        return_requested_at,
+        is_late,
+        late_minutes,
         created_at,
+        profiles!request_form_tbl_user_id_fkey (
+          id,
+          first_name,
+          last_name,
+          course,
+          year,
+          block,
+          address
+        ),
         equipment_request_tbl (
           eqreq_id,
           equipment_id,
@@ -181,9 +206,17 @@ export const getUserRequests = async (req, res) => {
 
     if (error) throw error;
 
+    const formattedData = (data || []).map((reqItem) => ({
+      ...reqItem,
+      address: reqItem.profiles?.address || null,
+      course: reqItem.profiles?.course || null,
+      year: reqItem.profiles?.year || null,
+      block: reqItem.profiles?.block || null,
+    }));
+
     return res.status(200).json({
       success: true,
-      data: data || []
+      data: formattedData
     });
   } catch (err) {
     console.error('Error fetching user requests:', err.message);
@@ -245,6 +278,118 @@ export const cancelRequest = async (req, res) => {
     return res.status(500).json({
       success: false,
       error: err.message || 'Failed to cancel request.'
+    });
+  }
+};
+
+export const requestReturnItem = async (req, res) => {
+  try {
+    const { reqformId } = req.params;
+    const { user_id } = req.body || {};
+
+    if (!reqformId) {
+      return res.status(400).json({ success: false, error: 'Request Form ID is required.' });
+    }
+    if (!user_id) {
+      return res.status(400).json({ success: false, error: 'User ID is required.' });
+    }
+
+    // 1. Fetch the request row from public.request_form_tbl
+    const { data: request, error: findError } = await supabaseAdmin
+      .from('request_form_tbl')
+      .select('reqform_id, user_id, status, end_of_use')
+      .eq('reqform_id', reqformId)
+      .single();
+
+    if (findError || !request) {
+      return res.status(404).json({ success: false, error: 'Request not found.' });
+    }
+
+    // Verify ownership
+    if (request.user_id !== user_id) {
+      return res.status(403).json({ success: false, error: 'You are not authorized to return this request.' });
+    }
+
+    // Verify status === 'borrowed' (reject with 400 if not 'borrowed')
+    if ((request.status || '').toLowerCase() !== 'borrowed') {
+      return res.status(400).json({ success: false, error: "Only requests with status 'borrowed' can be returned." });
+    }
+
+    // 2. Freeze the Return Clock & Evaluate the 30-Minute Grace Period
+    const now = new Date();
+    const endOfUse = new Date(request.end_of_use);
+    const diffMs = now.getTime() - endOfUse.getTime();
+    const elapsedMinutes = Math.floor(diffMs / (1000 * 60));
+    const GRACE_PERIOD_MINUTES = 30;
+
+    // 0 to 30 mins elapsed = within grace period (no penalty)
+    // 31 mins or more elapsed = late (penalty triggered)
+    const isLate = elapsedMinutes > GRACE_PERIOD_MINUTES;
+    const lateMinutes = isLate ? elapsedMinutes : 0;
+
+    // 3. Update public.request_form_tbl
+    const { data: updatedRequest, error: updateError } = await supabaseAdmin
+      .from('request_form_tbl')
+      .update({
+        status: 'return_pending',
+        return_requested_at: now.toISOString(),
+        is_late: isLate,
+        late_minutes: lateMinutes,
+        updated_at: now.toISOString()
+      })
+      .eq('reqform_id', reqformId)
+      .select()
+      .single();
+
+    if (updateError) throw updateError;
+
+    // 4. Apply Automatic Penalty to public.profiles ONLY if isLate === true (31+ minutes elapsed)
+    if (isLate) {
+      const { data: profile, error: profileError } = await supabaseAdmin
+        .from('profiles')
+        .select('warnings')
+        .eq('id', user_id)
+        .single();
+
+      if (profileError && profileError.code !== 'PGRST116') {
+        console.error('Error fetching profile warnings:', profileError);
+      }
+
+      const currentWarnings = Number(profile?.warnings || 0);
+      const newWarnings = currentWarnings + 1;
+
+      const profileUpdate = {
+        warnings: newWarnings,
+        updated_at: now.toISOString()
+      };
+
+      if (newWarnings === 2) {
+        profileUpdate.suspended_until = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      } else if (newWarnings >= 3) {
+        profileUpdate.verification_status = 'suspended';
+      }
+
+      const { error: profileUpdateError } = await supabaseAdmin
+        .from('profiles')
+        .update(profileUpdate)
+        .eq('id', user_id);
+
+      if (profileUpdateError) {
+        console.error('Error updating user profile warnings and suspension:', profileUpdateError);
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: updatedRequest,
+      is_late: isLate,
+      late_minutes: lateMinutes
+    });
+  } catch (err) {
+    console.error('Error processing return request:', err.message);
+    return res.status(500).json({
+      success: false,
+      error: err.message || 'Failed to process return request.'
     });
   }
 };

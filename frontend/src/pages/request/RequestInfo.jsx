@@ -577,6 +577,38 @@ function normalizeBlock(rawBlock) {
 }
 
 /**
+ * Converts "hh:mm AM/PM" into total minutes from midnight.
+ */
+function parseTimeToMinutes(timeStr) {
+  if (!timeStr) return -1;
+  const match = timeStr.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!match) return -1;
+  let hours = parseInt(match[1], 10);
+  const minutes = parseInt(match[2], 10);
+  const period = match[3].toUpperCase();
+  if (period === "PM" && hours !== 12) hours += 12;
+  if (period === "AM" && hours === 12) hours = 0;
+  return hours * 60 + minutes;
+}
+
+/**
+ * Parses a schedule object ({ dateString, timeString }) into a Date instance.
+ */
+function parseScheduleToDate(sched) {
+  if (!sched) return null;
+  const dateStr = sched.dateString || sched.date;
+  const timeStr = sched.timeString || sched.time;
+  if (!dateStr || !timeStr) return null;
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return null;
+  const minutes = parseTimeToMinutes(timeStr);
+  if (minutes < 0) return null;
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), hours, mins, 0, 0);
+}
+
+/**
  * RequestInfo (Step 2 of the Request Flow)
  * Strictly conforms to the scope rules (Step 2 only).
  */
@@ -623,6 +655,215 @@ export default function RequestInfo() {
     savedStep1?.selectedResource ||
     savedStep1?.items?.resource ||
     null;
+
+  // Active reservation schedules fetched from backend as fallback / freshness sync
+  const [fetchedResources, setFetchedResources] = useState([]);
+  const [fetchedEquipments, setFetchedEquipments] = useState([]);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (itemType === "resource") {
+      (async () => {
+        try {
+          let res;
+          try {
+            res = await fetch("http://localhost:5000/api/resources", { cache: "no-store" });
+          } catch {
+            res = await fetch("/api/resources", { cache: "no-store" });
+          }
+          if (res && res.ok) {
+            const json = await res.json();
+            if (isMounted && json.success && Array.isArray(json.data)) {
+              setFetchedResources(json.data);
+            }
+          }
+        } catch (err) {
+          console.warn("Could not fetch resources in RequestInfo:", err);
+        }
+      })();
+    } else if (itemType === "equipment") {
+      (async () => {
+        try {
+          let res;
+          try {
+            res = await fetch("http://localhost:5000/api/equipments", { cache: "no-store" });
+          } catch {
+            res = await fetch("/api/equipments", { cache: "no-store" });
+          }
+          if (res && res.ok) {
+            const json = await res.json();
+            if (isMounted && json.success && Array.isArray(json.data)) {
+              setFetchedEquipments(json.data);
+            }
+          }
+        } catch (err) {
+          console.warn("Could not fetch equipments in RequestInfo:", err);
+        }
+      })();
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [itemType]);
+
+  // Extract and normalize reservedWindows for the selected item(s)
+  const reservedWindows = useMemo(() => {
+    const windows = [];
+
+    const normalizeBooking = (b) => {
+      if (!b) return null;
+      const rawStart = b.start_of_use || b.start || b.startOfUse;
+      const rawEnd = b.end_of_use || b.end || b.endOfUse;
+      if (!rawStart || !rawEnd) return null;
+      const start = new Date(rawStart);
+      const end = new Date(rawEnd);
+      if (isNaN(start.getTime()) || isNaN(end.getTime())) return null;
+      if (end.getTime() <= start.getTime()) return null;
+
+      // Filter inactive statuses if status is provided
+      if (b.status) {
+        const inactiveStatuses = ["rejected", "cancelled", "returned", "completed"];
+        if (inactiveStatuses.includes(String(b.status).toLowerCase())) {
+          return null;
+        }
+      }
+
+      return {
+        start,
+        end,
+        quantity_requested: Number(b.quantity_requested || b.quantity || 1),
+        status: b.status,
+        raw: b,
+      };
+    };
+
+    if (itemType === "resource" && selectedResource) {
+      const selectedResId = Number(selectedResource.resource_id ?? selectedResource.id);
+      let resvs = [];
+
+      const attached =
+        selectedResource.upcoming_reservations ||
+        selectedResource.active_bookings ||
+        selectedResource.reservations ||
+        selectedResource.activeBookings;
+      if (Array.isArray(attached) && attached.length > 0) {
+        resvs = attached;
+      }
+
+      if (fetchedResources.length > 0) {
+        const found = fetchedResources.find(
+          (r) =>
+            Number(r.resource_id) === selectedResId ||
+            (r.resource_code && r.resource_code === selectedResource.resource_code)
+        );
+        if (found && Array.isArray(found.reservations) && found.reservations.length > 0) {
+          resvs = found.reservations;
+        }
+      }
+
+      for (const b of resvs) {
+        const norm = normalizeBooking(b);
+        if (norm) {
+          windows.push({ start: norm.start, end: norm.end });
+        }
+      }
+    } else if (itemType === "equipment") {
+      const rawEquips = selectedEquipments;
+      const entries = Array.isArray(rawEquips)
+        ? rawEquips.filter(Boolean)
+        : Object.values(rawEquips || {}).filter((item) => item && item.selected !== false);
+
+      for (const item of entries) {
+        const eqId = Number(item.equipment_id || item.id);
+        const userRequestedQty = Number(item.quantity_requested || item.quantity || 1);
+        const maxQty = Number(
+          item.max_quantity ?? item.maxQty ?? item.available_quantity ?? item.availableUnits ?? 1
+        );
+
+        let resvs = [];
+        const attached =
+          item.upcoming_reservations ||
+          item.active_bookings ||
+          item.reservations ||
+          item.activeBookings;
+        if (Array.isArray(attached) && attached.length > 0) {
+          resvs = attached;
+        }
+
+        if (fetchedEquipments.length > 0) {
+          for (const eq of fetchedEquipments) {
+            if (Array.isArray(eq.models)) {
+              for (const m of eq.models) {
+                if (Number(m.equipment_id) === eqId && Array.isArray(m.reservations)) {
+                  resvs = m.reservations;
+                  break;
+                }
+              }
+            } else if (Number(eq.equipment_id) === eqId && Array.isArray(eq.reservations)) {
+              resvs = eq.reservations;
+            }
+          }
+        }
+
+        const validBookings = resvs.map(normalizeBooking).filter(Boolean);
+
+        if (maxQty <= 1) {
+          // Single-unit items: any single active booking blocks that time window
+          for (const b of validBookings) {
+            windows.push({ start: b.start, end: b.end });
+          }
+        } else {
+          // Multi-unit models:
+          // A time slot is blocked when the sum of quantity_requested in overlapping
+          // active bookings + the user's requested quantity exceeds max_quantity.
+          // 1. Any individual booking that alone + userRequestedQty > maxQty
+          for (const b of validBookings) {
+            if (b.quantity_requested + userRequestedQty > maxQty) {
+              windows.push({ start: b.start, end: b.end });
+            }
+          }
+          // 2. Continuous time segment analysis across all booking boundary events
+          const timePoints = new Set();
+          for (const b of validBookings) {
+            timePoints.add(b.start.getTime());
+            timePoints.add(b.end.getTime());
+          }
+          const sortedTimes = Array.from(timePoints).sort((a, b) => a - b);
+          for (let i = 0; i < sortedTimes.length - 1; i++) {
+            const tStart = sortedTimes[i];
+            const tEnd = sortedTimes[i + 1];
+            let overlappingQty = 0;
+            for (const b of validBookings) {
+              if (b.start.getTime() <= tStart && b.end.getTime() >= tEnd) {
+                overlappingQty += b.quantity_requested;
+              }
+            }
+            if (overlappingQty + userRequestedQty > maxQty) {
+              windows.push({ start: new Date(tStart), end: new Date(tEnd) });
+            }
+          }
+        }
+      }
+    }
+
+    // Merge overlapping or contiguous windows
+    if (!windows.length) return [];
+    const sorted = [...windows].sort((a, b) => a.start.getTime() - b.start.getTime());
+    const merged = [sorted[0]];
+    for (let i = 1; i < sorted.length; i++) {
+      const current = sorted[i];
+      const prev = merged[merged.length - 1];
+      if (current.start.getTime() <= prev.end.getTime()) {
+        if (current.end.getTime() > prev.end.getTime()) {
+          prev.end = current.end;
+        }
+      } else {
+        merged.push(current);
+      }
+    }
+
+    return merged;
+  }, [itemType, selectedResource, selectedEquipments, fetchedResources, fetchedEquipments]);
 
   // Restore form details if navigating back from Step 3 or returning from Step 1
   const incomingForm =
@@ -735,10 +976,10 @@ export default function RequestInfo() {
     return user?.address || "";
   });
 
-  // Section Breakdown: Auto-filled from profiles and locked/uneditable for Resource requests
+  // Section Breakdown: Auto-filled from profiles and locked/uneditable for both Resource and Equipment requests
   const [course, setCourse] = useState(() => {
     const user = getStoredUser();
-    if (itemType === "resource" && user?.course) {
+    if (user?.course) {
       return normalizeCourse(user.course) || COURSES[0];
     }
     const incoming =
@@ -749,13 +990,12 @@ export default function RequestInfo() {
       savedStep2?.formData?.course ||
       savedStep2?.course;
     if (incoming) return normalizeCourse(incoming) || COURSES[0];
-    if (user?.course) return normalizeCourse(user.course) || COURSES[0];
     return COURSES[0];
   });
 
   const [yearLevel, setYearLevel] = useState(() => {
     const user = getStoredUser();
-    if (itemType === "resource" && user?.year !== null && user?.year !== undefined) {
+    if (user?.year !== null && user?.year !== undefined && user?.year !== "") {
       return normalizeYear(user.year) || YEAR_LEVELS[0];
     }
     const incoming =
@@ -774,15 +1014,12 @@ export default function RequestInfo() {
     if (incoming !== null && incoming !== undefined && incoming !== "") {
       return normalizeYear(incoming) || YEAR_LEVELS[0];
     }
-    if (user?.year !== null && user?.year !== undefined) {
-      return normalizeYear(user.year) || YEAR_LEVELS[0];
-    }
     return YEAR_LEVELS[0];
   });
 
   const [block, setBlock] = useState(() => {
     const user = getStoredUser();
-    if (itemType === "resource" && user?.block) {
+    if (user?.block) {
       return normalizeBlock(user.block) || BLOCKS[0];
     }
     const incoming =
@@ -793,7 +1030,6 @@ export default function RequestInfo() {
       savedStep2?.formData?.block ||
       savedStep2?.block;
     if (incoming) return normalizeBlock(incoming) || BLOCKS[0];
-    if (user?.block) return normalizeBlock(user.block) || BLOCKS[0];
     return BLOCKS[0];
   });
 
@@ -805,16 +1041,16 @@ export default function RequestInfo() {
         const latest = await fetchLatestUserProfile();
         if (isMounted && latest) {
           setCurrentUser(latest);
+          if (latest.course) {
+            setCourse(normalizeCourse(latest.course) || COURSES[0]);
+          }
+          if (latest.year !== null && latest.year !== undefined && latest.year !== "") {
+            setYearLevel(normalizeYear(latest.year) || YEAR_LEVELS[0]);
+          }
+          if (latest.block) {
+            setBlock(normalizeBlock(latest.block) || BLOCKS[0]);
+          }
           if (itemType === "resource") {
-            if (latest.course) {
-              setCourse(normalizeCourse(latest.course) || COURSES[0]);
-            }
-            if (latest.year !== null && latest.year !== undefined) {
-              setYearLevel(normalizeYear(latest.year) || YEAR_LEVELS[0]);
-            }
-            if (latest.block) {
-              setBlock(normalizeBlock(latest.block) || BLOCKS[0]);
-            }
             if (latest.address && !userHasEditedAddressRef.current) {
               setAddress((prev) => (!prev ? latest.address : prev));
             }
@@ -943,15 +1179,25 @@ export default function RequestInfo() {
     setStartSchedule(schedule);
     setErrors((prev) => ({ ...prev, startSchedule: null }));
 
-    // Reset or revalidate End Schedule if it's now invalid
+    // Reset or revalidate End Schedule if it's now invalid or collides
     if (endSchedule) {
       if (itemType === "equipment") {
         // Equipment requires same day and time after start
         setEndSchedule(null);
       } else if (itemType === "resource") {
-        // If end date is before new start date, reset it
-        if (new Date(endSchedule.dateString) < new Date(schedule.dateString)) {
+        const startDateTime = parseScheduleToDate(schedule);
+        const endDateTime = parseScheduleToDate(endSchedule);
+        if (!startDateTime || !endDateTime || endDateTime.getTime() <= startDateTime.getTime()) {
           setEndSchedule(null);
+        } else if (reservedWindows.length > 0) {
+          const collides = reservedWindows.some(
+            (w) =>
+              w.start.getTime() < endDateTime.getTime() &&
+              w.end.getTime() > startDateTime.getTime()
+          );
+          if (collides) {
+            setEndSchedule(null);
+          }
         }
       }
     }
@@ -966,6 +1212,13 @@ export default function RequestInfo() {
   // Navigate back to Step 1 preserving state
   const handleBack = () => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    const activeUserId =
+      currentUser?.id ||
+      getStoredUser()?.id ||
+      location.state?.user_id ||
+      location.state?.user?.id ||
+      savedStep1?.user?.id ||
+      null;
     const parsedYear = parseInt(yearLevel, 10);
     const numericYear = !isNaN(parsedYear) ? parsedYear : yearLevel;
     const startOfUseStr = startSchedule
@@ -976,7 +1229,7 @@ export default function RequestInfo() {
       : null;
 
     const currentFormData = {
-      user_id: currentUser?.id || null,
+      user_id: activeUserId,
       purpose,
       rawPurpose: purpose,
       customPurpose: otherPurpose.trim(),
@@ -1094,6 +1347,23 @@ export default function RequestInfo() {
       newErrors.endSchedule = "End of Use schedule is required.";
     }
 
+    // Reservation collision check on submission
+    if (startSchedule && endSchedule && reservedWindows.length > 0) {
+      const startDateTime = parseScheduleToDate(startSchedule);
+      const endDateTime = parseScheduleToDate(endSchedule);
+      if (startDateTime && endDateTime) {
+        const collides = reservedWindows.some(
+          (w) =>
+            w.start.getTime() < endDateTime.getTime() &&
+            w.end.getTime() > startDateTime.getTime()
+        );
+        if (collides) {
+          newErrors.startSchedule = "Selected schedule overlaps with an existing reservation.";
+          newErrors.endSchedule = "Selected schedule overlaps with an existing reservation.";
+        }
+      }
+    }
+
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
       // Scroll to top of card smoothly
@@ -1102,6 +1372,14 @@ export default function RequestInfo() {
     }
 
     // Payload assembly
+    const activeUserId =
+      currentUser?.id ||
+      getStoredUser()?.id ||
+      location.state?.user_id ||
+      location.state?.user?.id ||
+      savedStep1?.user?.id ||
+      null;
+
     const parsedYear = parseInt(yearLevel, 10);
     const numericYear = !isNaN(parsedYear) ? parsedYear : yearLevel;
 
@@ -1115,7 +1393,7 @@ export default function RequestInfo() {
     const payload = {
       step: 2,
       itemType,
-      user_id: currentUser?.id || null,
+      user_id: activeUserId,
       items:
         itemType === "equipment"
           ? {
@@ -1127,7 +1405,7 @@ export default function RequestInfo() {
               resource: selectedResource,
             },
       formDetails: {
-        user_id: currentUser?.id || null,
+        user_id: activeUserId,
         purpose: purpose === "Others" ? `Others: ${otherPurpose.trim()}` : purpose,
         rawPurpose: purpose,
         customPurpose: otherPurpose.trim(),
@@ -1172,7 +1450,7 @@ export default function RequestInfo() {
     };
 
     const currentFormData = {
-      user_id: currentUser?.id || null,
+      user_id: activeUserId,
       purpose: purpose === "Others" ? `Others: ${otherPurpose.trim()}` : purpose,
       rawPurpose: purpose,
       customPurpose: otherPurpose.trim(),
@@ -1558,13 +1836,9 @@ export default function RequestInfo() {
                   <select
                     id="resource-course"
                     value={course}
-                    disabled={itemType === "resource"}
+                    disabled={true}
                     onChange={(e) => setCourse(e.target.value)}
-                    className={`w-full rounded-sm border border-[#d3d3d3] px-3.5 py-2.5 text-sm ${
-                      itemType === "resource"
-                        ? "pointer-events-none bg-[#f7f3f3] text-[#666666] cursor-not-allowed"
-                        : "bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#550000] cursor-pointer"
-                    }`}
+                    className="w-full rounded-sm border border-[#d3d3d3] px-3.5 py-2.5 text-sm pointer-events-none bg-[#f7f3f3] text-[#666666] cursor-not-allowed"
                   >
                     {COURSES.map((c) => (
                       <option key={c} value={c}>
@@ -1585,13 +1859,9 @@ export default function RequestInfo() {
                   <select
                     id="resource-year"
                     value={yearLevel}
-                    disabled={itemType === "resource"}
+                    disabled={true}
                     onChange={(e) => setYearLevel(e.target.value)}
-                    className={`w-full rounded-sm border border-[#d3d3d3] px-3.5 py-2.5 text-sm ${
-                      itemType === "resource"
-                        ? "pointer-events-none bg-[#f7f3f3] text-[#666666] cursor-not-allowed"
-                        : "bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#550000] cursor-pointer"
-                    }`}
+                    className="w-full rounded-sm border border-[#d3d3d3] px-3.5 py-2.5 text-sm pointer-events-none bg-[#f7f3f3] text-[#666666] cursor-not-allowed"
                   >
                     {YEAR_LEVELS.map((y) => (
                       <option key={y} value={y}>
@@ -1612,13 +1882,9 @@ export default function RequestInfo() {
                   <select
                     id="resource-block"
                     value={block}
-                    disabled={itemType === "resource"}
+                    disabled={true}
                     onChange={(e) => setBlock(e.target.value)}
-                    className={`w-full rounded-sm border border-[#d3d3d3] px-3.5 py-2.5 text-sm ${
-                      itemType === "resource"
-                        ? "pointer-events-none bg-[#f7f3f3] text-[#666666] cursor-not-allowed"
-                        : "bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#550000] cursor-pointer"
-                    }`}
+                    className="w-full rounded-sm border border-[#d3d3d3] px-3.5 py-2.5 text-sm pointer-events-none bg-[#f7f3f3] text-[#666666] cursor-not-allowed"
                   >
                     {BLOCKS.map((b) => (
                       <option key={b} value={b}>
@@ -1791,6 +2057,9 @@ export default function RequestInfo() {
         }
         startDate={startSchedule?.dateString}
         startTime={startSchedule?.timeString}
+        reservedWindows={reservedWindows}
+        reservations={reservedWindows}
+        upcoming_reservations={reservedWindows}
         onConfirm={
           activeModal === "start" ? handleConfirmStart : handleConfirmEnd
         }

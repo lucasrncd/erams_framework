@@ -7,7 +7,7 @@ const trimString = (val) => String(val ?? '').trim();
 
 /**
  * GET /api/equipments
- * Retrieve all equipment records
+ * Retrieve all equipment records with active reservation schedules
  */
 export const getEquipments = async (req, res) => {
   try {
@@ -17,7 +17,79 @@ export const getEquipments = async (req, res) => {
       .order('equipment_id', { ascending: true });
 
     if (error) throw error;
-    return res.status(200).json({ success: true, data: data || [] });
+
+    // Attach active reservation schedules from request_form_tbl
+    const now = new Date().toISOString();
+    let activeBookings = null;
+    const { data: b1, error: e1 } = await supabaseAdmin
+      .from('request_form_tbl')
+      .select(`
+        reqform_id,
+        user_id,
+        type,
+        status,
+        start_of_use,
+        end_of_use,
+        resource_request_tbl ( resource_id ),
+        equipment_request_tbl ( equipment_id, quantity_requested )
+      `)
+      .in('status', ['pending', 'approved', 'ready_to_claim', 'claimed'])
+      .gt('end_of_use', now)
+      .order('start_of_use', { ascending: true });
+
+    if (!e1 && b1) {
+      activeBookings = b1;
+    } else {
+      const { data: b2 } = await supabaseAdmin
+        .from('request_form_tbl')
+        .select(`
+          reqform_id,
+          user_id,
+          type,
+          status,
+          start_of_use,
+          end_of_use,
+          resource_request_tbl ( resource_id ),
+          equipment_request_tbl ( equipment_id, quantity_requested )
+        `)
+        .in('status', ['pending', 'ready_to_claim', 'borrowed'])
+        .gt('end_of_use', now)
+        .order('start_of_use', { ascending: true });
+      activeBookings = b2 || [];
+    }
+
+    const reservationsByEquipmentId = {};
+    if (activeBookings) {
+      for (const reqItem of activeBookings) {
+        const links = Array.isArray(reqItem.equipment_request_tbl)
+          ? reqItem.equipment_request_tbl
+          : [reqItem.equipment_request_tbl].filter(Boolean);
+        for (const link of links) {
+          const eqId = Number(link?.equipment_id);
+          if (!isNaN(eqId)) {
+            if (!reservationsByEquipmentId[eqId]) {
+              reservationsByEquipmentId[eqId] = [];
+            }
+            reservationsByEquipmentId[eqId].push({
+              reqform_id: reqItem.reqform_id,
+              user_id: reqItem.user_id,
+              status: reqItem.status,
+              quantity_requested: link.quantity_requested,
+              start_of_use: reqItem.start_of_use,
+              end_of_use: reqItem.end_of_use,
+            });
+          }
+        }
+      }
+    }
+
+    const enrichedData = (data || []).map((equipment) => ({
+      ...equipment,
+      reservations: reservationsByEquipmentId[Number(equipment.equipment_id)] || [],
+    }));
+
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    return res.status(200).json({ success: true, data: enrichedData });
   } catch (err) {
     console.error('Failed to query equipment:', err.message);
     return res.status(500).json({ success: false, error: err.message });
