@@ -7,6 +7,8 @@ import {
   resendOtpCode,
   resendOtp,
   getMe,
+  sendSchoolEmailOtp,
+  verifySchoolEmailOtp,
 } from "../controllers/authController.js";
 
 const router = Router();
@@ -35,6 +37,18 @@ router.post("/verify-otp", verifyOtpCode);
  * Dispatches a new 6-digit OTP code directly via Brevo SMTP.
  */
 router.post("/resend-otp", resendOtpCode);
+
+/**
+ * POST /api/auth/send-school-email-otp
+ * Validates and dispatches 6-digit OTP code to a TUP school email.
+ */
+router.post("/send-school-email-otp", sendSchoolEmailOtp);
+
+/**
+ * POST /api/auth/verify-school-email-otp
+ * Verifies 6-digit OTP code and binds school_email to public.profiles.
+ */
+router.post("/verify-school-email-otp", verifySchoolEmailOtp);
 
 /**
  * GET /api/auth/me/:userId

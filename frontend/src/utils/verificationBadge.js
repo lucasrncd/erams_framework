@@ -17,12 +17,17 @@ export function getBadgeData(profile) {
     };
   }
 
-  const { email = "", role = "student", verification_status = "pending" } = profile;
+  const { email = "", school_email = "", role = "student", verification_status = "pending" } = profile;
   const normalizedEmail = (email || "").toLowerCase();
+  const normalizedSchoolEmail = (school_email || "").toLowerCase();
   const normalizedRole = (role || "student").toLowerCase();
   const normalizedStatus = (verification_status || "pending").toLowerCase();
 
-  const isEduEmail = normalizedEmail.endsWith("@tup.edu.ph") || normalizedEmail.endsWith(".edu.ph");
+  const isEduEmail =
+    normalizedSchoolEmail.endsWith("@tup.edu.ph") ||
+    normalizedSchoolEmail.endsWith(".edu.ph") ||
+    normalizedEmail.endsWith("@tup.edu.ph") ||
+    normalizedEmail.endsWith(".edu.ph");
   const isIdVerified = normalizedStatus === "verified";
 
   // 1. Rejected Status

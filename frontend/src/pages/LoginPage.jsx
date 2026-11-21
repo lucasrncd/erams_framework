@@ -306,7 +306,7 @@ export default function LoginPage() {
               disabled={isLockedOut || isLoading}
               className="lp-btn lp-btn--primary"
             >
-              {isLoading ? 'Verifying…' : 'Login'}
+              {isLoading ? 'Verifying...' : 'Login'}
             </button>
           </form>
 

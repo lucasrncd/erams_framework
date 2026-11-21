@@ -117,6 +117,7 @@ export async function fetchLatestUserProfile() {
         course: freshProfile.course ?? storedUser?.course ?? "",
         year: freshProfile.year ?? storedUser?.year ?? null,
         block: freshProfile.block ?? storedUser?.block ?? "",
+        school_email: freshProfile.school_email ?? storedUser?.school_email ?? null,
         verification_status: freshProfile.verification_status || storedUser?.verification_status || "pending",
         rejection_reason: freshProfile.rejection_reason ?? storedUser?.rejection_reason ?? null,
       };

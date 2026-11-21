@@ -4,8 +4,13 @@ export default function VerificationBadge({ profile, className = "" }) {
   const [isExpanded, setIsExpanded] = useState(false);
 
   const email = (profile?.email || "").toLowerCase();
+  const schoolEmail = (profile?.school_email || "").toLowerCase();
   const role = (profile?.role || "student").toLowerCase();
-  const isEduEmail = email.endsWith("@tup.edu.ph") || email.endsWith(".edu.ph");
+  const isEduEmail =
+    schoolEmail.endsWith("@tup.edu.ph") ||
+    schoolEmail.endsWith(".edu.ph") ||
+    email.endsWith("@tup.edu.ph") ||
+    email.endsWith(".edu.ph");
   const verificationStatus = (profile?.verification_status || "pending").toLowerCase();
   const isIdVerified = verificationStatus === "verified";
 

@@ -1,3 +1,7 @@
+// Force IPv4-first DNS — prevents "TypeError: fetch failed" on Node 18+ with IPv6 Supabase hosts
+import dns from 'node:dns';
+dns.setDefaultResultOrder('ipv4first');
+
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
