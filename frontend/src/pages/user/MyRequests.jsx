@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import { getStoredUser, fetchLatestUserProfile } from "../../utils/authSession";
 import { supabase } from "../../config/supabaseClient";
+import CancellationReasonModal from "../../components/requests/CancellationReasonModal";
+import ReturnConfirmationModal from "../../components/requests/ReturnConfirmationModal";
 
 /* ══════════════════════════════════════════════════════════════
    INLINE SVG ICONS
@@ -179,12 +181,11 @@ function normalizeRequests(rows) {
 
   return rows.map((row) => {
     const isEquipment = (row.type || "").toLowerCase() === "equipment";
-    const type = isEquipment ? "Equipment" : "Resource";
 
     const startFormatted = formatDateTime(row.start_of_use);
     const endFormatted = formatDateTime(row.end_of_use);
 
-    let mappedStatus = "Pending";
+    let mappedStatus;
     const s = (row.status || "").toLowerCase().trim();
     if (s === "pending") mappedStatus = "Pending";
     else if (s === "approved") mappedStatus = "Approved";
@@ -569,18 +570,30 @@ export default function MyRequests() {
   }, [requests, selectedType, selectedStatus, searchQuery]);
 
   // Cancel pending request handler
-  const handleCancelRequest = async (reqId) => {
-    const targetReq = requests.find(
-      (r) => r.raw_id === reqId || r.reqform_id === reqId || r.req_id === reqId
-    );
-    const targetFormId = targetReq?.raw_id || targetReq?.reqform_id || reqId;
+  const handleCancelRequest = async (cancellationReason) => {
+    if (!cancelModalRequest) return;
+    const targetFormId = cancelModalRequest.raw_id || cancelModalRequest.reqform_id;
+
+    let uid = currentUserId;
+    if (!uid) {
+      const stored = getStoredUser();
+      uid = stored?.id || stored?.user_id;
+    }
+
+    if (!uid) {
+      setAlertNotification({
+        type: "error",
+        message: "User session is missing. Please log in again.",
+      });
+      return;
+    }
 
     setIsCancelling(true);
     try {
       let res;
       const body = JSON.stringify({
-        user_id: currentUserId,
-        cancellation_reason: "Cancelled by the borrower.",
+        user_id: uid,
+        cancellation_reason: cancellationReason || "Cancelled by the borrower.",
       });
 
       try {
@@ -614,11 +627,11 @@ export default function MyRequests() {
       // Update local state
       setRequests((prev) =>
         prev.map((r) =>
-          r.raw_id === targetFormId || r.reqform_id === targetFormId || r.req_id === reqId
+          r.raw_id === targetFormId || r.reqform_id === targetFormId
             ? {
                 ...r,
                 status: "Cancelled",
-                cancellation_reason: "Cancelled by the borrower.",
+                cancellation_reason: cancellationReason || "Cancelled by the borrower.",
               }
             : r
         )
@@ -627,17 +640,16 @@ export default function MyRequests() {
       if (
         activeModalRequest &&
         (activeModalRequest.raw_id === targetFormId ||
-          activeModalRequest.reqform_id === targetFormId ||
-          activeModalRequest.req_id === reqId)
+          activeModalRequest.reqform_id === targetFormId)
       ) {
         setActiveModalRequest((prev) => ({
           ...prev,
           status: "Cancelled",
-          cancellation_reason: "Cancelled by the borrower.",
+          cancellation_reason: cancellationReason || "Cancelled by the borrower.",
         }));
       }
 
-      const displayId = targetReq?.req_id || `#${targetFormId}`;
+      const displayId = cancelModalRequest.req_id || `#${targetFormId}`;
       setAlertNotification({
         type: "success",
         message: `Request ${displayId} has been successfully cancelled.`,
@@ -645,6 +657,8 @@ export default function MyRequests() {
       setTimeout(() => {
         setAlertNotification(null);
       }, 4500);
+
+      setCancelModalRequest(null);
     } catch (err) {
       console.error("Cancellation error:", err);
       setAlertNotification({
@@ -654,6 +668,7 @@ export default function MyRequests() {
       setTimeout(() => {
         setAlertNotification(null);
       }, 4500);
+      throw err;
     } finally {
       setIsCancelling(false);
     }
@@ -676,7 +691,7 @@ export default function MyRequests() {
         type: "error",
         message: "User session is missing. Please log in again.",
       });
-      return;
+      throw new Error("User session is missing. Please log in again.");
     }
 
     setIsReturning(true);
@@ -742,24 +757,18 @@ export default function MyRequests() {
         }));
       }
 
-      setReturnModalRequest(null);
-
-      // Handle toast notification
+      // Handle toast notification if late
       if (json?.is_late) {
         setAlertNotification({
           type: "warning",
           message: `Return submitted, but exceeded the 30-minute grace period (${json.late_minutes} mins late). A late return warning was recorded on your profile.`,
         });
-      } else {
-        setAlertNotification({
-          type: "success",
-          message: "Item return requested successfully within the grace period. Pending admin verification.",
-        });
+        setTimeout(() => {
+          setAlertNotification(null);
+        }, 6000);
       }
 
-      setTimeout(() => {
-        setAlertNotification(null);
-      }, 6000);
+      return true;
     } catch (err) {
       console.error("Return item error:", err);
       setAlertNotification({
@@ -769,6 +778,7 @@ export default function MyRequests() {
       setTimeout(() => {
         setAlertNotification(null);
       }, 5000);
+      throw err;
     } finally {
       setIsReturning(false);
     }
@@ -1071,7 +1081,7 @@ export default function MyRequests() {
                               <button
                                 type="button"
                                 onClick={() => setCancelModalRequest(req)}
-                                className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-red-50 text-red-700 border border-red-300 hover:bg-red-100 hover:text-red-800 transition-all cursor-pointer shadow-2xs"
+                                className="bg-red-600 hover:bg-red-700 text-white font-semibold px-3.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
                                 title={`Cancel request ${req.req_id}`}
                               >
                                 Cancel
@@ -1096,10 +1106,10 @@ export default function MyRequests() {
                               <button
                                 type="button"
                                 onClick={() => setReturnModalRequest(req)}
-                                className="bg-[#550000] hover:bg-[#3a0000] text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer shadow-2xs"
-                                title={`Return item for ${req.req_id}`}
+                                className="bg-emerald-800 hover:bg-emerald-900 text-white font-semibold px-3.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
+                                title={`Mark as returned for ${req.req_id}`}
                               >
-                                Return Item
+                                Returned
                               </button>
                             );
                           }
@@ -1714,10 +1724,10 @@ export default function MyRequests() {
                     id="btn-modal-cancel-request"
                     disabled={isCancelling}
                     onClick={() => setCancelModalRequest(activeModalRequest)}
-                    className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#dc2626] hover:bg-[#b91c1c] active:bg-[#991b1b] transition-all shadow-xs cursor-pointer flex items-center gap-2 disabled:opacity-50"
+                    className="bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition-colors cursor-pointer flex items-center gap-2 disabled:opacity-50"
                     title={`Cancel request ${activeModalRequest.req_id}`}
                   >
-                    {isCancelling ? "Cancelling..." : "Cancel Request"}
+                    {isCancelling ? "Cancelling..." : "Cancel"}
                   </button>
                 ) : activeModalRequest.status?.toLowerCase() === "borrowed" ? (
                   <button
@@ -1725,10 +1735,10 @@ export default function MyRequests() {
                     id="btn-modal-return-item"
                     disabled={isReturning}
                     onClick={() => setReturnModalRequest(activeModalRequest)}
-                    className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#550000] hover:bg-[#3a0000] active:scale-95 transition-all shadow-xs cursor-pointer flex items-center gap-2 disabled:opacity-50"
-                    title={`Return item for ${activeModalRequest.req_id}`}
+                    className="bg-emerald-800 hover:bg-emerald-900 active:bg-emerald-950 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition-colors cursor-pointer flex items-center gap-2 disabled:opacity-50"
+                    title={`Mark as returned for ${activeModalRequest.req_id}`}
                   >
-                    Return Item
+                    {isReturning ? "Submitting..." : "Returned"}
                   </button>
                 ) : activeModalRequest.status === "return_pending" ||
                   activeModalRequest.status?.toLowerCase() === "return pending" ||
@@ -1771,104 +1781,26 @@ export default function MyRequests() {
           F. CONFIRM RETURN ITEM MODAL
           ───────────────────────────────────── */}
       {returnModalRequest && (
-        <div
-          className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="return-modal-title"
-          onClick={() => !isReturning && setReturnModalRequest(null)}
-        >
-          <div
-            className="bg-white rounded-2xl border border-[#d3d3d3] max-w-md w-full shadow-2xl overflow-hidden p-6 relative animate-in fade-in zoom-in-95 duration-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 id="return-modal-title" className="text-lg font-bold text-[#550000] m-0">
-              Confirm Item Return
-            </h3>
-            <p className="text-sm text-[#444444] mt-2 mb-6 leading-relaxed">
-              Are you sure you want to mark this item as returned? This will log your return timestamp immediately and notify the admin for verification.
-            </p>
-            <div className="flex items-center justify-end gap-3">
-              <button
-                type="button"
-                disabled={isReturning}
-                onClick={() => setReturnModalRequest(null)}
-                className="px-4 py-2 rounded-xl text-sm font-semibold text-[#222222] bg-white hover:bg-gray-100 border border-[#d3d3d3] transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={isReturning}
-                onClick={() => handleReturnItem(returnModalRequest)}
-                className="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-[#550000] hover:bg-[#3a0000] active:scale-95 transition-all shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-2"
-              >
-                {isReturning ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    <span>Submitting...</span>
-                  </>
-                ) : (
-                  "Confirm Return"
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ReturnConfirmationModal
+          key={returnModalRequest.raw_id || returnModalRequest.reqform_id || returnModalRequest.req_id}
+          request={returnModalRequest}
+          onClose={() => !isReturning && setReturnModalRequest(null)}
+          onConfirm={handleReturnItem}
+          isSubmitting={isReturning}
+        />
       )}
 
       {/* ─────────────────────────────────────
-          G. CONFIRM CANCEL REQUEST MODAL
+          G. CANCELLATION REASON MODAL
           ───────────────────────────────────── */}
       {cancelModalRequest && (
-        <div
-          className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="cancel-modal-title"
-          onClick={() => !isCancelling && setCancelModalRequest(null)}
-        >
-          <div
-            className="bg-white rounded-2xl border border-[#d3d3d3] max-w-md w-full shadow-2xl overflow-hidden p-6 relative animate-in fade-in zoom-in-95 duration-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 id="cancel-modal-title" className="text-lg font-bold text-[#550000] m-0">
-              Confirm Request Cancellation
-            </h3>
-            <p className="text-sm text-[#444444] mt-2 mb-6 leading-relaxed">
-              Are you sure you want to cancel request <strong className="text-[#222222]">{cancelModalRequest.req_id}</strong>? This action cannot be undone.
-            </p>
-            <div className="flex items-center justify-end gap-3">
-              <button
-                type="button"
-                disabled={isCancelling}
-                onClick={() => setCancelModalRequest(null)}
-                className="px-4 py-2 rounded-xl text-sm font-semibold text-[#222222] bg-white hover:bg-gray-100 border border-[#d3d3d3] transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Keep Request
-              </button>
-              <button
-                type="button"
-                disabled={isCancelling}
-                onClick={async () => {
-                  const reqId = cancelModalRequest.raw_id || cancelModalRequest.reqform_id;
-                  await handleCancelRequest(reqId);
-                  setCancelModalRequest(null);
-                }}
-                className="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-[#dc2626] hover:bg-[#b91c1c] active:bg-[#991b1b] transition-all shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-2"
-              >
-                {isCancelling ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    <span>Cancelling...</span>
-                  </>
-                ) : (
-                  "Confirm Cancel"
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
+        <CancellationReasonModal
+          key={cancelModalRequest.raw_id || cancelModalRequest.reqform_id || cancelModalRequest.req_id}
+          request={cancelModalRequest}
+          onClose={() => !isCancelling && setCancelModalRequest(null)}
+          onConfirm={handleCancelRequest}
+          isSubmitting={isCancelling}
+        />
       )}
     </div>
   );

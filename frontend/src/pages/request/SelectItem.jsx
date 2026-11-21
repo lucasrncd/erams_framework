@@ -126,43 +126,36 @@ function IconCalendarCheck({ className = "w-5 h-5" }) {
 }
 
 function formatReservationSlot(startIso, endIso) {
-  if (!startIso) return { dateStr: "N/A", timeStr: "N/A" };
-  const start = new Date(startIso);
-  const end = endIso ? new Date(endIso) : null;
-
-  if (isNaN(start.getTime())) {
-    return { dateStr: String(startIso), timeStr: endIso ? String(endIso) : "" };
-  }
-
-  const startDateStr = start.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-
-  const formatTime = (d) =>
-    d.toLocaleTimeString("en-US", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: true,
-    });
-
-  let dateStr = startDateStr;
-  let timeStr = formatTime(start);
-
-  if (end && !isNaN(end.getTime())) {
-    const endDateStr = end.toLocaleDateString("en-US", {
+  const formatPart = (isoString) => {
+    if (!isoString) return { date: "N/A", time: "N/A" };
+    const d = new Date(isoString);
+    if (isNaN(d.getTime())) {
+      return { date: String(isoString), time: "N/A" };
+    }
+    const date = d.toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
       year: "numeric",
     });
-    if (endDateStr !== startDateStr) {
-      dateStr = `${startDateStr} – ${endDateStr}`;
-    }
-    timeStr = `${formatTime(start)} – ${formatTime(end)}`;
-  }
+    const time = d.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    });
+    return { date, time };
+  };
 
-  return { dateStr, timeStr };
+  const start = formatPart(startIso);
+  const end = formatPart(endIso);
+
+  return {
+    startDate: start.date,
+    startTime: start.time,
+    endDate: end.date,
+    endTime: end.time,
+    dateStr: start.date,
+    timeStr: start.time !== "N/A" && end.time !== "N/A" ? `${start.time} – ${end.time}` : start.time,
+  };
 }
 
 function IconBox({ className = "w-5 h-5" }) {
@@ -2543,17 +2536,32 @@ export default function SelectItem() {
                     {activeSlots.length > 0 ? (
                       <div className="space-y-2">
                         {activeSlots.map((slot, sIdx) => {
-                          const { dateStr, timeStr } = formatReservationSlot(
-                            slot.start_of_use,
-                            slot.end_of_use
-                          );
+                          const { startDate, startTime, endDate, endTime } =
+                            formatReservationSlot(
+                              slot.start_of_use,
+                              slot.end_of_use
+                            );
                           return (
                             <div
                               key={slot.reqform_id || sIdx}
-                              className="bg-white border border-[#e5e5e5] rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-[#222222]"
+                              className="bg-white border border-[#e5e5e5] rounded-xl px-3.5 py-2.5 flex items-start justify-between gap-4"
                             >
-                              <span>{dateStr}</span>
-                              <span className="text-[#555555] font-medium">{timeStr}</span>
+                              <div>
+                                <div className="text-xs font-medium text-[#666666]">
+                                  Start of Use:
+                                </div>
+                                <div className="text-xs font-semibold text-[#111111] mt-0.5">
+                                  {startDate} - {startTime}
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                <div className="text-xs font-medium text-[#666666]">
+                                  End of Use:
+                                </div>
+                                <div className="text-xs font-semibold text-[#111111] mt-0.5">
+                                  {endDate} - {endTime}
+                                </div>
+                              </div>
                             </div>
                           );
                         })}
@@ -2633,19 +2641,34 @@ export default function SelectItem() {
                                     {model.model_name || model.modelName || model.modelCode || "Standard Model"}
                                   </div>
                                   {slots.length > 0 ? (
-                                    <div className="space-y-1.5">
+                                    <div className="space-y-2">
                                       {slots.map((slot, sIdx) => {
-                                        const { dateStr, timeStr } = formatReservationSlot(
-                                          slot.start_of_use,
-                                          slot.end_of_use
-                                        );
+                                        const { startDate, startTime, endDate, endTime } =
+                                          formatReservationSlot(
+                                            slot.start_of_use,
+                                            slot.end_of_use
+                                          );
                                         return (
                                           <div
                                             key={slot.reqform_id || sIdx}
-                                            className="bg-white border border-[#e5e5e5] rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-[#222222]"
+                                            className="bg-white border border-[#e5e5e5] rounded-xl px-3.5 py-2.5 flex items-start justify-between gap-4"
                                           >
-                                            <span>{dateStr}</span>
-                                            <span className="text-[#555555] font-medium">{timeStr}</span>
+                                            <div>
+                                              <div className="text-xs font-medium text-[#666666]">
+                                                Start of Use:
+                                              </div>
+                                              <div className="text-xs font-semibold text-[#111111] mt-0.5">
+                                                {startDate} - {startTime}
+                                              </div>
+                                            </div>
+                                            <div className="text-right">
+                                              <div className="text-xs font-medium text-[#666666]">
+                                                End of Use:
+                                              </div>
+                                              <div className="text-xs font-semibold text-[#111111] mt-0.5">
+                                                {endDate} - {endTime}
+                                              </div>
+                                            </div>
                                           </div>
                                         );
                                       })}

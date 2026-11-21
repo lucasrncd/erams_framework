@@ -233,7 +233,12 @@ export const cancelRequest = async (req, res) => {
     const { user_id, cancellation_reason } = req.body || {};
 
     if (!reqformId) {
-      return res.status(400).json({ error: 'Request Form ID is required.' });
+      return res.status(400).json({ success: false, error: 'Request Form ID is required.' });
+    }
+
+    const userId = user_id || req.user?.id;
+    if (!userId) {
+      return res.status(400).json({ success: false, error: 'User ID is required.' });
     }
 
     // Check existing request
@@ -244,23 +249,27 @@ export const cancelRequest = async (req, res) => {
       .single();
 
     if (findError || !existing) {
-      return res.status(404).json({ error: 'Request not found.' });
+      return res.status(404).json({ success: false, error: 'Request not found.' });
     }
 
-    if (user_id && existing.user_id !== user_id) {
-      return res.status(403).json({ error: 'You are not authorized to cancel this request.' });
+    if (existing.user_id !== userId) {
+      return res.status(403).json({ success: false, error: 'You are not authorized to cancel this request.' });
     }
 
     if ((existing.status || '').toLowerCase() !== 'pending') {
-      return res.status(400).json({ error: 'Only pending requests can be cancelled.' });
+      return res.status(400).json({ success: false, error: 'Only pending requests can be cancelled.' });
     }
+
+    const trimmedReason = (cancellation_reason || '').trim() || 'Cancelled by the borrower.';
+    const now = new Date().toISOString();
 
     const { data, error } = await supabaseAdmin
       .from('request_form_tbl')
       .update({
         status: 'cancelled',
-        cancellation_reason: cancellation_reason || 'Cancelled by the borrower.',
-        cancelled_at: new Date().toISOString()
+        cancellation_reason: trimmedReason,
+        cancelled_at: now,
+        updated_at: now
       })
       .eq('reqform_id', reqformId)
       .select()
@@ -290,7 +299,8 @@ export const requestReturnItem = async (req, res) => {
     if (!reqformId) {
       return res.status(400).json({ success: false, error: 'Request Form ID is required.' });
     }
-    if (!user_id) {
+    const userId = user_id || req.user?.id;
+    if (!userId) {
       return res.status(400).json({ success: false, error: 'User ID is required.' });
     }
 
@@ -306,7 +316,7 @@ export const requestReturnItem = async (req, res) => {
     }
 
     // Verify ownership
-    if (request.user_id !== user_id) {
+    if (request.user_id !== userId) {
       return res.status(403).json({ success: false, error: 'You are not authorized to return this request.' });
     }
 
@@ -348,7 +358,7 @@ export const requestReturnItem = async (req, res) => {
       const { data: profile, error: profileError } = await supabaseAdmin
         .from('profiles')
         .select('warnings')
-        .eq('id', user_id)
+        .eq('id', userId)
         .single();
 
       if (profileError && profileError.code !== 'PGRST116') {
@@ -372,7 +382,7 @@ export const requestReturnItem = async (req, res) => {
       const { error: profileUpdateError } = await supabaseAdmin
         .from('profiles')
         .update(profileUpdate)
-        .eq('id', user_id);
+        .eq('id', userId);
 
       if (profileUpdateError) {
         console.error('Error updating user profile warnings and suspension:', profileUpdateError);
@@ -381,6 +391,7 @@ export const requestReturnItem = async (req, res) => {
 
     return res.status(200).json({
       success: true,
+      message: 'return pending. please wait for the admin to verify it',
       data: updatedRequest,
       is_late: isLate,
       late_minutes: lateMinutes
