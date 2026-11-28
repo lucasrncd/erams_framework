@@ -1,5 +1,5 @@
 import { notifyError, notifySuccess } from '../../services/adminNotifications';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import AdminSidebar from '../../components/admin/AdminSidebar';
 import { approveWaitlist, fetchWaitlist, rejectWaitlist } from '../../services/api';
 
@@ -31,11 +31,21 @@ export default function Waitlist() {
   const [rejecting, setRejecting] = useState(false);
 
   const [waitlistUsers, setWaitlistUsers] = useState([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
+  const totalPages = Math.ceil(waitlistUsers.length / itemsPerPage) || 1;
+  const paginatedUsers = useMemo(() => {
+    const page = Math.min(Math.max(currentPage, 1), totalPages);
+    const start = (page - 1) * itemsPerPage;
+    return waitlistUsers.slice(start, start + itemsPerPage);
+  }, [waitlistUsers, currentPage, totalPages]);
 
   const loadWaitlist = async () => {
     try {
       const response = await fetchWaitlist(searchQuery);
       setWaitlistUsers(response.data.data || []);
+      setCurrentPage(1);
 
     } catch (error) {
       notifyError(error.message);
@@ -133,7 +143,7 @@ export default function Waitlist() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {waitlistUsers.map((user) => (
+              {paginatedUsers.map((user) => (
                 <tr key={user.id} className="hover:bg-gray-50 transition-colors">
                   <td className="p-3 font-bold text-gray-900">{user.fullName}</td>
                   <td className="p-3 text-gray-600">{user.email}</td>
@@ -161,6 +171,32 @@ export default function Waitlist() {
             </tbody>
           </table>
         </div>
+
+        {waitlistUsers.length > itemsPerPage && (
+          <div className="mt-3 flex items-center justify-center gap-3 text-xs select-none">
+            <button
+              type="button"
+              onClick={() => setCurrentPage((page) => Math.max(page - 1, 1))}
+              disabled={currentPage <= 1}
+              aria-label="Previous waitlist page"
+              className="rounded-full border border-[#550000] px-3 py-1.5 font-semibold text-[#550000] hover:bg-[#550000]/10 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              ←
+            </button>
+            <span className="font-semibold text-gray-600">
+              Page {currentPage} of {totalPages}
+            </span>
+            <button
+              type="button"
+              onClick={() => setCurrentPage((page) => Math.min(page + 1, totalPages))}
+              disabled={currentPage >= totalPages}
+              aria-label="Next waitlist page"
+              className="rounded-full bg-[#550000] px-3 py-1.5 font-semibold text-white hover:bg-[#350003] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              →
+            </button>
+          </div>
+        )}
 
         {/* ── Reject User Modal Overlay ── */}
         {selectedUserForReject && (

@@ -144,7 +144,11 @@ const NAV_ITEMS = [
  */
 export default function AdminSidebar() {
   const user = (() => {
-    try { return JSON.parse(localStorage.getItem('erams_user') || 'null'); }
+    try {
+      const sessionUser = JSON.parse(localStorage.getItem('erams_user') || 'null') || {};
+      const profileUser = JSON.parse(localStorage.getItem('user_profile') || 'null') || {};
+      return { ...profileUser, ...sessionUser };
+    }
     catch { return null; }
   })();
   const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim() || 'Admin';

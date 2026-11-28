@@ -1,7 +1,7 @@
 import RequestDate from '../../components/admin/RequestDate';
 import RequestTableViewport from '../../components/admin/RequestTableViewport';
 import { notifyError, notifySuccess } from '../../services/adminNotifications';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import AdminSidebar from '../../components/admin/AdminSidebar';
 import CancellationReasonModal from '../../components/admin/CancellationReasonModal';
 import ReturnConfirmationModal from '../../components/admin/ReturnConfirmationModal';
@@ -39,6 +39,14 @@ export default function Equipments() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const [equipmentRequests, setEquipmentRequests] = useState([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+  const totalPages = Math.ceil(equipmentRequests.length / itemsPerPage) || 1;
+  const paginatedRequests = useMemo(() => {
+    const page = Math.min(Math.max(currentPage, 1), totalPages);
+    const start = (page - 1) * itemsPerPage;
+    return equipmentRequests.slice(start, start + itemsPerPage);
+  }, [equipmentRequests, currentPage, totalPages]);
   const [counts, setCounts] = useState({});
   const loadSequence = useRef(0);
   const [pendingStatus, setPendingStatus] = useState({});
@@ -59,6 +67,7 @@ export default function Equipments() {
       if (sequence !== loadSequence.current) return;
       setEquipmentRequests(requestsResponse.data.data || []);
       setCounts(countsResponse.data.data || {});
+      setCurrentPage(1);
     } catch (error) {
       if (sequence === loadSequence.current) notifyError(error.message);
     }
@@ -215,7 +224,7 @@ export default function Equipments() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {equipmentRequests.map((row) => (
+              {paginatedRequests.map((row) => (
                 <tr key={row.id} className="hover:bg-gray-50 transition-colors">
                   <td className="sticky left-0 z-10 min-w-[140px] bg-white p-3 font-bold text-gray-900 shadow-[1px_0_0_#e5e7eb]">{row.fullName}</td>
                   <td className="p-3 text-gray-600">{row.email}</td>
@@ -257,9 +266,9 @@ export default function Equipments() {
                     </button>
                     <button
                       type="button"
-                      disabled={saving}
+                      disabled={saving || !['Returned', 'Cancelled'].includes(row.progress)}
                       onClick={() => handleArchive(row.id)}
-                      className="px-3 py-1 bg-rose-500 hover:bg-rose-600 text-white font-bold rounded-md text-[11px] transition-colors"
+                      className="px-3 py-1 bg-rose-500 hover:bg-rose-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-md text-[11px] transition-colors"
                     >
                       Archive
                     </button>
@@ -268,6 +277,29 @@ export default function Equipments() {
               ))}
             </tbody>
           </table>
+          {equipmentRequests.length > itemsPerPage && (
+            <div className="border-t border-[#f0f0f0] bg-white px-4 py-3 flex items-center justify-center gap-3 text-xs select-none">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((page) => Math.max(page - 1, 1))}
+                disabled={currentPage <= 1}
+                aria-label="Previous equipment requests page"
+                className="rounded-full border border-[#550000] px-3 py-1.5 font-semibold text-[#550000] hover:bg-[#550000]/10 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                ←
+              </button>
+              <span className="font-semibold text-gray-600">Page {currentPage} of {totalPages}</span>
+              <button
+                type="button"
+                onClick={() => setCurrentPage((page) => Math.min(page + 1, totalPages))}
+                disabled={currentPage >= totalPages}
+                aria-label="Next equipment requests page"
+                className="rounded-full bg-[#550000] px-3 py-1.5 font-semibold text-white hover:bg-[#350003] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                →
+              </button>
+            </div>
+          )}
         </RequestTableViewport>
       </main>
       {cancellationRequest && (

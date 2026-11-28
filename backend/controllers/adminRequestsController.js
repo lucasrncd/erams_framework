@@ -11,10 +11,10 @@ const composeName = (profile) => [
   profile?.ext_name,
 ].filter((part) => part !== null && part !== undefined && String(part).trim() !== '').join(' ');
 
-const composeSection = (request) => [
-  request.course,
-  request.year,
-  request.block,
+const composeSection = (profile) => [
+  profile?.course,
+  profile?.year,
+  profile?.block,
 ].filter((part) => part !== null && part !== undefined && String(part).trim() !== '')
   .map((part) => String(part).trim())
   .join(' ');
@@ -37,7 +37,7 @@ const containsSearchTerm = (request, type, search) => {
     profile?.id_number,
     request.purpose,
     request.location,
-    request.address,
+    profile?.address,
     ...linkedItems,
   ];
 
@@ -83,7 +83,7 @@ const mapRequest = (request, type) => {
     email: profile?.email || '',
     idNo: profile?.id_number || '',
     purpose: request.purpose || '',
-    section: composeSection(request),
+    section: composeSection(profile),
     startOfUse: request.start_of_use,
     endOfUse: request.end_of_use,
     progress,
@@ -116,7 +116,7 @@ const mapRequest = (request, type) => {
 
   return {
     ...base,
-    address: request.address || '',
+    address: profile?.address || '',
     item,
   };
 };
@@ -153,16 +153,12 @@ const fetchRequests = async (type, archived = false, status = null) => {
       purpose,
       subject,
       location,
-      address,
-      course,
-      year,
-      block,
       start_of_use,
       end_of_use,
       cancellation_reason,
       cancelled_at,
       rejection_reason,
-      profiles!request_form_tbl_user_id_fkey(first_name, middle_name, last_name, ext_name, email, id_number),
+      profiles!request_form_tbl_user_id_fkey(first_name, middle_name, last_name, ext_name, email, id_number, address, course, year, block),
       ${childTable}
     `)
     .eq('type', type);
@@ -172,8 +168,6 @@ const fetchRequests = async (type, archived = false, status = null) => {
 
   if (error) throw error;
 
-  // The real request_status_enum has no archived value. Keep archive filtering
-  // here so active/count queries never send an invalid enum literal to Postgres.
   return (data || []).filter((request) => archived
     ? request.status === ARCHIVED
     : request.status !== ARCHIVED);
@@ -202,7 +196,7 @@ export const listAdminRequests = async (req, res) => {
 
     return res.status(200).json({ success: true, data });
   } catch (error) {
-    logError('adminRequestsController.failed');
+    logError('adminRequestsController.failed', error);
     return res.status(500).json({
       success: false,
       error: 'Failed to load admin requests.',
@@ -229,7 +223,7 @@ export const listArchivedRequests = async (req, res) => {
 
     return res.status(200).json({ success: true, data });
   } catch (error) {
-    logError('adminRequestsController.failed');
+    logError('adminRequestsController.failed', error);
     return res.status(500).json({
       success: false,
       error: 'Failed to load archived requests.',
@@ -265,7 +259,7 @@ export const getAdminRequestCounts = async (req, res) => {
 
     return res.status(200).json({ success: true, data: counts });
   } catch (error) {
-    logError('adminRequestsController.failed');
+    logError('adminRequestsController.failed', error);
     return res.status(500).json({
       success: false,
       error: 'Failed to load request counts.',

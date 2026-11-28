@@ -22,8 +22,8 @@ const createStatelessAuthClient = () =>
   );
 
 /**
- * Retries an async function on transient "fetch failed" errors.
- * Covers both thrown errors and Supabase result.error containing the message.
+- Retries an async function on transient "fetch failed" errors.
+- Covers both thrown errors and Supabase result.error containing the message.
  */
 const withRetry = async (fn, retries = 2, delayMs = 200) => {
   let lastErr;
@@ -51,8 +51,8 @@ const withRetry = async (fn, retries = 2, delayMs = 200) => {
 };
 
 /**
- * Singleton pooled Brevo SMTP transporter.
- * Keeps TCP connections warm so OTPs send in milliseconds after the first login.
+- Singleton pooled Brevo SMTP transporter.
+- Keeps TCP connections warm so OTPs send in milliseconds after the first login.
  */
 let cachedTransporter = null;
 
@@ -85,7 +85,7 @@ const getBrevoTransporter = () => {
 };
 
 /**
- * Sends a 6-digit OTP code directly via Brevo SMTP (smtp-relay.brevo.com:587).
+- Sends a 6-digit OTP code directly via Brevo SMTP (smtp-relay.brevo.com:587).
  */
 const sendOtpViaBrevo = async (
   toEmail,
@@ -135,24 +135,24 @@ const sendOtpViaBrevo = async (
 };
 
 /**
- * Parses a year value that may come in as an ordinal string ("1st", "2nd", "3rd", "4th")
- * or as a plain integer/string integer. Returns an integer or null.
+- Parses a year value that may come in as an ordinal string ("1st", "2nd", "3rd", "4th")
+- or as a plain integer/string integer. Returns an integer or null.
  */
 function parseYear(raw) {
   if (raw === null || raw === undefined || raw === '') return null;
   if (typeof raw === 'number') return raw;
   const cleaned = String(raw).replace(/[^0-9]/g, ''); // strip non-digits
-  const parsed  = parseInt(cleaned, 10);
+  const parsed = parseInt(cleaned, 10);
   return isNaN(parsed) ? null : parsed;
 }
 
 /**
- * Controller: registerUser
- * POST /api/auth/register
+- Controller: registerUser
+- POST /api/auth/register
  *
- * Handles registration for both:
- * 1. Google OAuth users (auth_user_id provided, profile upserted, optional password attached)
- * 2. Standard email/password users (creates new user in Supabase Auth, then upserts profile)
+- Handles registration for both:
+- 1. Google OAuth users (auth_user_id provided, profile upserted, optional password attached)
+- 2. Standard email/password users (creates new user in Supabase Auth, then upserts profile)
  */
 export const registerUser = async (req, res) => {
   try {
@@ -255,12 +255,12 @@ export const registerUser = async (req, res) => {
 };
 
 /**
- * Controller: loginAndSendOtp (also exported as loginUser)
- * POST /api/auth/login
+- Controller: loginAndSendOtp (also exported as loginUser)
+- POST /api/auth/login
  *
- * Flexible dual-identifier login supporting either Email OR ID Number + Password.
- * Resolves identifier against public.profiles, verifies credentials with Supabase Auth,
- * reads user role, then dispatches a 6-digit OTP code directly via Brevo SMTP.
+- Flexible dual-identifier login supporting either Email OR ID Number + Password.
+- Resolves identifier against public.profiles, verifies credentials with Supabase Auth,
+- reads user role, then dispatches a 6-digit OTP code directly via Brevo SMTP.
  */
 export const loginAndSendOtp = async (req, res) => {
   try {
@@ -323,6 +323,18 @@ export const loginAndSendOtp = async (req, res) => {
       });
     }
 
+    if (!authData.session?.access_token || !authData.session?.refresh_token) {
+      console.error('Login session missing:', {
+        hasUser: Boolean(authData.user),
+        hasAccessToken: Boolean(authData.session?.access_token),
+        hasRefreshToken: Boolean(authData.session?.refresh_token),
+      });
+      return res.status(503).json({
+        success: false,
+        error: 'Authentication succeeded but no session was issued. Please try again.',
+      });
+    }
+
     // Canonical email from auth.users or profiles
     const canonicalEmail = (authData.user.email || profileEmail).trim();
     const normalizedEmail = canonicalEmail.toLowerCase();
@@ -366,10 +378,10 @@ export const loginAndSendOtp = async (req, res) => {
 };
 
 /**
- * Controller: resendOtpCode (also exported as resendOtp)
- * POST /api/auth/resend-otp
+- Controller: resendOtpCode (also exported as resendOtp)
+- POST /api/auth/resend-otp
  *
- * Re-dispatches a 6-digit OTP code directly via Brevo SMTP.
+- Re-dispatches a 6-digit OTP code directly via Brevo SMTP.
  */
 export const resendOtpCode = async (req, res) => {
   try {
@@ -445,11 +457,11 @@ export const resendOtpCode = async (req, res) => {
 };
 
 /**
- * Controller: verifyOtpCode
- * POST /api/auth/verify-otp
+- Controller: verifyOtpCode
+- POST /api/auth/verify-otp
  *
- * Authoritatively verifies the 6-digit OTP token against otpStore.
- * On success, fetches profile information including role and returns session + user payload.
+- Authoritatively verifies the 6-digit OTP token against otpStore.
+- On success, fetches profile information including role and returns session + user payload.
  */
 export const verifyOtpCode = async (req, res) => {
   try {
@@ -521,10 +533,22 @@ export const verifyOtpCode = async (req, res) => {
       });
     }
 
+    if (!entry.session?.access_token || !entry.session?.refresh_token) {
+      console.error('OTP verification session missing:', {
+        hasOtpEntry: Boolean(entry),
+        hasAccessToken: Boolean(entry.session?.access_token),
+        hasRefreshToken: Boolean(entry.session?.refresh_token),
+      });
+      return res.status(503).json({
+        success: false,
+        error: 'Verification succeeded but the login session is unavailable. Please sign in again.',
+      });
+    }
+
     return res.status(200).json({
       success: true,
       message: 'OTP verified successfully.',
-      session: entry.session || { access_token: `brevo_otp_${profile.id}` },
+      session: entry.session,
       user: {
         ...profile,
         email: profile.email || normalizedEmail,
@@ -541,11 +565,11 @@ export const verifyOtpCode = async (req, res) => {
 };
 
 /**
- * Controller: getMe
- * GET /api/auth/me/:userId
+- Controller: getMe
+- GET /api/auth/me/:userId
  *
- * Lightweight endpoint that queries public.profiles by user ID or email
- * so frontend can refresh the user's latest verification_status and profile details.
+- Lightweight endpoint that queries public.profiles by user ID or email
+- so frontend can refresh the user's latest verification_status and profile details.
  */
 export const getMe = async (req, res) => {
   try {
@@ -611,12 +635,12 @@ const isValidUuid = (val) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val.trim());
 
 /**
- * Controller: sendSchoolEmailOtp
- * POST /api/auth/send-school-email-otp
+- Controller: sendSchoolEmailOtp
+- POST /api/auth/send-school-email-otp
  *
- * Validates @tup.edu.ph email address, verifies it is not linked to another user,
- * enforces 1-minute (60 seconds) resend cooldown, generates a 6-digit zero-padded OTP code,
- * saves it with a strict 3-minute expiry, and sends via Brevo SMTP.
+- Validates @tup.edu.ph email address, verifies it is not linked to another user,
+- enforces 1-minute (60 seconds) resend cooldown, generates a 6-digit zero-padded OTP code,
+- saves it with a strict 3-minute expiry, and sends via Brevo SMTP.
  */
 export const sendSchoolEmailOtp = async (req, res) => {
   try {
@@ -737,11 +761,11 @@ export const sendSchoolEmailOtp = async (req, res) => {
 };
 
 /**
- * Controller: verifySchoolEmailOtp
- * POST /api/auth/verify-school-email-otp
+- Controller: verifySchoolEmailOtp
+- POST /api/auth/verify-school-email-otp
  *
- * Verifies 6-digit OTP code against schoolEmailOtpStore, checks 3-minute expiry,
- * and saves school_email in public.profiles.
+- Verifies 6-digit OTP code against schoolEmailOtpStore, checks 3-minute expiry,
+- and saves school_email in public.profiles.
  */
 export const verifySchoolEmailOtp = async (req, res) => {
   try {
@@ -835,6 +859,26 @@ export const verifySchoolEmailOtp = async (req, res) => {
       success: false,
       error: 'Internal server error verifying school email OTP.',
     });
+  }
+};
+
+/**
+- POST /api/auth/refresh
+- Exchanges a Supabase refresh token for a fresh session.
+ */
+export const refreshSession = async (req, res) => {
+  try {
+    const authClient = createStatelessAuthClient();
+    const { data, error } = await authClient.auth.refreshSession({
+      refresh_token: req.body.refresh_token,
+    });
+    if (error || !data?.session) {
+      return res.status(401).json({ success: false, error: 'Invalid or expired session.' });
+    }
+    return res.status(200).json({ success: true, session: data.session, user: data.user });
+  } catch (err) {
+    console.error('Session refresh error:', err);
+    return res.status(500).json({ success: false, error: 'Unable to refresh session.' });
   }
 };
 

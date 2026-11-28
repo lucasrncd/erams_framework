@@ -86,7 +86,7 @@ export const SESSION_EXPIRED_MESSAGE = 'Your session has expired. Please sign in
 let refreshPending = null;
 let sessionVersion = 0;
 let expiryAnnounced = false;
-const getAccessToken = () => localStorage.getItem('erams_access_token');
+const getAccessToken = () => localStorage.getItem('erams_access_token') || localStorage.getItem('sb_token');
 const expiredError = () => new ApiError(SESSION_EXPIRED_MESSAGE, 401);
 const sameSession = (version, identity) => version === sessionVersion
   && localStorage.getItem('erams_session_id') === identity && Boolean(getAccessToken());
