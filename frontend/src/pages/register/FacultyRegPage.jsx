@@ -319,94 +319,6 @@ function DataPrivacyModal({ isOpen, onClose, onConfirm }) {
 }
 
 /* ─────────────────────────────────────────────────────────────
-   IDPhotoUpload — UI-only placeholder drop-zone
-───────────────────────────────────────────────────────────── */
-function IDPhotoUpload({ preview, onPreview }) {
-  const fileRef = useRef(null);
-
-  const handleFile = (file) => {
-    if (!file || !file.type.startsWith('image/')) return;
-    const url = URL.createObjectURL(file);
-    onPreview(url);
-  };
-
-  const handleDrop  = (e) => { e.preventDefault(); handleFile(e.dataTransfer.files[0]); };
-  const handleChange= (e) => handleFile(e.target.files[0]);
-
-  return (
-    <div>
-      <p className="font-[600] text-[0.72rem] uppercase tracking-[0.5px]
-                    mb-[0.28rem] text-[var(--text-muted)]">
-        ID Photo&nbsp;
-        <span className="text-[0.65rem] font-normal normal-case tracking-normal opacity-70">
-          (1 image max)
-        </span>
-      </p>
-      <div
-        className={`freg-dropzone${preview ? ' has-preview' : ''}
-                    flex flex-col items-center justify-center gap-2
-                    border-2 border-dashed border-[var(--off-white)]
-                    rounded-[var(--radius-md)] py-5 px-4
-                    bg-[var(--bg-light)] cursor-pointer text-center`}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={handleDrop}
-        onClick={() => fileRef.current?.click()}
-        role="button"
-        tabIndex={0}
-        aria-label="Upload ID photo"
-        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && fileRef.current?.click()}
-      >
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={handleChange}
-        />
-
-        {preview ? (
-          <>
-            <img
-              src={preview}
-              alt="ID preview"
-              className="w-[80px] h-[80px] object-cover rounded-[var(--radius-sm)]
-                         border-2 border-[var(--maroon-light)] shadow-[var(--shadow-sm)]"
-            />
-            <span className="text-[0.78rem] text-[var(--maroon-light)] font-[600]">
-              ✓ Image selected — click to change
-            </span>
-          </>
-        ) : (
-          <>
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="30"
-              height="30"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="text-[var(--text-muted)] opacity-60"
-              aria-hidden="true"
-            >
-              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-              <circle cx="12" cy="13" r="4" />
-            </svg>
-            <span className="text-[0.8rem] text-[var(--text-muted)] leading-[1.5]">
-              Upload your Employee ID — 1 image max
-              <br />
-              <span className="text-[0.73rem] opacity-70">Click or drag &amp; drop here</span>
-            </span>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/* ─────────────────────────────────────────────────────────────
    Main: FacultyRegPage
    NOTE: No year / course / block fields (faculty-only form)
 ───────────────────────────────────────────────────────────── */
@@ -433,7 +345,6 @@ export default function FacultyRegPage() {
     college:          'COS',
   });
 
-  const [idPhoto,       setIdPhoto]       = useState(null);
   const [errorMessage,  setErrorMessage]  = useState('');
   const [showModal,     setShowModal]     = useState(false);
   const [isSubmitting,  setIsSubmitting]  = useState(false);
@@ -732,22 +643,13 @@ export default function FacultyRegPage() {
                 />
                 {/* Email (Locked if authenticated via Google) */}
                 <div className="flex flex-col flex-1 min-w-0">
-                  <div className="flex items-center justify-between mb-[0.28rem]">
-                    <label
-                      htmlFor="email"
-                      className="font-[600] text-[0.72rem] uppercase tracking-[0.5px] text-[var(--text-muted)]"
-                    >
-                      Email <span className="ml-[2px] text-[var(--maroon-light)]">*</span>
-                    </label>
-                    {authUserId && (
-                      <span className="inline-flex items-center gap-1 text-[0.68rem] text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full font-semibold">
-                        <svg className="w-3 h-3 text-emerald-600" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                        </svg>
-                        Verified via Google
-                      </span>
-                    )}
-                  </div>
+                  <label
+                    htmlFor="email"
+                    className="font-[600] text-[0.72rem] uppercase tracking-[0.5px]
+                               mb-[0.28rem] text-[var(--text-muted)]"
+                  >
+                    Email <span className="ml-[2px] text-[var(--maroon-light)]">*</span>
+                  </label>
                   <div className="relative flex items-center">
                     <input
                       id="email"
@@ -806,11 +708,6 @@ export default function FacultyRegPage() {
                   <option value="COS">COS</option>
                 </Select>
               </div>
-            </div>
-
-            {/* ══ ID Photo Upload (optional) ══ */}
-            <div className="mb-5">
-              <IDPhotoUpload preview={idPhoto} onPreview={setIdPhoto} />
             </div>
 
             {/* Error message */}
