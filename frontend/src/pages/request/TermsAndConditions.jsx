@@ -248,6 +248,37 @@ export default function TermsAndConditions() {
     return null;
   });
 
+  const [userEmail, setUserEmail] = useState(() => {
+    try {
+      const stored = localStorage.getItem("user_profile");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        const p = parsed.profile || parsed.user || parsed;
+        if (p?.email) return p.email;
+        if (p?.school_email) return p.school_email;
+      }
+    } catch (e) {
+      console.warn("Could not read user email from storage", e);
+    }
+    return getStoredUser()?.email || "";
+  });
+
+  useEffect(() => {
+    async function loadAuthEmail() {
+      if (!userEmail) {
+        try {
+          const { data } = await supabase.auth.getUser();
+          if (data?.user?.email) {
+            setUserEmail(data.user.email);
+          }
+        } catch (e) {
+          console.warn("Could not load user email from supabase auth:", e);
+        }
+      }
+    }
+    loadAuthEmail();
+  }, [userEmail]);
+
   // 3. Agreement state
   const [isAgreed, setIsAgreed] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -351,15 +382,32 @@ export default function TermsAndConditions() {
         storedUser?.id ||
         null;
 
-      if (!activeUserId) {
+      let activeUserEmail =
+        userEmail ||
+        userProfile?.email ||
+        userProfile?.school_email ||
+        location.state?.user_email ||
+        location.state?.user?.email ||
+        vDraft?.user_email ||
+        storedUser?.email ||
+        null;
+
+      if (!activeUserId || !activeUserEmail) {
         try {
           const { data } = await supabase.auth.getUser();
-          if (data?.user?.id) {
+          if (data?.user?.id && !activeUserId) {
             activeUserId = data.user.id;
+          }
+          if (data?.user?.email && !activeUserEmail) {
+            activeUserEmail = data.user.email;
           }
         } catch (authErr) {
           console.warn("Could not retrieve user from supabase auth:", authErr);
         }
+      }
+
+      if (activeUserEmail && activeUserEmail !== userEmail) {
+        setUserEmail(activeUserEmail);
       }
 
       if (!activeUserId) {
@@ -457,6 +505,11 @@ export default function TermsAndConditions() {
       // NEVER send address, course, year, or block to public.request_form_tbl.
       const payload = {
         user_id: activeUserId,
+        user_email: activeUserEmail || null,
+        user_name:
+          userProfile?.first_name || userProfile?.last_name
+            ? `${userProfile?.first_name || ""} ${userProfile?.last_name || ""}`.trim()
+            : undefined,
         type: itemType,
         purpose: finalPurpose || "Not specified",
         subject: itemType === "equipment" ? (effectiveFormData.subject || null) : null,
@@ -1252,15 +1305,28 @@ export default function TermsAndConditions() {
             {/* Heading */}
             <h2
               id="modal-success-title"
-              className="text-xl font-bold text-[#222222] mb-2"
+              className="text-2xl font-bold text-[#222222] mb-2"
             >
-              Request Submitted Successfully!
+              Request Successfully Submitted!
             </h2>
 
-            {/* Exact Required Body Text */}
+            {/* Clear Sub-message */}
             <p className="text-xs sm:text-sm text-[#555555] leading-relaxed m-0">
-              Your request has been received and logged under ticket #{submittedReqId || "REF"}. It has been placed in Pending status awaiting admin review. You will be notified once it is ready to claim.
+              Your request (<strong>Ticket #{submittedReqId || "REF"}</strong>) has been successfully submitted and is now <strong className="font-bold text-[#222222]">Pending</strong> approval.
             </p>
+
+            {/* Email Confirmation Callout Box */}
+            <div className="bg-[#f7f3f3] border border-[#d3d3d3] rounded-xl p-3.5 my-4 text-xs text-[#444444] text-left space-y-1.5">
+              <p className="m-0 leading-relaxed">
+                ✉️ A confirmation email with your Pending status has been sent to{" "}
+                <strong className="text-[#222222] font-semibold">
+                  {userEmail || "your registered email"}
+                </strong>.
+              </p>
+              <p className="m-0 text-[#666666] leading-relaxed">
+                ⏳ What&apos;s next: Please wait for the department admin to review your request. You will receive an email update once it is ready to claim.
+              </p>
+            </div>
 
             {/* Action Button: Go to My Requests */}
             <button
@@ -1271,7 +1337,7 @@ export default function TermsAndConditions() {
                 window.scrollTo({ top: 0, left: 0, behavior: "instant" });
                 navigate("/user/requests");
               }}
-              className="bg-[#550000] hover:bg-[#3a0000] text-white font-semibold px-6 py-2.5 rounded-xl w-full mt-6 transition-all cursor-pointer shadow-sm hover:shadow-md active:scale-98"
+              className="bg-[#550000] hover:bg-[#3a0000] text-white font-semibold px-6 py-2.5 rounded-xl w-full mt-2 transition-all cursor-pointer shadow-sm hover:shadow-md active:scale-98"
             >
               Go to My Requests
             </button>

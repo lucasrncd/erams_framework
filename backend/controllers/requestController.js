@@ -1,9 +1,12 @@
 import { supabaseAdmin } from '../config/supabase.js';
+import { sendRequestStatusEmail } from '../services/emailService.js';
 
 export const createRequest = async (req, res) => {
   try {
     const {
       user_id,
+      user_email,
+      user_name,
       type,
       purpose,
       subject,
@@ -123,9 +126,97 @@ export const createRequest = async (req, res) => {
       }
     }
 
+    // 3. Resolve user profile (email and name) for status notification email
+    let recipientEmail = (user_email || '').trim();
+    let recipientName = (user_name || '').trim() || 'Borrower';
+
+    try {
+      const { data: profile } = await supabaseAdmin
+        .from('profiles')
+        .select('email, school_email, first_name, last_name')
+        .eq('id', user_id)
+        .single();
+
+      if (profile) {
+        if (profile.email) {
+          recipientEmail = profile.email.trim();
+        } else if (profile.school_email && !recipientEmail) {
+          recipientEmail = profile.school_email.trim();
+        }
+        const resolvedName = `${profile.first_name || ''} ${profile.last_name || ''}`.trim();
+        if (resolvedName) {
+          recipientName = resolvedName;
+        }
+      }
+    } catch (profileErr) {
+      console.warn('Could not query profile for email notification:', profileErr.message);
+    }
+
+    // 4. Build rich items summary for the email notification
+    let itemsSummary = '';
+    try {
+      if (normalizedType === 'equipment') {
+        const eqIds = selectedEquipments
+          .map((item) => Number(item.equipment_id || item.id))
+          .filter(Boolean);
+
+        if (eqIds.length > 0) {
+          const { data: eqList } = await supabaseAdmin
+            .from('equipment_list_tbl')
+            .select('equipment_id, equipment_name, model_name')
+            .in('equipment_id', eqIds);
+
+          const eqMap = new Map((eqList || []).map((e) => [e.equipment_id, e]));
+          itemsSummary = selectedEquipments
+            .map((item) => {
+              const eqId = Number(item.equipment_id || item.id);
+              const meta = eqMap.get(eqId);
+              const name = meta?.equipment_name || item.equipment_name || item.name || `Equipment #${eqId}`;
+              const model = meta?.model_name || item.model_name ? ` (${meta?.model_name || item.model_name})` : '';
+              const qty = Number(item.quantity_requested || item.quantity || 1);
+              return `${name}${model} — Qty: ${qty}`;
+            })
+            .join(', ');
+        }
+      } else {
+        const resourceId = Number(selectedResource?.resource_id || selectedResource?.id);
+        if (resourceId) {
+          const { data: resItem } = await supabaseAdmin
+            .from('resource_list_tbl')
+            .select('resource_id, title')
+            .eq('resource_id', resourceId)
+            .single();
+          itemsSummary = resItem?.title || selectedResource?.title || `Resource #${resourceId}`;
+        }
+      }
+    } catch (summaryErr) {
+      console.warn('Could not compile items summary for email:', summaryErr.message);
+    }
+
+    // 5. Trigger Pending status notification email via Brevo SMTP
+    let emailSent = false;
+    try {
+      const emailResult = await sendRequestStatusEmail({
+        toEmail: recipientEmail,
+        status: 'pending',
+        recipientName,
+        ticketId: reqform_id,
+        requestType: normalizedType,
+        purpose: String(purpose).trim(),
+        startOfUse: startDate.toISOString(),
+        endOfUse: endDate.toISOString(),
+        itemsSummary,
+      });
+      emailSent = Boolean(emailResult?.success);
+    } catch (emailErr) {
+      console.error('Error dispatching pending status email:', emailErr.message);
+      emailSent = false;
+    }
+
     return res.status(201).json({
       success: true,
-      reqform_id
+      reqform_id,
+      emailSent
     });
   } catch (err) {
     console.error('Error submitting request:', err);
