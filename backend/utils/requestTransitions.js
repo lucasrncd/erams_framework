@@ -1,4 +1,4 @@
-const requestStatuses = ['pending', 'ready_to_claim', 'borrowed', 'returned', 'cancelled'];
+const requestStatuses = ['pending', 'ready_to_claim', 'borrowed', 'return_pending', 'returned', 'cancelled'];
 const transitions = Object.fromEntries(
   requestStatuses.map((status) => [status, new Set(requestStatuses.filter((candidate) => candidate !== status))]),
 );

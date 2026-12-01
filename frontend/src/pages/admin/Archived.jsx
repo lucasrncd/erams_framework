@@ -1,211 +1,410 @@
-import RequestDate from '../../components/admin/RequestDate';
-import RequestTableViewport from '../../components/admin/RequestTableViewport';
-import { notifyError, notifySuccess } from '../../services/adminNotifications';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AdminSidebar from '../../components/admin/AdminSidebar';
+import AdminOfflineIndicator from '../../components/admin/AdminOfflineIndicator';
+import AdminTableSkeleton from '../../components/admin/AdminTableSkeleton';
+import AdminRequestTable from '../../components/admin/AdminRequestTable';
+import AdminRequestDetailsModal from '../../components/admin/AdminRequestDetailsModal';
+import {
+  isBackendConnectionError,
+  REQUEST_TABLE_SKELETON_COLUMNS,
+} from '../../components/admin/adminRequestHelpers';
+import { notifyError, notifySuccess } from '../../services/adminNotifications';
 import { fetchArchivedRequests, restoreAdminRequest } from '../../services/api';
 
-/* ── Inline SVG Icon ── */
-function IconArchive() {
+function IconBook() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
       stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <polyline points="21 8 21 21 3 21 3 8" />
-      <rect x="1" y="3" width="22" height="5" rx="1" />
-      <line x1="10" y1="12" x2="14" y2="12" />
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+    </svg>
+  );
+}
+
+function IconEquipment() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+      <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+      <line x1="12" y1="22.08" x2="12" y2="12" />
+    </svg>
+  );
+}
+
+function IconSearch() {
+  return (
+    <svg className="w-4 h-4 text-gray-400" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="8" />
+      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+    </svg>
+  );
+}
+
+function IconClose() {
+  return (
+    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <line x1="18" y1="6" x2="6" y2="18" />
+      <line x1="6" y1="6" x2="18" y2="18" />
     </svg>
   );
 }
 
 export default function Archived() {
   const [activeSubTab, setActiveSubTab] = useState('resources');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [committedSearch, setCommittedSearch] = useState('');
 
-  const [archivedResources, setArchivedResources] = useState([]);
+  const [archivedItems, setArchivedItems] = useState([]);
   const [resourceCount, setResourceCount] = useState(0);
   const [equipmentCount, setEquipmentCount] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
-  const totalPages = Math.ceil(archivedResources.length / itemsPerPage) || 1;
-  const paginatedArchived = useMemo(() => {
-    const page = Math.min(Math.max(currentPage, 1), totalPages);
-    const start = (page - 1) * itemsPerPage;
-    return archivedResources.slice(start, start + itemsPerPage);
-  }, [archivedResources, currentPage, totalPages]);
+  const [loading, setLoading] = useState(true);
+  const [isBackendOff, setIsBackendOff] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const [detailsRequest, setDetailsRequest] = useState(null);
 
-  const loadArchived = async () => {
+  const loadSequence = useRef(0);
+
+  // Debounce live search typing smoothly without flickering on every keystroke
+  useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === committedSearch) return undefined;
+    const timer = setTimeout(() => {
+      setCommittedSearch(trimmed);
+      setCurrentPage(1);
+      setLoading(true);
+      setIsBackendOff(false);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchInput, committedSearch]);
+
+  const executeFetch = useCallback(async () => {
+    const sequence = ++loadSequence.current;
     try {
       const [resResp, eqResp] = await Promise.all([
-        fetchArchivedRequests('resource', searchQuery),
-        fetchArchivedRequests('equipment', searchQuery),
+        fetchArchivedRequests('resource', committedSearch),
+        fetchArchivedRequests('equipment', committedSearch),
       ]);
-      const resData = resResp.data.data || [];
-      const eqData = eqResp.data.data || [];
+      if (sequence !== loadSequence.current) return;
+      const resData = resResp?.data?.data || [];
+      const eqData = eqResp?.data?.data || [];
       setResourceCount(resData.length);
       setEquipmentCount(eqData.length);
-      setArchivedResources(activeSubTab === 'equipment' ? eqData : resData);
-      setCurrentPage(1);
-
+      setArchivedItems(activeSubTab === 'equipment' ? eqData : resData);
+      setIsBackendOff(false);
     } catch (error) {
-      notifyError(error.message);
+      if (sequence !== loadSequence.current) return;
+      if (isBackendConnectionError(error)) {
+        setIsBackendOff(true);
+        setArchivedItems([]);
+      } else {
+        notifyError(error?.message || 'Failed to load archived requests.');
+      }
+    } finally {
+      if (sequence === loadSequence.current) {
+        setLoading(false);
+      }
+    }
+  }, [activeSubTab, committedSearch]);
+
+  useEffect(() => {
+    let active = true;
+    const sequence = ++loadSequence.current;
+
+    const load = async () => {
+      try {
+        const [resResp, eqResp] = await Promise.all([
+          fetchArchivedRequests('resource', committedSearch),
+          fetchArchivedRequests('equipment', committedSearch),
+        ]);
+        if (!active || sequence !== loadSequence.current) return;
+        const resData = resResp?.data?.data || [];
+        const eqData = eqResp?.data?.data || [];
+        setResourceCount(resData.length);
+        setEquipmentCount(eqData.length);
+        setArchivedItems(activeSubTab === 'equipment' ? eqData : resData);
+        setIsBackendOff(false);
+      } catch (error) {
+        if (!active || sequence !== loadSequence.current) return;
+        if (isBackendConnectionError(error)) {
+          setIsBackendOff(true);
+          setArchivedItems([]);
+        } else {
+          notifyError(error?.message || 'Failed to load archived requests.');
+        }
+      } finally {
+        if (active && sequence === loadSequence.current) {
+          setLoading(false);
+        }
+      }
+    };
+
+    load();
+    return () => {
+      active = false;
+    };
+  }, [activeSubTab, committedSearch, refreshTick]);
+
+  const totalRecords = archivedItems.length;
+  const totalPages = Math.ceil(totalRecords / itemsPerPage) || 1;
+  const validPage = Math.min(Math.max(currentPage, 1), totalPages);
+
+  const paginatedArchived = useMemo(() => {
+    const start = (validPage - 1) * itemsPerPage;
+    return archivedItems.slice(start, start + itemsPerPage);
+  }, [archivedItems, validPage, itemsPerPage]);
+
+  const handleSubTabChange = (nextTab) => {
+    if (restoring || nextTab === activeSubTab) return;
+    setActiveSubTab(nextTab);
+    setCurrentPage(1);
+    setLoading(true);
+    setIsBackendOff(false);
+  };
+
+  const handleImmediateSearch = (e) => {
+    e?.preventDefault();
+    const trimmed = searchInput.trim();
+    setCurrentPage(1);
+    setLoading(true);
+    setIsBackendOff(false);
+    if (trimmed === committedSearch) {
+      setRefreshTick((t) => t + 1);
+    } else {
+      setCommittedSearch(trimmed);
     }
   };
 
-  // The loader owns the request lifecycle for the selected tab/search state.
-  // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
-  useEffect(() => { loadArchived(); }, [activeSubTab, searchQuery]);
+  const handleClearSearch = () => {
+    const needsCommitReset = committedSearch !== '';
+    setSearchInput('');
+    setCurrentPage(1);
+    setIsBackendOff(false);
+    if (needsCommitReset) {
+      setCommittedSearch('');
+      setLoading(true);
+    }
+  };
 
   const handleRestore = async (id) => {
+    if (restoring) return;
+    setRestoring(true);
     try {
       await restoreAdminRequest(id);
       notifySuccess('Request restored successfully.');
-      await loadArchived();
+      window.dispatchEvent(new Event('erams:requests-updated'));
+      if (detailsRequest && detailsRequest.id === id) {
+        setDetailsRequest(null);
+      }
+      await executeFetch();
     } catch (error) {
-      notifyError(error.message);
+      notifyError(error?.message || 'Failed to restore request.');
+    } finally {
+      setRestoring(false);
     }
   };
 
+  const requestType = activeSubTab === 'equipment' ? 'equipment' : 'resource';
+
   return (
-    <div className="flex min-h-screen bg-[#f8f9fa] font-sans antialiased text-[#222222]">
+    <div className="min-h-screen bg-[#f7f3f3] flex font-sans antialiased text-[#222222]">
       <AdminSidebar />
 
-      <main className="flex-1 min-w-0 p-6 md:p-8 max-w-[1600px] mx-auto">
-        {/* Header Bar */}
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6">
-          <div className="flex items-center gap-3">
-            <span className="text-[#350003]">
-              <IconArchive />
-            </span>
-            <h1 className="text-2xl md:text-3xl font-extrabold text-[#350003] tracking-tight">
-              Archive
-            </h1>
+      <main className="flex-1 min-w-0 p-6 md:p-8 overflow-y-auto">
+        {/* ── A. Top Header Card (Aligned with EditCatalog.jsx) ── */}
+        <div className="bg-white rounded-2xl border border-[#d3d3d3] p-6 shadow-sm mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-[#222222]">Archived</h1>
+            <p className="text-sm text-[#666666] mt-0.5">
+              View concluded resource and equipment requests or restore them to active records.
+            </p>
           </div>
 
-          {/* Search Box */}
-          <div className="flex items-center w-full md:w-auto">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by name, model, employee no"
-              className="w-full md:w-80 px-4 py-2 bg-white border border-gray-300 rounded-l-lg text-xs md:text-sm focus:outline-none focus:border-[#550000]"
-            />
+          {/* Segmented Switch Capsule matching EditCatalog.jsx */}
+          <div className="bg-[#e8e4e4] p-1 rounded-full flex items-center gap-1 border border-[#d3d3d3]">
             <button
               type="button"
-              onClick={loadArchived}
-              className="px-5 py-2 bg-[#550000] text-white text-xs md:text-sm font-bold rounded-r-lg hover:bg-[#350003] transition-colors"
+              onClick={() => handleSubTabChange('resources')}
+              className={
+                activeSubTab === 'resources'
+                  ? 'bg-[#550000] text-white font-semibold px-4 py-2 rounded-full text-xs sm:text-sm flex items-center gap-2 shadow-sm cursor-pointer transition-all'
+                  : 'text-[#666666] hover:text-[#222222] px-4 py-2 rounded-full text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer'
+              }
+            >
+              <IconBook />
+              <span>Resources</span>
+              <span
+                className={
+                  activeSubTab === 'resources'
+                    ? 'bg-white/20 text-white rounded-full px-2 py-0.5 text-xs font-bold'
+                    : 'bg-[#d3d3d3] text-[#555555] rounded-full px-2 py-0.5 text-xs font-bold'
+                }
+              >
+                {isBackendOff ? 0 : resourceCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSubTabChange('equipment')}
+              className={
+                activeSubTab === 'equipment'
+                  ? 'bg-[#550000] text-white font-semibold px-4 py-2 rounded-full text-xs sm:text-sm flex items-center gap-2 shadow-sm cursor-pointer transition-all'
+                  : 'text-[#666666] hover:text-[#222222] px-4 py-2 rounded-full text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer'
+              }
+            >
+              <IconEquipment />
+              <span>Equipments</span>
+              <span
+                className={
+                  activeSubTab === 'equipment'
+                    ? 'bg-white/20 text-white rounded-full px-2 py-0.5 text-xs font-bold'
+                    : 'bg-[#d3d3d3] text-[#555555] rounded-full px-2 py-0.5 text-xs font-bold'
+                }
+              >
+                {isBackendOff ? 0 : equipmentCount}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* ── B. Search Toolbar Card ── */}
+        <form
+          onSubmit={handleImmediateSearch}
+          className="bg-white rounded-2xl border border-[#d3d3d3] p-3.5 sm:p-4 shadow-sm mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="relative flex-1 sm:max-w-md">
+            <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
+              <IconSearch />
+            </div>
+            <input
+              id="archived-search-input"
+              type="text"
+              disabled={restoring}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search archived by requestor, email, ID no., or item..."
+              className="w-full border border-[#d3d3d3] rounded-full pl-9 pr-9 py-2 text-xs sm:text-sm bg-white text-[#222222] placeholder-gray-400 focus:ring-1 focus:ring-[#550000] focus:border-[#550000] focus:outline-none transition-all"
+              aria-label="Search archived requests"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer p-0.5"
+                aria-label="Clear search text"
+              >
+                <IconClose />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {committedSearch && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                disabled={restoring}
+                className="px-4 py-2 bg-white border border-[#d3d3d3] hover:border-[#550000] text-[#550000] hover:bg-[#550000]/5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap"
+              >
+                Clear Filter
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={restoring}
+              className="px-5 py-2 bg-[#550000] hover:bg-[#3a0000] text-white rounded-full text-xs font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
               Search
             </button>
           </div>
-        </div>
+        </form>
 
-        {/* Sub-tabs: Resources vs Equipment */}
-        <div className="flex items-center gap-2 border-b border-gray-200 mb-4">
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('resources')}
-            className={`flex items-center gap-2 px-5 py-2 text-xs md:text-sm font-bold rounded-t-lg transition-colors ${
-              activeSubTab === 'resources'
-                ? 'bg-[#550000] text-white'
-                : 'text-gray-700 hover:text-gray-900 bg-gray-100'
-            }`}
-          >
-            <span>Resources</span>
-            <span className="w-4 h-4 rounded-full bg-red-600 text-white text-[10px] flex items-center justify-center font-black">
-              {resourceCount}
+        {/* Sub-bar: Results Count Indicator */}
+        {!isBackendOff && !loading && (
+          <div className="flex items-center justify-between text-xs text-[#666666] px-1 mb-4">
+            <span>
+              Showing <strong className="text-[#222222]">{totalRecords}</strong>{' '}
+              archived {requestType} {totalRecords === 1 ? 'request' : 'requests'}
             </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('equipment')}
-            className={`flex items-center gap-2 px-5 py-2 text-xs md:text-sm font-bold rounded-t-lg transition-colors ${
-              activeSubTab === 'equipment'
-                ? 'bg-[#550000] text-white'
-                : 'text-gray-700 hover:text-gray-900 bg-gray-100'
-            }`}
-          >
-            <span>Equipment</span>
-            <span className="w-4 h-4 rounded-full bg-red-600 text-white text-[10px] flex items-center justify-center font-black">
-              {equipmentCount}
-            </span>
-          </button>
-        </div>
-
-        {/* Archived Table */}
-        <RequestTableViewport>
-          <table className="w-full text-left text-xs font-medium border-collapse min-w-[1000px]">
-            <thead>
-              <tr className="bg-[#550000] text-white font-bold uppercase tracking-wider text-[11px]">
-                <th className="sticky left-0 z-10 min-w-[140px] bg-[#550000] p-3 shadow-[1px_0_0_#e5e7eb]">FULL NAME</th>
-                <th className="p-3">EMAIL</th>
-                <th className="p-3">EMPLOYEE NO.</th>
-                <th className="p-3">PURPOSE</th>
-                <th className="p-3">SECTION</th>
-                <th className="p-3">SUBJECT</th>
-                <th className="p-3">TIME OF USE</th>
-                <th className="p-3">ROOM</th>
-                <th className="p-3">EXPECTED RETURN</th>
-                <th className="p-3">EQUIPMENT (NAME & QTY)</th>
-                <th className="p-3 text-center">ACTION</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {paginatedArchived.map((row) => (
-                <tr key={row.id} className="hover:bg-gray-50 transition-colors">
-                  <td className="sticky left-0 z-10 min-w-[140px] bg-white p-3 font-bold text-gray-900 shadow-[1px_0_0_#e5e7eb]">{row.fullName}</td>
-                  <td className="p-3 text-gray-600">{row.email}</td>
-                  <td className="p-3 font-mono text-gray-700">{row.employeeNo}</td>
-                  <td className="p-3 text-gray-700">{row.purpose}</td>
-                  <td className="p-3 text-gray-700">{row.section}</td>
-                  <td className="p-3 text-gray-700">{row.subject}</td>
-                  <td className="p-3 text-gray-600"><RequestDate value={row.timeOfUse || row.startOfUse} /></td>
-                  <td className="p-3 text-gray-700">{row.room}</td>
-                  <td className="p-3 text-gray-600"><RequestDate value={row.expectedReturn} /></td>
-                  <td className="p-3 font-semibold text-gray-800">{row.equipment || row.item}</td>
-                  <td className="p-3 text-center whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={() => handleRestore(row.id)}
-                      className="px-4 py-1.5 bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-md text-[11px] transition-colors"
-                    >
-                      Restore
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </RequestTableViewport>
-
-        {archivedResources.length > itemsPerPage && (
-          <div className="mt-3 flex items-center justify-center gap-3 text-xs select-none">
-            <button
-              type="button"
-              onClick={() => setCurrentPage((page) => Math.max(page - 1, 1))}
-              disabled={currentPage <= 1}
-              aria-label="Previous archived page"
-              className="rounded-full border border-[#550000] px-3 py-1.5 font-semibold text-[#550000] hover:bg-[#550000]/10 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              ←
-            </button>
-            <span className="font-semibold text-gray-600">
-              Page {currentPage} of {totalPages}
-            </span>
-            <button
-              type="button"
-              onClick={() => setCurrentPage((page) => Math.min(page + 1, totalPages))}
-              disabled={currentPage >= totalPages}
-              aria-label="Next archived page"
-              className="rounded-full bg-[#550000] px-3 py-1.5 font-semibold text-white hover:bg-[#350003] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              →
-            </button>
+            {committedSearch && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                className="font-semibold text-[#550000] hover:text-[#a12f2f] underline cursor-pointer"
+              >
+                Reset search
+              </button>
+            )}
           </div>
         )}
+
+        {/* ── C. Offline / Skeleton / Clean Archived Table (NO Folder Tabs) ── */}
+        {isBackendOff ? (
+          <AdminOfflineIndicator message="Cannot retrieve archived requests. Server connection offline." />
+        ) : loading ? (
+          <AdminTableSkeleton
+            columns={REQUEST_TABLE_SKELETON_COLUMNS}
+            rows={8}
+            connectedToTabs={false}
+          />
+        ) : (
+          <AdminRequestTable
+            requests={paginatedArchived}
+            requestType={requestType}
+            connectedToTabs={false}
+            onRowClick={(row) => setDetailsRequest(row)}
+            emptyTitle={`No archived ${requestType} requests found`}
+            emptyDescription={
+              committedSearch
+                ? 'Try adjusting your search terms or clearing the active filter.'
+                : `No ${requestType} requests have been archived yet.`
+            }
+            hasActiveFilters={Boolean(committedSearch)}
+            onResetFilters={handleClearSearch}
+            currentPage={validPage}
+            totalPages={totalPages}
+            totalRecords={totalRecords}
+            itemsPerPage={itemsPerPage}
+            onPageChange={(page) => setCurrentPage(page)}
+            onItemsPerPageChange={(newSize) => {
+              setItemsPerPage(newSize);
+              const newTotalPages = Math.ceil(totalRecords / newSize) || 1;
+              setCurrentPage((prev) => Math.min(prev, newTotalPages));
+            }}
+            idPrefix="archived"
+            renderActions={(row) => (
+              <button
+                type="button"
+                disabled={restoring}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleRestore(row.id);
+                }}
+                className="border border-[#550000] text-[#550000] hover:bg-[#550000] hover:text-white px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shadow-2xs disabled:opacity-50"
+              >
+                Restore
+              </button>
+            )}
+          />
+        )}
       </main>
+
+      {/* ── D. Archived Request Details Pop-Up Modal ── */}
+      <AdminRequestDetailsModal
+        request={detailsRequest}
+        requestType={requestType}
+        mode="archived"
+        saving={restoring}
+        onClose={() => setDetailsRequest(null)}
+        onRestore={(id) => handleRestore(id)}
+      />
     </div>
   );
 }

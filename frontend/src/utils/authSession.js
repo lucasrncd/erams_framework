@@ -1,21 +1,38 @@
 import { supabase } from "../config/supabaseClient";
 
 const USER_PROFILE_KEY = "user_profile";
+const ERAMS_USER_KEY = "erams_user";
 const SB_TOKEN_KEY = "sb_token";
+const ERAMS_TOKEN_KEY = "erams_access_token";
+
+function normalizeStoredUser(parsed) {
+  if (!parsed || typeof parsed !== "object") return null;
+  const base = parsed.profile && typeof parsed.profile === "object"
+    ? { ...parsed, ...parsed.profile }
+    : parsed.user && typeof parsed.user === "object"
+      ? { ...parsed, ...parsed.user }
+      : parsed;
+  if (!base.role && !base.id && !base.email) return null;
+  return base;
+}
 
 /**
  * Reads and safely parses the user profile stored in localStorage.
+ * Checks 'user_profile' first and falls back to 'erams_user'.
  * Returns null if missing or invalid.
  */
 export function getStoredUser() {
-  try {
-    const raw = localStorage.getItem(USER_PROFILE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw);
-  } catch (err) {
-    console.error("Error reading stored user profile:", err);
-    return null;
+  for (const key of [USER_PROFILE_KEY, ERAMS_USER_KEY]) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const normalized = normalizeStoredUser(JSON.parse(raw));
+      if (normalized) return normalized;
+    } catch (err) {
+      console.error(`Error reading ${key} from localStorage:`, err);
+    }
   }
+  return null;
 }
 
 /**
@@ -25,16 +42,17 @@ export function setStoredUser(user) {
   if (!user) return;
   try {
     localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(user));
+    localStorage.setItem(ERAMS_USER_KEY, JSON.stringify(user));
   } catch (err) {
     console.error("Error saving user to localStorage:", err);
   }
 }
 
 /**
- * Reads the Supabase auth token stored in localStorage.
+ * Reads the auth access token stored in localStorage.
  */
 export function getStoredToken() {
-  return localStorage.getItem(SB_TOKEN_KEY);
+  return localStorage.getItem(ERAMS_TOKEN_KEY) || localStorage.getItem(SB_TOKEN_KEY);
 }
 
 /**
@@ -134,13 +152,21 @@ export async function fetchLatestUserProfile() {
 }
 
 /**
- * Removes 'user_profile' and 'sb_token' from localStorage,
+ * Removes all auth session keys from localStorage,
  * clears sessionStorage, and calls supabase.auth.signOut().
  */
 export async function clearUserSession() {
   try {
-    localStorage.removeItem(USER_PROFILE_KEY);
-    localStorage.removeItem(SB_TOKEN_KEY);
+    for (const key of [
+      USER_PROFILE_KEY,
+      SB_TOKEN_KEY,
+      ERAMS_TOKEN_KEY,
+      "erams_refresh_token",
+      ERAMS_USER_KEY,
+      "erams_session_id",
+    ]) {
+      localStorage.removeItem(key);
+    }
     sessionStorage.clear();
     await supabase.auth.signOut();
   } catch (err) {

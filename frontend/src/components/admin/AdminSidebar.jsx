@@ -1,4 +1,6 @@
-import { clearSession } from '../../services/api';
+import { useEffect, useState } from 'react';
+import { clearSession, fetchAdminRequestCounts } from '../../services/api';
+import { clearUserSession, getStoredUser } from '../../utils/authSession';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import logo from '../../assets/logo.png';
 import '../../css/admin/adminSidebar.css';
@@ -110,11 +112,13 @@ const NAV_ITEMS = [
     label: 'Resources',
     to: '/admin/resources',
     icon: IconResources,
+    countKey: 'resource',
   },
   {
     label: 'Equipments',
     to: '/admin/equipments',
     icon: IconEquipments,
+    countKey: 'equipment',
   },
   {
     label: 'Archived',
@@ -136,29 +140,49 @@ const NAV_ITEMS = [
 /**
  * AdminSidebar Component
  *
- * Updates:
  * - Solid white navlinks when not selected (icons + labels)
- * - Removed badge numbers at the right
- * - Centered Admin Profile pill card with name "Admin"
- * - Mid-visible line at the top of the admin container
+ * - Live active request count badges for Resources & Equipments
+ * - Admin Profile pill card and unified logout handler
  */
 export default function AdminSidebar() {
-  const user = (() => {
-    try {
-      const sessionUser = JSON.parse(localStorage.getItem('erams_user') || 'null') || {};
-      const profileUser = JSON.parse(localStorage.getItem('user_profile') || 'null') || {};
-      return { ...profileUser, ...sessionUser };
-    }
-    catch { return null; }
-  })();
+  const user = getStoredUser();
   const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim() || 'Admin';
   const idNumber = user?.id_number || '—';
   const initials = ([user?.first_name?.[0], user?.last_name?.[0]].filter(Boolean).join('') || 'AD').toUpperCase();
   const navigate = useNavigate();
+  const [requestCounts, setRequestCounts] = useState({ resource: null, equipment: null });
 
-  const handleLogout = () => {
+  useEffect(() => {
+    let active = true;
+
+    const loadCounts = async () => {
+      try {
+        const [resourceResp, equipmentResp] = await Promise.all([
+          fetchAdminRequestCounts('resource'),
+          fetchAdminRequestCounts('equipment'),
+        ]);
+        if (!active) return;
+        setRequestCounts({
+          resource: resourceResp?.data?.data?.all ?? 0,
+          equipment: equipmentResp?.data?.data?.all ?? 0,
+        });
+      } catch {
+        // Keep existing or null counts quietly if counts fail; page-level views handle errors.
+      }
+    };
+
+    loadCounts();
+    window.addEventListener('erams:requests-updated', loadCounts);
+    return () => {
+      active = false;
+      window.removeEventListener('erams:requests-updated', loadCounts);
+    };
+  }, []);
+
+  const handleLogout = async () => {
     clearSession();
-    navigate('/login');
+    await clearUserSession();
+    navigate('/login', { replace: true });
   };
 
   return (
@@ -202,16 +226,33 @@ export default function AdminSidebar() {
                     : 'flex items-center py-3 px-4 text-white hover:bg-white/10 rounded-xl mr-4 transition-all duration-150'
                 }
               >
-                {({ isActive }) => (
-                  <div className="flex items-center gap-3.5">
-                    <span className={isActive ? 'text-[#550000]' : 'text-white'}>
-                      <Icon />
-                    </span>
-                    <span className={`text-sm font-semibold tracking-wide ${isActive ? 'text-[#550000]' : 'text-white'}`}>
-                      {item.label}
-                    </span>
-                  </div>
-                )}
+                {({ isActive }) => {
+                  const badgeCount = item.countKey ? requestCounts[item.countKey] : null;
+                  return (
+                    <div className="flex items-center justify-between w-full gap-2">
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <span className={isActive ? 'text-[#550000]' : 'text-white'}>
+                          <Icon />
+                        </span>
+                        <span className={`text-sm font-semibold tracking-wide truncate ${isActive ? 'text-[#550000]' : 'text-white'}`}>
+                          {item.label}
+                        </span>
+                      </div>
+                      {badgeCount !== null && (
+                        <span
+                          aria-label={`${badgeCount} active ${item.label.toLowerCase()}`}
+                          className={`mr-1 min-w-[22px] px-1.5 py-0.5 rounded-full text-[11px] font-extrabold text-center leading-tight ${
+                            isActive
+                              ? 'bg-[#550000] text-white'
+                              : 'bg-white/20 text-white'
+                          }`}
+                        >
+                          {badgeCount}
+                        </span>
+                      )}
+                    </div>
+                  );
+                }}
               </NavLink>
             );
           })}

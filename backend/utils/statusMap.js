@@ -4,6 +4,7 @@ const labels = {
   pending: 'Pending',
   ready_to_claim: 'Ready-To-Claim',
   borrowed: 'Borrowed',
+  return_pending: 'Return Pending',
   returned: 'Returned',
   cancelled: 'Cancelled',
 };

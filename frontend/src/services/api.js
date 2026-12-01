@@ -93,6 +93,7 @@ const sameSession = (version, identity) => version === sessionVersion
 
 function storeTokens(session) {
   localStorage.setItem('erams_access_token', session.access_token);
+  localStorage.setItem('sb_token', session.access_token);
   if (session.refresh_token) localStorage.setItem('erams_refresh_token', session.refresh_token);
   else localStorage.removeItem('erams_refresh_token');
 }
@@ -104,12 +105,20 @@ export function saveSession(session, user) {
   localStorage.setItem('erams_session_id', crypto.randomUUID());
   storeTokens(session);
   localStorage.setItem('erams_user', JSON.stringify(user || null));
+  if (user) localStorage.setItem('user_profile', JSON.stringify(user));
 }
 
 export function clearSession() {
   sessionVersion++;
   refreshPending = null;
-  for (const key of ['erams_access_token', 'erams_refresh_token', 'erams_user', 'erams_session_id']) localStorage.removeItem(key);
+  for (const key of [
+    'erams_access_token',
+    'erams_refresh_token',
+    'erams_user',
+    'erams_session_id',
+    'user_profile',
+    'sb_token',
+  ]) localStorage.removeItem(key);
 }
 
 function expireSession() {

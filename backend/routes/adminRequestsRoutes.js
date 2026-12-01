@@ -17,6 +17,7 @@ const router = Router();
 router.use(requireAdmin);
 router.use(validateQuery(['type', 'status', 'search']));
 router.get('/counts', getAdminRequestCounts);
+router.get('/', listAdminRequests);
 router.patch('/:id/progress', validateIds, validateProgress, updateAdminRequestProgress);
 router.patch('/:id/archive', validateIds, validateEmpty, archiveAdminRequest);
 router.patch('/:id/restore', validateIds, validateEmpty, restoreAdminRequest);
