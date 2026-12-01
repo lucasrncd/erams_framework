@@ -92,11 +92,18 @@ export default function OTPVerification() {
       setStatus('success');
       setNotificationMessage('Verification successful! Identity confirmed.');
 
+      const userRole = String(data.user?.user_role ?? data.user?.role ?? expectedRole ?? '')
+        .trim()
+        .toLowerCase();
+      const normalizedUser = data.user
+        ? { ...data.user, ...(userRole ? { role: userRole } : {}) }
+        : data.user;
+
       // Keep route-guard and API session keys in sync.
       if (data.session?.access_token) localStorage.setItem('sb_token', data.session.access_token);
-      localStorage.setItem('user_profile', JSON.stringify(data.user));
+      localStorage.setItem('user_profile', JSON.stringify(normalizedUser));
       if (data.session?.access_token) {
-        saveSession(data.session, data.user);
+        saveSession(data.session, normalizedUser);
       }
 
       // Synchronize client-side Supabase session if tokens are returned
@@ -110,8 +117,6 @@ export default function OTPVerification() {
           console.warn('Could not sync Supabase client session:', sErr);
         }
       }
-
-      const userRole = data.user?.role || expectedRole;
 
       // Brief pause for visual confirmation (1000ms), then route based on role
       setTimeout(() => {

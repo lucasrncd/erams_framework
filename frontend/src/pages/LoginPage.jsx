@@ -60,10 +60,11 @@ export default function LoginPage() {
         if (profile && profile.id) {
           // Google already authenticated this user. Keep that real session;
           // do not create a custom OTP entry without a session attached.
-          const user = { ...profile, id: userId, email: userEmail };
+          const normalizedRole = String(profile.user_role ?? profile.role ?? '').trim().toLowerCase();
+          const user = { ...profile, role: normalizedRole || profile.role, id: userId, email: userEmail };
           localStorage.setItem('user_profile', JSON.stringify(user));
           saveSession(session, user);
-          navigate(profile.role === 'admin' ? '/admin/dashboard' : '/user/dashboard', { replace: true });
+          navigate(normalizedRole === 'admin' ? '/admin/dashboard' : '/user/dashboard', { replace: true });
         } else {
           // CASE B: User is NOT registered -> Redirect to /register with modal
           sessionStorage.setItem('google_reg_email', userEmail);

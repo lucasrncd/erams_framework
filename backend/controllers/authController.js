@@ -366,7 +366,7 @@ export const loginAndSendOtp = async (req, res) => {
       success: true,
       message: 'Verification code sent to your email.',
       email: canonicalEmail,
-      role: profile.role,
+      role: String(profile.user_role ?? profile.role ?? '').trim().toLowerCase(),
     });
   } catch (err) {
     console.error('Login & OTP Dispatch Exception:', err);
@@ -545,12 +545,15 @@ export const verifyOtpCode = async (req, res) => {
       });
     }
 
+    const normalizedRole = String(profile.user_role ?? profile.role ?? '').trim().toLowerCase();
+
     return res.status(200).json({
       success: true,
       message: 'OTP verified successfully.',
       session: entry.session,
       user: {
         ...profile,
+        role: normalizedRole || profile.role,
         email: profile.email || normalizedEmail,
         school_email: profile.school_email || null,
       },
@@ -610,15 +613,21 @@ export const getMe = async (req, res) => {
       });
     }
 
+    const normalizedRole = String(profile.user_role ?? profile.role ?? '').trim().toLowerCase();
+    const normalizedProfile = {
+      ...profile,
+      role: normalizedRole || profile.role,
+    };
+
     return res.status(200).json({
       success: true,
-      profile,
+      profile: normalizedProfile,
       user: {
-        id: profile.id,
-        email: profile.email,
-        school_email: profile.school_email,
-        ...profile,
-        profile,
+        id: normalizedProfile.id,
+        email: normalizedProfile.email,
+        school_email: normalizedProfile.school_email,
+        ...normalizedProfile,
+        profile: normalizedProfile,
       },
     });
   } catch (err) {

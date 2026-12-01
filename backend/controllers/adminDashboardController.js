@@ -79,7 +79,7 @@ const requestItems = (request) => request.type === 'equipment'
 
 const reportError = (res, error, message) => {
   if (error instanceof RangeError) return res.status(400).json({ success: false, error: error.message });
-  logError('adminDashboardController.failed');
+  logError('adminDashboardController.failed', error);
   return res.status(500).json({ success: false, error: message });
 };
 

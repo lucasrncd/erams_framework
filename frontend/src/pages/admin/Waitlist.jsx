@@ -2,8 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AdminSidebar from '../../components/admin/AdminSidebar';
 import AdminOfflineIndicator from '../../components/admin/AdminOfflineIndicator';
 import AdminTableSkeleton from '../../components/admin/AdminTableSkeleton';
+import AdminFilterToolbar from '../../components/admin/AdminFilterToolbar';
 import AdminPaginationFooter from '../../components/admin/AdminPaginationFooter';
-import { isBackendConnectionError } from '../../components/admin/adminRequestHelpers';
+import {
+  isBackendConnectionError,
+  matchesCourseFilter,
+  normalizeCourseCode,
+  unwrapApiArray,
+} from '../../components/admin/adminRequestHelpers';
 import { notifyError, notifySuccess } from '../../services/adminNotifications';
 import { approveWaitlist, fetchWaitlist, rejectWaitlist } from '../../services/api';
 
@@ -16,15 +22,12 @@ const WAITLIST_SKELETON_COLUMNS = [
   { key: 'action', headerWidth: 'w-16', align: 'center', thClass: 'w-44', variant: 'actions' },
 ];
 
-function IconSearch() {
-  return (
-    <svg className="w-4 h-4 text-gray-400" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="11" cy="11" r="8" />
-      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-    </svg>
-  );
-}
+const WAITLIST_SORT_OPTIONS = [
+  'Newest First',
+  'Queue Order (Oldest First)',
+  'Name: A to Z',
+  'Name: Z to A',
+];
 
 function IconClose({ className = 'w-4 h-4' }) {
   return (
@@ -48,8 +51,12 @@ function IconEmpty() {
 }
 
 export default function Waitlist() {
-  const [searchInput, setSearchInput] = useState('');
-  const [committedSearch, setCommittedSearch] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState('All Roles');
+  const [courseFilter, setCourseFilter] = useState('All Courses');
+  const [departmentFilter, setDepartmentFilter] = useState('All Departments');
+  const [sortBy, setSortBy] = useState('Newest First');
+
   const [selectedUserForReject, setSelectedUserForReject] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
   const [rejecting, setRejecting] = useState(false);
@@ -60,29 +67,15 @@ export default function Waitlist() {
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [loading, setLoading] = useState(true);
   const [isBackendOff, setIsBackendOff] = useState(false);
-  const [refreshTick, setRefreshTick] = useState(0);
 
   const loadSequence = useRef(0);
-
-  // Debounce live search typing smoothly without flickering on every keystroke
-  useEffect(() => {
-    const trimmed = searchInput.trim();
-    if (trimmed === committedSearch) return undefined;
-    const timer = setTimeout(() => {
-      setCommittedSearch(trimmed);
-      setCurrentPage(1);
-      setLoading(true);
-      setIsBackendOff(false);
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [searchInput, committedSearch]);
 
   const executeFetch = useCallback(async () => {
     const sequence = ++loadSequence.current;
     try {
-      const response = await fetchWaitlist(committedSearch);
+      const response = await fetchWaitlist();
       if (sequence !== loadSequence.current) return;
-      setWaitlistUsers(response?.data?.data || []);
+      setWaitlistUsers(unwrapApiArray(response));
       setIsBackendOff(false);
     } catch (error) {
       if (sequence !== loadSequence.current) return;
@@ -97,7 +90,7 @@ export default function Waitlist() {
         setLoading(false);
       }
     }
-  }, [committedSearch]);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -105,9 +98,9 @@ export default function Waitlist() {
 
     const load = async () => {
       try {
-        const response = await fetchWaitlist(committedSearch);
+        const response = await fetchWaitlist();
         if (!active || sequence !== loadSequence.current) return;
-        setWaitlistUsers(response?.data?.data || []);
+        setWaitlistUsers(unwrapApiArray(response));
         setIsBackendOff(false);
       } catch (error) {
         if (!active || sequence !== loadSequence.current) return;
@@ -128,39 +121,101 @@ export default function Waitlist() {
     return () => {
       active = false;
     };
-  }, [committedSearch, refreshTick]);
+  }, []);
 
-  const totalRecords = waitlistUsers.length;
+  const availableCourses = useMemo(() => {
+    const courseSet = new Set(['BSCS', 'BSIT', 'BSIS']);
+    waitlistUsers.forEach((user) => {
+      const normalized = normalizeCourseCode(user?.course);
+      if (normalized) courseSet.add(normalized);
+    });
+    return ['All Courses', ...Array.from(courseSet)];
+  }, [waitlistUsers]);
+
+  const availableDepartments = useMemo(() => {
+    const deptSet = new Set();
+    waitlistUsers.forEach((user) => {
+      const dept = String(user?.department || '').trim();
+      if (dept) deptSet.add(dept);
+    });
+    return ['All Departments', ...Array.from(deptSet).sort((a, b) => a.localeCompare(b))];
+  }, [waitlistUsers]);
+
+  const filteredUsers = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+
+    const filtered = waitlistUsers.filter((user) => {
+      if (roleFilter !== 'All Roles') {
+        if (String(user?.role || '').trim().toLowerCase() !== roleFilter.toLowerCase()) {
+          return false;
+        }
+      }
+
+      if (roleFilter.toLowerCase() !== 'faculty' && courseFilter !== 'All Courses') {
+        if (!matchesCourseFilter(user?.course, courseFilter)) {
+          return false;
+        }
+      }
+
+      if (departmentFilter !== 'All Departments') {
+        if (String(user?.department || '').trim().toLowerCase() !== departmentFilter.toLowerCase()) {
+          return false;
+        }
+      }
+
+      if (query) {
+        const matchesSearch = [
+          user?.fullName,
+          user?.email,
+          user?.employeeNo,
+          user?.department,
+          user?.course,
+          user?.address,
+          user?.role,
+        ].some((val) => val !== null && val !== undefined && String(val).toLowerCase().includes(query));
+        if (!matchesSearch) return false;
+      }
+
+      return true;
+    });
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'Queue Order (Oldest First)') {
+        return new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+      }
+      if (sortBy === 'Name: A to Z') {
+        return String(a.fullName || '').localeCompare(String(b.fullName || ''), undefined, { sensitivity: 'base' });
+      }
+      if (sortBy === 'Name: Z to A') {
+        return String(b.fullName || '').localeCompare(String(a.fullName || ''), undefined, { sensitivity: 'base' });
+      }
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    });
+  }, [waitlistUsers, searchQuery, roleFilter, courseFilter, departmentFilter, sortBy]);
+
+  const totalRecords = filteredUsers.length;
   const totalPages = Math.ceil(totalRecords / itemsPerPage) || 1;
   const validPage = Math.min(Math.max(currentPage, 1), totalPages);
 
   const paginatedUsers = useMemo(() => {
     const start = (validPage - 1) * itemsPerPage;
-    return waitlistUsers.slice(start, start + itemsPerPage);
-  }, [waitlistUsers, validPage, itemsPerPage]);
+    return filteredUsers.slice(start, start + itemsPerPage);
+  }, [filteredUsers, validPage, itemsPerPage]);
 
-  const handleImmediateSearch = (e) => {
-    e?.preventDefault();
-    const trimmed = searchInput.trim();
-    setCurrentPage(1);
-    setLoading(true);
-    setIsBackendOff(false);
-    if (trimmed === committedSearch) {
-      setRefreshTick((t) => t + 1);
-    } else {
-      setCommittedSearch(trimmed);
-    }
-  };
+  const hasActiveFilters =
+    searchQuery.trim() !== '' ||
+    roleFilter !== 'All Roles' ||
+    courseFilter !== 'All Courses' ||
+    departmentFilter !== 'All Departments' ||
+    sortBy !== 'Newest First';
 
-  const handleClearSearch = () => {
-    const needsCommitReset = committedSearch !== '';
-    setSearchInput('');
+  const handleClearFilters = () => {
+    setSearchQuery('');
+    setRoleFilter('All Roles');
+    setCourseFilter('All Courses');
+    setDepartmentFilter('All Departments');
+    setSortBy('Newest First');
     setCurrentPage(1);
-    setIsBackendOff(false);
-    if (needsCommitReset) {
-      setCommittedSearch('');
-      setLoading(true);
-    }
   };
 
   const handleOpenRejectModal = (user) => {
@@ -207,6 +262,50 @@ export default function Waitlist() {
 
   const busy = rejecting || Boolean(approvingId);
 
+  const waitlistFilters = [
+    {
+      id: 'waitlist-role-filter',
+      label: 'Role',
+      value: roleFilter,
+      options: ['All Roles', 'Student', 'Faculty'],
+      isActive: roleFilter !== 'All Roles',
+      onChange: (value) => {
+        setRoleFilter(value);
+        if (value.toLowerCase() === 'faculty') {
+          setCourseFilter('All Courses');
+        }
+        setCurrentPage(1);
+      },
+    },
+    ...(roleFilter.toLowerCase() !== 'faculty'
+      ? [
+          {
+            id: 'waitlist-course-filter',
+            label: 'Course',
+            value: courseFilter,
+            options: availableCourses,
+            isActive: courseFilter !== 'All Courses',
+            onChange: (value) => {
+              setCourseFilter(value);
+              setCurrentPage(1);
+            },
+          },
+        ]
+      : []),
+    {
+      id: 'waitlist-department-filter',
+      label: 'Department',
+      value: departmentFilter,
+      options: availableDepartments,
+      maxWidthClass: 'w-44 max-w-[45vw] truncate',
+      isActive: departmentFilter !== 'All Departments',
+      onChange: (value) => {
+        setDepartmentFilter(value);
+        setCurrentPage(1);
+      },
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-[#f7f3f3] flex font-sans antialiased text-[#222222]">
       <AdminSidebar />
@@ -223,62 +322,33 @@ export default function Waitlist() {
 
           <div className="flex items-center gap-2 text-xs">
             <span className="px-3.5 py-1.5 rounded-full bg-[#f7f3f3] border border-[#d3d3d3] font-semibold text-[#550000]">
-              Pending Verification: {isBackendOff ? 0 : totalRecords}
+              Pending Verification: {isBackendOff ? 0 : waitlistUsers.length}
             </span>
           </div>
         </div>
 
-        {/* ── B. Search Toolbar Card ── */}
-        <form
-          onSubmit={handleImmediateSearch}
-          className="bg-white rounded-2xl border border-[#d3d3d3] p-3.5 sm:p-4 shadow-sm mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <div className="relative flex-1 sm:max-w-md">
-            <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
-              <IconSearch />
-            </div>
-            <input
-              id="waitlist-search-input"
-              type="text"
-              disabled={busy}
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search by full name, email, or employee/ID no..."
-              className="w-full border border-[#d3d3d3] rounded-full pl-9 pr-9 py-2 text-xs sm:text-sm bg-white text-[#222222] placeholder-gray-400 focus:ring-1 focus:ring-[#550000] focus:border-[#550000] focus:outline-none transition-all"
-              aria-label="Search waitlist users"
-            />
-            {searchInput && (
-              <button
-                type="button"
-                onClick={handleClearSearch}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer p-0.5"
-                aria-label="Clear search text"
-              >
-                <IconClose />
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {committedSearch && (
-              <button
-                type="button"
-                onClick={handleClearSearch}
-                disabled={busy}
-                className="px-4 py-2 bg-white border border-[#d3d3d3] hover:border-[#550000] text-[#550000] hover:bg-[#550000]/5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap"
-              >
-                Clear Filter
-              </button>
-            )}
-            <button
-              type="submit"
-              disabled={busy}
-              className="px-5 py-2 bg-[#550000] hover:bg-[#3a0000] text-white rounded-full text-xs font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap"
-            >
-              Search
-            </button>
-          </div>
-        </form>
+        {/* ── B. Filter & Right-Aligned Search Toolbar ── */}
+        <AdminFilterToolbar
+          filters={waitlistFilters}
+          sortOptions={WAITLIST_SORT_OPTIONS}
+          sortValue={sortBy}
+          onSortChange={(value) => {
+            setSortBy(value);
+            setCurrentPage(1);
+          }}
+          hasActiveFilters={hasActiveFilters}
+          onClearFilters={handleClearFilters}
+          searchValue={searchQuery}
+          onSearchChange={(value) => {
+            setSearchQuery(value);
+            setCurrentPage(1);
+          }}
+          searchPlaceholder="Search by name, email, ID no., or department..."
+          searchAriaLabel="Search waitlist users"
+          searchInputId="waitlist-search-input"
+          sortSelectId="waitlist-sort-select"
+          disabled={busy}
+        />
 
         {/* Sub-bar: Results Count Indicator */}
         {!isBackendOff && !loading && (
@@ -286,14 +356,17 @@ export default function Waitlist() {
             <span>
               Showing <strong className="text-[#222222]">{totalRecords}</strong>{' '}
               pending {totalRecords === 1 ? 'account' : 'accounts'}
+              {waitlistUsers.length !== totalRecords && (
+                <span> of {waitlistUsers.length}</span>
+              )}
             </span>
-            {committedSearch && (
+            {hasActiveFilters && (
               <button
                 type="button"
-                onClick={handleClearSearch}
+                onClick={handleClearFilters}
                 className="font-semibold text-[#550000] hover:text-[#a12f2f] underline cursor-pointer"
               >
-                Reset search
+                Reset all filters
               </button>
             )}
           </div>
@@ -380,17 +453,17 @@ export default function Waitlist() {
                             No waitlist users found
                           </p>
                           <p className="text-xs text-[#666666] m-0 max-w-md">
-                            {committedSearch
-                              ? 'Try adjusting your keyword search or clearing the active filter.'
+                            {hasActiveFilters
+                              ? 'Try adjusting your keyword search or clearing the active filters.'
                               : 'All pending registration requests have been reviewed.'}
                           </p>
-                          {committedSearch && (
+                          {hasActiveFilters && (
                             <button
                               type="button"
-                              onClick={handleClearSearch}
+                              onClick={handleClearFilters}
                               className="mt-2 text-xs font-semibold text-[#550000] hover:underline cursor-pointer"
                             >
-                              Clear search
+                              Clear all filters
                             </button>
                           )}
                         </div>

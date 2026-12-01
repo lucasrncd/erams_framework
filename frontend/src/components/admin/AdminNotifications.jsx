@@ -38,18 +38,62 @@ export default function AdminNotifications() {
   };
 
   return createPortal(
-    <div aria-label="Notifications"
-      className="fixed z-[100] inset-auto bottom-6 left-1/2 m-0 w-[calc(100%_-_2rem)] max-w-lg -translate-x-1/2 border-0 bg-transparent p-0">
-      <div className="flex flex-col gap-2">
-        {notifications.map(({ id, message, type }) => (
-          <div key={id} role={type === 'error' ? 'alert' : 'status'}
-            className={`flex items-center gap-3 rounded-xl border-l-4 bg-[#222222] px-4 py-3 text-sm font-medium text-white shadow-xl ${type === 'error' ? 'border-red-400' : 'border-emerald-400'}`}>
-            <span className="flex-1">{message}</span>
-            <button type="button" aria-label="Dismiss notification" onClick={() => dismiss(id)}
-              className="rounded px-2 py-1 text-xl text-white hover:bg-white/20 focus-visible:outline-2">X</button>
-          </div>
-        ))}
+    <div
+      aria-label="Notifications"
+      className="fixed z-[100] inset-auto bottom-6 left-1/2 m-0 w-[calc(100%_-_2rem)] max-w-lg -translate-x-1/2 border-0 bg-transparent p-0"
+    >
+      <div className="flex flex-col gap-2.5">
+        {notifications.map(({ id, message, type }) => {
+          const isError = type === 'error';
+          return (
+            <div
+              key={id}
+              role={isError ? 'alert' : 'status'}
+              className={`flex items-center gap-3 rounded-2xl border bg-white px-4 py-3 text-sm font-medium text-[#222222] shadow-md ${
+                isError ? 'border-[#550000]' : 'border-[#550000]/30'
+              }`}
+            >
+              <span
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#550000] text-white"
+                aria-hidden="true"
+              >
+                {isError ? (
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <circle cx="12" cy="16" r="0.75" fill="currentColor" stroke="none" />
+                  </svg>
+                ) : (
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                )}
+              </span>
+
+              <div className="min-w-0 flex-1">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-[#550000]">
+                  {isError ? 'Notice' : 'Success'}
+                </span>
+                <span className="block text-sm font-medium text-[#222222] break-words">
+                  {message}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                aria-label="Dismiss notification"
+                onClick={() => dismiss(id)}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#550000] hover:bg-[#550000] hover:text-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#550000]"
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+          );
+        })}
       </div>
-    </div>, target
+    </div>,
+    target
   );
 }

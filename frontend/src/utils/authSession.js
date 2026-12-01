@@ -5,6 +5,14 @@ const ERAMS_USER_KEY = "erams_user";
 const SB_TOKEN_KEY = "sb_token";
 const ERAMS_TOKEN_KEY = "erams_access_token";
 
+export function getNormalizedRole(user) {
+  return String(user?.user_role ?? user?.role ?? "").trim().toLowerCase();
+}
+
+export function isAdminUser(user) {
+  return getNormalizedRole(user) === "admin";
+}
+
 function normalizeStoredUser(parsed) {
   if (!parsed || typeof parsed !== "object") return null;
   const base = parsed.profile && typeof parsed.profile === "object"
@@ -12,8 +20,9 @@ function normalizeStoredUser(parsed) {
     : parsed.user && typeof parsed.user === "object"
       ? { ...parsed, ...parsed.user }
       : parsed;
-  if (!base.role && !base.id && !base.email) return null;
-  return base;
+  const normalizedRole = getNormalizedRole(base);
+  if (!normalizedRole && !base.id && !base.email) return null;
+  return normalizedRole ? { ...base, role: normalizedRole } : base;
 }
 
 /**
@@ -122,6 +131,7 @@ export async function fetchLatestUserProfile() {
     }
 
     if (freshProfile) {
+      const resolvedRole = getNormalizedRole(freshProfile) || getNormalizedRole(storedUser) || "student";
       const mergedUser = {
         ...(storedUser || {}),
         ...(authUser || {}),
@@ -130,7 +140,7 @@ export async function fetchLatestUserProfile() {
         email: freshProfile.email || userEmail,
         first_name: freshProfile.first_name || storedUser?.first_name || "",
         last_name: freshProfile.last_name || storedUser?.last_name || "",
-        role: freshProfile.role || storedUser?.role || "student",
+        role: resolvedRole,
         address: freshProfile.address ?? storedUser?.address ?? "",
         course: freshProfile.course ?? storedUser?.course ?? "",
         year: freshProfile.year ?? storedUser?.year ?? null,

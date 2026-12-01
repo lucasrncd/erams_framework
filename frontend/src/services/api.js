@@ -102,10 +102,14 @@ export function saveSession(session, user) {
   sessionVersion++;
   refreshPending = null;
   expiryAnnounced = false;
+  const normalizedRole = String(user?.user_role ?? user?.role ?? '').trim().toLowerCase();
+  const normalizedUser = user
+    ? { ...user, ...(normalizedRole ? { role: normalizedRole } : {}) }
+    : null;
   localStorage.setItem('erams_session_id', crypto.randomUUID());
   storeTokens(session);
-  localStorage.setItem('erams_user', JSON.stringify(user || null));
-  if (user) localStorage.setItem('user_profile', JSON.stringify(user));
+  localStorage.setItem('erams_user', JSON.stringify(normalizedUser));
+  if (normalizedUser) localStorage.setItem('user_profile', JSON.stringify(normalizedUser));
 }
 
 export function clearSession() {

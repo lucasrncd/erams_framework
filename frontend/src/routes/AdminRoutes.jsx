@@ -14,6 +14,7 @@ import {
   fetchLatestUserProfile,
   getStoredToken,
   getStoredUser,
+  isAdminUser,
 } from "../utils/authSession";
 
 /**
@@ -36,7 +37,7 @@ export default function AdminRoutes() {
     const user = getStoredUser();
     const token = getStoredToken();
     return {
-      checking: Boolean(!user || !token),
+      checking: Boolean(!user || !token || !isAdminUser(user)),
       user,
       hasToken: Boolean(token),
     };
@@ -75,15 +76,13 @@ export default function AdminRoutes() {
           const sbSession = data?.session;
           if (sbSession?.access_token) {
             currentToken = sbSession.access_token;
-            if (!currentUser) {
-              currentUser = await fetchLatestUserProfile();
-            }
+            currentUser = await fetchLatestUserProfile() || currentUser;
             if (currentUser) {
               saveSession(sbSession, currentUser);
             }
           }
-        } else if (!currentUser) {
-          currentUser = await fetchLatestUserProfile();
+        } else if (!currentUser || !isAdminUser(currentUser)) {
+          currentUser = await fetchLatestUserProfile() || currentUser;
         }
 
         if (!active) return;
@@ -127,7 +126,7 @@ export default function AdminRoutes() {
   }
 
   // Guard: Authenticated but not admin -> redirect to user dashboard
-  if (String(authState.user.role || "").toLowerCase() !== "admin") {
+  if (!isAdminUser(authState.user)) {
     return <Navigate to="/user/dashboard" replace />;
   }
 

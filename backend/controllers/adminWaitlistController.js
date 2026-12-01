@@ -83,6 +83,8 @@ export const listWaitlist = async (req, res) => {
         composeName(profile),
         profile.email,
         profile.id_number,
+        profile.department,
+        profile.course,
       ].some((value) => trim(value).toLowerCase().includes(search));
     });
 
@@ -91,7 +93,7 @@ export const listWaitlist = async (req, res) => {
       data: filtered.map(mapWaitlistProfile),
     });
   } catch (error) {
-    logError('adminWaitlistController.failed');
+    logError('adminWaitlistController.failed', error);
     return res.status(500).json({
       success: false,
       error: 'Failed to load waitlist.',

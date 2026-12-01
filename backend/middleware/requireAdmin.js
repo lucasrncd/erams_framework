@@ -38,17 +38,20 @@ export const requireAdmin = async (req, res, next) => {
       throw profileError;
     }
 
-    if (!profile || profile.role !== 'admin' || profile.verification_status !== 'verified') {
+    const normalizedRole = String(profile?.user_role ?? profile?.role ?? '').trim().toLowerCase();
+    const verificationStatus = String(profile?.verification_status ?? '').trim().toLowerCase();
+
+    if (!profile || normalizedRole !== 'admin' || ['suspended', 'rejected'].includes(verificationStatus)) {
       return res.status(403).json({
         success: false,
         error: 'Admin access required.',
       });
     }
 
-    req.admin = { id: profile.id };
+    req.admin = { id: profile.id, role: normalizedRole };
     return next();
   } catch (error) {
-    logError('requireAdmin.failed');
+    logError('requireAdmin.failed', error);
     return res.status(500).json({
       success: false,
       error: 'Internal server error.',

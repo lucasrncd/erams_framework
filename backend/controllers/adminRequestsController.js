@@ -19,6 +19,11 @@ const composeSection = (profile) => [
   .map((part) => String(part).trim())
   .join(' ');
 
+const formatTicketToken = (reqformId) => {
+  const num = Number(reqformId);
+  return Number.isFinite(num) && num > 0 ? `REQ-${String(num).padStart(4, '0')}` : '';
+};
+
 const containsSearchTerm = (request, type, search) => {
   if (!search) return true;
 
@@ -29,13 +34,18 @@ const containsSearchTerm = (request, type, search) => {
       link.equipment_list_tbl?.equipment_name,
       link.equipment_list_tbl?.model_name,
       link.equipment_list_tbl?.model_code,
+      link.equipment_list_tbl?.category,
     ])
     : (request.resource_request_tbl || []).flatMap((link) => [
       link.resource_list_tbl?.title,
       link.resource_list_tbl?.resource_code,
       link.resource_list_tbl?.authors,
+      link.resource_list_tbl?.course,
+      link.resource_list_tbl?.category,
     ]);
   const searchableValues = [
+    request.reqform_id,
+    formatTicketToken(request.reqform_id),
     composeName(profile),
     profile?.email,
     profile?.id_number,
@@ -63,15 +73,23 @@ const containsArchivedSearchTerm = (request, type, search) => {
     ? (request.equipment_request_tbl || []).flatMap((link) => [
       link.equipment_list_tbl?.equipment_name,
       link.equipment_list_tbl?.model_name,
+      link.equipment_list_tbl?.model_code,
+      link.equipment_list_tbl?.category,
     ])
-    : (request.resource_request_tbl || []).map((link) => (
-      link.resource_list_tbl?.title
-    ));
+    : (request.resource_request_tbl || []).flatMap((link) => [
+      link.resource_list_tbl?.title,
+      link.resource_list_tbl?.resource_code,
+      link.resource_list_tbl?.course,
+      link.resource_list_tbl?.category,
+    ]);
 
   return [
+    request.reqform_id,
+    formatTicketToken(request.reqform_id),
     composeName(profile),
     profile?.email,
     profile?.id_number,
+    profile?.course,
     ...linkedItems,
   ].some((value) => (
     value !== null

@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react';
 import AdminSidebar from '../../components/admin/AdminSidebar';
 import AdminOfflineIndicator from '../../components/admin/AdminOfflineIndicator';
-import AdminTableSkeleton from '../../components/admin/AdminTableSkeleton';
-import {
-  isBackendConnectionError,
-  REQUEST_TABLE_SKELETON_COLUMNS,
-} from '../../components/admin/adminRequestHelpers';
+import AdminDashboardSkeleton from '../../components/admin/AdminDashboardSkeleton';
+import { isBackendConnectionError } from '../../components/admin/adminRequestHelpers';
 import { notifyError } from '../../services/adminNotifications';
 import { fetchDashboardStats, fetchEquipmentUsage, fetchRequestors } from '../../services/api';
 
@@ -250,7 +247,7 @@ export default function Dashboard() {
             message={`Cannot retrieve ${activeToggle === 'equipment' ? 'equipment' : 'learning resource'} dashboard statistics. Server connection offline.`}
           />
         ) : loading ? (
-          <AdminTableSkeleton columns={REQUEST_TABLE_SKELETON_COLUMNS} rows={8} />
+          <AdminDashboardSkeleton />
         ) : (
           <>
             {errorMessage && (
@@ -270,7 +267,7 @@ export default function Dashboard() {
                   {kpiData.map((card, idx) => (
                     <div
                       key={idx}
-                      className="bg-white rounded-2xl p-4 shadow-sm border border-[#d3d3d3] border-l-4 border-l-[#550000] flex flex-col justify-between min-h-[115px]"
+                      className="bg-white rounded-2xl p-4 shadow-sm border border-[#d3d3d3] flex flex-col justify-between min-h-[115px]"
                     >
                       <span className="text-[10px] sm:text-[11px] font-extrabold text-gray-900 uppercase tracking-tight">
                         {card.label}

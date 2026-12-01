@@ -2,11 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AdminSidebar from '../../components/admin/AdminSidebar';
 import AdminOfflineIndicator from '../../components/admin/AdminOfflineIndicator';
 import AdminTableSkeleton from '../../components/admin/AdminTableSkeleton';
+import AdminFilterToolbar from '../../components/admin/AdminFilterToolbar';
 import AdminRequestTable from '../../components/admin/AdminRequestTable';
 import AdminRequestDetailsModal from '../../components/admin/AdminRequestDetailsModal';
 import {
+  buildRequestFilterControls,
+  filterAndSortRequests,
+  getDefaultRequestFilters,
+  hasModifiedRequestFilters,
   isBackendConnectionError,
   REQUEST_TABLE_SKELETON_COLUMNS,
+  unwrapApiArray,
 } from '../../components/admin/adminRequestHelpers';
 import { notifyError, notifySuccess } from '../../services/adminNotifications';
 import { fetchArchivedRequests, restoreAdminRequest } from '../../services/api';
@@ -32,77 +38,42 @@ function IconEquipment() {
   );
 }
 
-function IconSearch() {
-  return (
-    <svg className="w-4 h-4 text-gray-400" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="11" cy="11" r="8" />
-      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-    </svg>
-  );
-}
-
-function IconClose() {
-  return (
-    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <line x1="18" y1="6" x2="6" y2="18" />
-      <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  );
-}
-
 export default function Archived() {
   const [activeSubTab, setActiveSubTab] = useState('resources');
-  const [searchInput, setSearchInput] = useState('');
-  const [committedSearch, setCommittedSearch] = useState('');
+  const requestType = activeSubTab === 'equipment' ? 'equipment' : 'resource';
 
-  const [archivedItems, setArchivedItems] = useState([]);
-  const [resourceCount, setResourceCount] = useState(0);
-  const [equipmentCount, setEquipmentCount] = useState(0);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filters, setFilters] = useState(() => getDefaultRequestFilters('resource'));
+
+  const [archivedByType, setArchivedByType] = useState({ resource: [], equipment: [] });
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
   const [loading, setLoading] = useState(true);
   const [isBackendOff, setIsBackendOff] = useState(false);
   const [restoring, setRestoring] = useState(false);
-  const [refreshTick, setRefreshTick] = useState(0);
   const [detailsRequest, setDetailsRequest] = useState(null);
 
   const loadSequence = useRef(0);
-
-  // Debounce live search typing smoothly without flickering on every keystroke
-  useEffect(() => {
-    const trimmed = searchInput.trim();
-    if (trimmed === committedSearch) return undefined;
-    const timer = setTimeout(() => {
-      setCommittedSearch(trimmed);
-      setCurrentPage(1);
-      setLoading(true);
-      setIsBackendOff(false);
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [searchInput, committedSearch]);
 
   const executeFetch = useCallback(async () => {
     const sequence = ++loadSequence.current;
     try {
       const [resResp, eqResp] = await Promise.all([
-        fetchArchivedRequests('resource', committedSearch),
-        fetchArchivedRequests('equipment', committedSearch),
+        fetchArchivedRequests('resource'),
+        fetchArchivedRequests('equipment'),
       ]);
       if (sequence !== loadSequence.current) return;
-      const resData = resResp?.data?.data || [];
-      const eqData = eqResp?.data?.data || [];
-      setResourceCount(resData.length);
-      setEquipmentCount(eqData.length);
-      setArchivedItems(activeSubTab === 'equipment' ? eqData : resData);
+      setArchivedByType({
+        resource: unwrapApiArray(resResp),
+        equipment: unwrapApiArray(eqResp),
+      });
       setIsBackendOff(false);
     } catch (error) {
       if (sequence !== loadSequence.current) return;
       if (isBackendConnectionError(error)) {
         setIsBackendOff(true);
-        setArchivedItems([]);
+        setArchivedByType({ resource: [], equipment: [] });
       } else {
         notifyError(error?.message || 'Failed to load archived requests.');
       }
@@ -111,7 +82,7 @@ export default function Archived() {
         setLoading(false);
       }
     }
-  }, [activeSubTab, committedSearch]);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -120,21 +91,20 @@ export default function Archived() {
     const load = async () => {
       try {
         const [resResp, eqResp] = await Promise.all([
-          fetchArchivedRequests('resource', committedSearch),
-          fetchArchivedRequests('equipment', committedSearch),
+          fetchArchivedRequests('resource'),
+          fetchArchivedRequests('equipment'),
         ]);
         if (!active || sequence !== loadSequence.current) return;
-        const resData = resResp?.data?.data || [];
-        const eqData = eqResp?.data?.data || [];
-        setResourceCount(resData.length);
-        setEquipmentCount(eqData.length);
-        setArchivedItems(activeSubTab === 'equipment' ? eqData : resData);
+        setArchivedByType({
+          resource: unwrapApiArray(resResp),
+          equipment: unwrapApiArray(eqResp),
+        });
         setIsBackendOff(false);
       } catch (error) {
         if (!active || sequence !== loadSequence.current) return;
         if (isBackendConnectionError(error)) {
           setIsBackendOff(true);
-          setArchivedItems([]);
+          setArchivedByType({ resource: [], equipment: [] });
         } else {
           notifyError(error?.message || 'Failed to load archived requests.');
         }
@@ -149,48 +119,68 @@ export default function Archived() {
     return () => {
       active = false;
     };
-  }, [activeSubTab, committedSearch, refreshTick]);
+  }, []);
 
-  const totalRecords = archivedItems.length;
+  const currentTypeRows = useMemo(
+    () => archivedByType[requestType] || [],
+    [archivedByType, requestType]
+  );
+  const resourceCount = archivedByType.resource.length;
+  const equipmentCount = archivedByType.equipment.length;
+
+  const filteredArchived = useMemo(
+    () => filterAndSortRequests(currentTypeRows, requestType, filters, searchQuery),
+    [currentTypeRows, requestType, filters, searchQuery]
+  );
+
+  const totalRecords = filteredArchived.length;
   const totalPages = Math.ceil(totalRecords / itemsPerPage) || 1;
   const validPage = Math.min(Math.max(currentPage, 1), totalPages);
 
   const paginatedArchived = useMemo(() => {
     const start = (validPage - 1) * itemsPerPage;
-    return archivedItems.slice(start, start + itemsPerPage);
-  }, [archivedItems, validPage, itemsPerPage]);
+    return filteredArchived.slice(start, start + itemsPerPage);
+  }, [filteredArchived, validPage, itemsPerPage]);
 
   const handleSubTabChange = (nextTab) => {
     if (restoring || nextTab === activeSubTab) return;
+    const nextType = nextTab === 'equipment' ? 'equipment' : 'resource';
     setActiveSubTab(nextTab);
+    setFilters(getDefaultRequestFilters(nextType));
+    setSearchQuery('');
     setCurrentPage(1);
-    setLoading(true);
     setIsBackendOff(false);
   };
 
-  const handleImmediateSearch = (e) => {
-    e?.preventDefault();
-    const trimmed = searchInput.trim();
+  const handleFilterChange = (key, value) => {
+    setFilters((prev) => ({ ...prev, [key]: value }));
     setCurrentPage(1);
-    setLoading(true);
-    setIsBackendOff(false);
-    if (trimmed === committedSearch) {
-      setRefreshTick((t) => t + 1);
-    } else {
-      setCommittedSearch(trimmed);
-    }
   };
 
-  const handleClearSearch = () => {
-    const needsCommitReset = committedSearch !== '';
-    setSearchInput('');
+  const handleSearchChange = (value) => {
+    setSearchQuery(value);
     setCurrentPage(1);
-    setIsBackendOff(false);
-    if (needsCommitReset) {
-      setCommittedSearch('');
-      setLoading(true);
-    }
   };
+
+  const handleClearFilters = () => {
+    setSearchQuery('');
+    setFilters(getDefaultRequestFilters(requestType));
+    setCurrentPage(1);
+  };
+
+  const hasActiveFilters = hasModifiedRequestFilters(requestType, filters, searchQuery);
+
+  const toolbarConfig = useMemo(
+    () =>
+      buildRequestFilterControls({
+        requestType,
+        rows: currentTypeRows,
+        filters,
+        onFilterChange: handleFilterChange,
+        idPrefix: `archived-${requestType}`,
+      }),
+    [requestType, currentTypeRows, filters]
+  );
 
   const handleRestore = async (id) => {
     if (restoring) return;
@@ -210,7 +200,10 @@ export default function Archived() {
     }
   };
 
-  const requestType = activeSubTab === 'equipment' ? 'equipment' : 'resource';
+  const searchPlaceholder =
+    requestType === 'equipment'
+      ? 'Search by ID, requestor, equipment name, or model...'
+      : 'Search by ID, requestor, resource title, or code...';
 
   return (
     <div className="min-h-screen bg-[#f7f3f3] flex font-sans antialiased text-[#222222]">
@@ -274,57 +267,22 @@ export default function Archived() {
           </div>
         </div>
 
-        {/* ── B. Search Toolbar Card ── */}
-        <form
-          onSubmit={handleImmediateSearch}
-          className="bg-white rounded-2xl border border-[#d3d3d3] p-3.5 sm:p-4 shadow-sm mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <div className="relative flex-1 sm:max-w-md">
-            <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
-              <IconSearch />
-            </div>
-            <input
-              id="archived-search-input"
-              type="text"
-              disabled={restoring}
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search archived by requestor, email, ID no., or item..."
-              className="w-full border border-[#d3d3d3] rounded-full pl-9 pr-9 py-2 text-xs sm:text-sm bg-white text-[#222222] placeholder-gray-400 focus:ring-1 focus:ring-[#550000] focus:border-[#550000] focus:outline-none transition-all"
-              aria-label="Search archived requests"
-            />
-            {searchInput && (
-              <button
-                type="button"
-                onClick={handleClearSearch}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer p-0.5"
-                aria-label="Clear search text"
-              >
-                <IconClose />
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {committedSearch && (
-              <button
-                type="button"
-                onClick={handleClearSearch}
-                disabled={restoring}
-                className="px-4 py-2 bg-white border border-[#d3d3d3] hover:border-[#550000] text-[#550000] hover:bg-[#550000]/5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap"
-              >
-                Clear Filter
-              </button>
-            )}
-            <button
-              type="submit"
-              disabled={restoring}
-              className="px-5 py-2 bg-[#550000] hover:bg-[#3a0000] text-white rounded-full text-xs font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap"
-            >
-              Search
-            </button>
-          </div>
-        </form>
+        {/* ── B. Dynamic Filter Bar & Right-Aligned Search Toolbar ── */}
+        <AdminFilterToolbar
+          filters={toolbarConfig.filters}
+          sortOptions={toolbarConfig.sortOptions}
+          sortValue={toolbarConfig.sortValue}
+          onSortChange={(value) => handleFilterChange('sortBy', value)}
+          hasActiveFilters={hasActiveFilters}
+          onClearFilters={handleClearFilters}
+          searchValue={searchQuery}
+          onSearchChange={handleSearchChange}
+          searchPlaceholder={searchPlaceholder}
+          searchAriaLabel={`Search archived ${requestType} requests`}
+          searchInputId="archived-search-input"
+          sortSelectId={`archived-${requestType}-sort-select`}
+          disabled={restoring}
+        />
 
         {/* Sub-bar: Results Count Indicator */}
         {!isBackendOff && !loading && (
@@ -332,14 +290,17 @@ export default function Archived() {
             <span>
               Showing <strong className="text-[#222222]">{totalRecords}</strong>{' '}
               archived {requestType} {totalRecords === 1 ? 'request' : 'requests'}
+              {currentTypeRows.length !== totalRecords && (
+                <span> of {currentTypeRows.length}</span>
+              )}
             </span>
-            {committedSearch && (
+            {hasActiveFilters && (
               <button
                 type="button"
-                onClick={handleClearSearch}
+                onClick={handleClearFilters}
                 className="font-semibold text-[#550000] hover:text-[#a12f2f] underline cursor-pointer"
               >
-                Reset search
+                Reset all filters
               </button>
             )}
           </div>
@@ -362,12 +323,12 @@ export default function Archived() {
             onRowClick={(row) => setDetailsRequest(row)}
             emptyTitle={`No archived ${requestType} requests found`}
             emptyDescription={
-              committedSearch
-                ? 'Try adjusting your search terms or clearing the active filter.'
+              hasActiveFilters
+                ? 'Try adjusting your search terms or clearing the active filters.'
                 : `No ${requestType} requests have been archived yet.`
             }
-            hasActiveFilters={Boolean(committedSearch)}
-            onResetFilters={handleClearSearch}
+            hasActiveFilters={hasActiveFilters}
+            onResetFilters={handleClearFilters}
             currentPage={validPage}
             totalPages={totalPages}
             totalRecords={totalRecords}
