@@ -25,7 +25,7 @@ const updateArchiveState = async (req, res, archive) => {
     if (archive && !canArchiveStatus(current.status)) {
       return res.status(409).json({
         success: false,
-        error: 'Only returned or cancelled requests can be archived.',
+        error: 'Only returned, cancelled, or rejected requests can be archived.',
       });
     }
 
@@ -67,23 +67,30 @@ export const updateAdminRequestProgress = async (req, res) => {
   const status = toDbStatus(req.body?.progress);
   const expectedStatus = req.body?.expectedStatus === undefined ? null : toDbStatus(req.body.expectedStatus);
   const remarks = String(req.body?.remarks ?? '').trim();
+  const rejectionReason = String(req.body?.rejection_reason ?? req.body?.remarks ?? '').trim();
   const returnConfirmed = req.body?.returnConfirmed === true;
   if (!requestId) return res.status(400).json({ success: false, error: 'Request ID must be a positive integer.' });
   if (!status) return res.status(400).json({ success: false, error: 'Invalid progress status.' });
   if (req.body?.expectedStatus !== undefined && !expectedStatus) return res.status(400).json({ success: false, error: 'Invalid expected request status.' });
-  if (['cancelled', 'returned'].includes(expectedStatus)) return res.status(409).json({ success: false, error: 'Cancelled and returned requests cannot be progressed further.' });
+  if (['cancelled', 'returned', 'rejected'].includes(expectedStatus)) return res.status(409).json({ success: false, error: 'Concluded requests cannot be progressed further.' });
   if (expectedStatus && !isAllowedRequestTransition(expectedStatus, status)) return res.status(409).json({ success: false, error: 'This request status transition is not allowed.' });
   if (status === 'cancelled' && !remarks) {
     return res.status(400).json({ success: false, error: 'Remarks are required when cancelling a request.' });
+  }
+  if (status === 'rejected' && !rejectionReason) {
+    return res.status(400).json({ success: false, error: 'Rejection reason is required when rejecting a request.' });
   }
   if (status === 'returned' && !returnConfirmed) return res.status(400).json({ success: false, error: 'Return confirmation is required before completing this request.' });
 
   const now = new Date().toISOString();
   const update = { status, updated_at: now };
   if (status === 'cancelled') Object.assign(update, { cancellation_reason: remarks, cancelled_at: now });
+  if (status === 'rejected') update.rejection_reason = rejectionReason;
   if (status === 'borrowed') update.claimed_at = now;
   if (status === 'returned') update.returned_at = now;
-  if (['ready_to_claim', 'borrowed'].includes(status)) update.reviewed_by = req.admin.id;
+  if (['ready_to_claim', 'borrowed', 'returned', 'cancelled', 'rejected'].includes(status)) {
+    update.reviewed_by = req.admin.id;
+  }
   // TODO: Enable equipment stock changes on borrowed/returned only after team approval.
 
   try {

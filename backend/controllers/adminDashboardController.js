@@ -53,7 +53,7 @@ const fetchDashboardRequests = async (type) => {
     let query = supabaseAdmin.from('request_form_tbl').select(`
       reqform_id, type, status, created_at, user_id,
       equipment_request_tbl(equipment_id, quantity_requested, equipment_list_tbl(equipment_name, category)),
-      resource_request_tbl(resource_id, resource_list_tbl(title, category)),
+      resource_request_tbl(resource_id, resource_list_tbl(title, resource_code, category)),
       profiles!request_form_tbl_user_id_fkey(first_name, middle_name, last_name, ext_name)
     `);
     if (type) query = query.eq('type', type);
@@ -68,11 +68,13 @@ const fetchDashboardRequests = async (type) => {
 const requestItems = (request) => request.type === 'equipment'
   ? (request.equipment_request_tbl || []).map((link) => ({
     label: link.equipment_list_tbl?.equipment_name || 'Unknown Equipment',
+    code: link.equipment_list_tbl?.category || 'Equipment',
     category: link.equipment_list_tbl?.category || 'Equipment',
     value: Number(link.quantity_requested || 0),
   }))
   : (request.resource_request_tbl || []).map((link) => ({
     label: link.resource_list_tbl?.title || 'Unknown Resource',
+    code: link.resource_list_tbl?.resource_code || '',
     category: link.resource_list_tbl?.category || 'Resource',
     value: 1,
   }));
@@ -106,9 +108,16 @@ export const getEquipmentUsage = async (req, res) => {
     const requests = await fetchDashboardRequests(scope.type);
     const counts = new Map();
     requests.filter((request) => DEMAND_STATUSES.has(request.status)).forEach((request) => {
-      requestItems(request).forEach(({ label, value }) => counts.set(label, (counts.get(label) || 0) + value));
+      requestItems(request).forEach(({ label, code, category, value }) => {
+        const current = counts.get(label) || { label, code: code || '', category: category || '', value: 0 };
+        current.value += value;
+        if (!current.code && code) current.code = code;
+        if (!current.category && category) current.category = category;
+        counts.set(label, current);
+      });
     });
-    const data = [...counts].map(([label, value]) => ({ label, value })).filter(({ value }) => value > 0)
+    const data = [...counts.values()]
+      .filter(({ value }) => value > 0)
       .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
     return res.status(200).json({ success: true, data });
   } catch (error) {

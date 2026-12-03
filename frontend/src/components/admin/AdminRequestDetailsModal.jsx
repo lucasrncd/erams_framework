@@ -42,6 +42,7 @@ export default function AdminRequestDetailsModal({
   onOpenUpdate,
   onArchive,
   onRestore,
+  onMarkUnread,
 }) {
   useEffect(() => {
     if (!request) return undefined;
@@ -62,8 +63,13 @@ export default function AdminRequestDetailsModal({
   const fullName = getRequestorFullName(request);
   const profile = request.profile || {};
   const statusLabel = request.progress || request.status || 'Pending';
-  const canUpdate = mode === 'active' && !['Returned', 'Cancelled'].includes(statusLabel);
-  const canArchive = mode === 'active' && ['Returned', 'Cancelled'].includes(statusLabel);
+  const canUpdate = mode === 'active' && !['Returned', 'Cancelled', 'Rejected'].includes(statusLabel);
+  const canArchive = mode === 'active' && ['Returned', 'Cancelled', 'Rejected'].includes(statusLabel);
+  const reviewerFullName = request.reviewer
+    ? [request.reviewer.first_name, request.reviewer.last_name].filter(Boolean).join(' ').trim()
+    : '';
+  const reviewedByDisplay =
+    request.reviewed_by_name || reviewerFullName || (request.reviewed_by ? 'Admin Reviewer' : 'Not yet reviewed');
 
   const startFormatted = formatRequestDate(request.startOfUse || request.timeOfUse);
   const endFormatted = formatRequestDate(request.endOfUse || request.expectedReturn);
@@ -125,18 +131,34 @@ export default function AdminRequestDetailsModal({
             <AdminStatusBadge status={statusLabel} />
           </div>
 
-          <button
-            type="button"
-            disabled={saving}
-            onClick={onClose}
-            className="text-[#666666] hover:text-[#222222] p-1.5 rounded-full hover:bg-[#f0f0f0] transition-colors cursor-pointer disabled:opacity-50"
-            aria-label="Close request details modal"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
+          <div className="flex items-center gap-2">
+            {onMarkUnread && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => onMarkUnread(request)}
+                className="bg-[#e8e4e4] hover:bg-[#d6d2d2] text-[#444444] text-xs font-semibold px-3 py-1.5 rounded-full transition-colors cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="2" y="4" width="20" height="16" rx="2" />
+                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                </svg>
+                <span>Mark as Unread</span>
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={saving}
+              onClick={onClose}
+              className="text-[#666666] hover:text-[#222222] p-1.5 rounded-full hover:bg-[#f0f0f0] transition-colors cursor-pointer disabled:opacity-50"
+              aria-label="Close request details modal"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
         </div>
 
         {/* ── 2. Scrollable Details Body ── */}
@@ -268,7 +290,7 @@ export default function AdminRequestDetailsModal({
             </h3>
             <div className="bg-[#f4f4f4] border border-[#e2dede] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <DetailField label="Submitted Date" value={formatTimestampLine(request.createdAt)} />
-              <DetailField label="Reviewed By" value={request.reviewed_by || 'Not yet reviewed'} mono={Boolean(request.reviewed_by)} />
+              <DetailField label="Reviewed By" value={reviewedByDisplay} />
               <DetailField label="Claimed At" value={formatTimestampLine(request.claimedAt)} />
               <DetailField label="Returned At" value={formatTimestampLine(request.returnedAt)} />
               {request.returnRequestedAt && (
@@ -309,8 +331,8 @@ export default function AdminRequestDetailsModal({
             )}
 
             {request.rejectionReason && (
-              <div className="mt-3 bg-rose-50 border border-rose-200 rounded-2xl p-4">
-                <span className="text-[11px] font-bold text-rose-700 uppercase tracking-wider block">
+              <div className="mt-3 bg-[#550000]/5 border border-[#550000]/25 rounded-2xl p-4">
+                <span className="text-[11px] font-bold text-[#550000] uppercase tracking-wider block">
                   Rejection Reason
                 </span>
                 <p className="text-sm text-[#222222] mt-1 mb-0 leading-relaxed">

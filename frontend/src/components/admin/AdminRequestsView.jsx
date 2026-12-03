@@ -9,6 +9,7 @@ import AdminRequestDetailsModal from './AdminRequestDetailsModal';
 import UpdateRequestStatusModal from './UpdateRequestStatusModal';
 import CancellationReasonModal from './CancellationReasonModal';
 import ReturnConfirmationModal from './ReturnConfirmationModal';
+import RejectionReasonModal from './RejectionReasonModal';
 import {
   buildRequestFilterControls,
   buildStatusFolderTabs,
@@ -22,18 +23,29 @@ import {
 import { notifyError, notifySuccess } from '../../services/adminNotifications';
 import {
   archiveAdminRequest,
-  fetchAdminRequestCounts,
   fetchAdminRequests,
   updateAdminRequestProgress,
 } from '../../services/api';
+import {
+  deriveRequestsByType,
+  deriveRequestStatusCounts,
+  fetchWithAdminCache,
+  getAdminCacheEntry,
+  invalidateAdminCache,
+} from '../../utils/adminCache';
+import {
+  getAdminReadSet,
+  markAdminItemRead,
+  markAdminItemUnread,
+} from '../../utils/adminReadState';
 
 /**
  * AdminRequestsView Component
  *
  * Unified view for managing active Resource and Equipment requests.
- * Features EditCatalog-aligned header/filter toolbar, folder-organizer status tabs,
- * all-gray skeleton loading, backend offline handling, 7-column request table,
- * expanded details pop-up modal, and status update / archive workflows.
+ * Uses the centralized TTL-based Admin Cache for instant tab switching,
+ * supports read/unread row tracking, divided Sort controls, Start Date sort,
+ * and the Rejection Reason pop-up workflow.
  */
 export default function AdminRequestsView({
   requestType = 'resource',
@@ -44,51 +56,53 @@ export default function AdminRequestsView({
   emptyTitle,
   idPrefix,
 }) {
+  const initialCacheEntry = getAdminCacheEntry('requests:all');
+
   const [activeTab, setActiveTab] = useState('All Request');
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState(() => getDefaultRequestFilters(requestType));
 
-  const [requests, setRequests] = useState([]);
-  const [counts, setCounts] = useState({});
+  const [allTypeRequests, setAllTypeRequests] = useState(() =>
+    initialCacheEntry ? deriveRequestsByType(initialCacheEntry.value, requestType) : []
+  );
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialCacheEntry);
   const [isBackendOff, setIsBackendOff] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [readIds, setReadIds] = useState(() => getAdminReadSet());
 
   const [detailsRequest, setDetailsRequest] = useState(null);
   const [updatingRequest, setUpdatingRequest] = useState(null);
   const [cancellationRequest, setCancellationRequest] = useState(null);
   const [returnConfirmationRequest, setReturnConfirmationRequest] = useState(null);
+  const [rejectionRequest, setRejectionRequest] = useState(null);
 
   const loadSequence = useRef(0);
 
   const executeFetch = useCallback(
-    async ({ showSkeleton = false } = {}) => {
+    async ({ force = false } = {}) => {
       const sequence = ++loadSequence.current;
-      if (showSkeleton) {
-        setLoading(true);
-        setIsBackendOff(false);
-      }
-
       try {
-        const [requestsResponse, countsResponse] = await Promise.all([
-          fetchAdminRequests(requestType, { status: activeTab }),
-          fetchAdminRequestCounts(requestType),
-        ]);
+        const allRows = await fetchWithAdminCache(
+          'requests:all',
+          async () => {
+            const response = await fetchAdminRequests('all');
+            return unwrapApiArray(response);
+          },
+          { force }
+        );
         if (sequence !== loadSequence.current) return null;
-        const rows = unwrapApiArray(requestsResponse);
-        const nextCounts = countsResponse?.data?.data || {};
-        setRequests(rows);
-        setCounts(nextCounts);
+        const typeRows = deriveRequestsByType(allRows, requestType);
+        setAllTypeRequests(typeRows);
         setIsBackendOff(false);
-        return rows;
+        return typeRows;
       } catch (error) {
         if (sequence !== loadSequence.current) return null;
         if (isBackendConnectionError(error)) {
           setIsBackendOff(true);
-          setRequests([]);
+          setAllTypeRequests([]);
         } else {
           notifyError(error?.message || `Failed to load ${requestType} requests.`);
         }
@@ -99,47 +113,34 @@ export default function AdminRequestsView({
         }
       }
     },
-    [requestType, activeTab]
+    [requestType]
   );
 
   useEffect(() => {
-    let active = true;
-    const sequence = ++loadSequence.current;
-
+    const entry = getAdminCacheEntry('requests:all');
+    if (entry?.isFresh) return undefined;
     const load = async () => {
-      try {
-        const [requestsResponse, countsResponse] = await Promise.all([
-          fetchAdminRequests(requestType, { status: activeTab }),
-          fetchAdminRequestCounts(requestType),
-        ]);
-        if (!active || sequence !== loadSequence.current) return;
-        setRequests(unwrapApiArray(requestsResponse));
-        setCounts(countsResponse?.data?.data || {});
-        setIsBackendOff(false);
-      } catch (error) {
-        if (!active || sequence !== loadSequence.current) return;
-        if (isBackendConnectionError(error)) {
-          setIsBackendOff(true);
-          setRequests([]);
-        } else {
-          notifyError(error?.message || `Failed to load ${requestType} requests.`);
-        }
-      } finally {
-        if (active && sequence === loadSequence.current) {
-          setLoading(false);
-        }
-      }
+      await executeFetch();
     };
-
     load();
-    return () => {
-      active = false;
-    };
-  }, [requestType, activeTab]);
+    return undefined;
+  }, [requestType, executeFetch]);
+
+  const counts = useMemo(
+    () => deriveRequestStatusCounts(allTypeRequests),
+    [allTypeRequests]
+  );
+
+  const requests = useMemo(() => {
+    if (activeTab === 'All Request') return allTypeRequests;
+    return allTypeRequests.filter(
+      (row) => String(row?.progress || row?.status || '').toLowerCase() === activeTab.toLowerCase()
+    );
+  }, [allTypeRequests, activeTab]);
 
   const folderTabs = useMemo(
-    () => buildStatusFolderTabs(counts, requests.length),
-    [counts, requests.length]
+    () => buildStatusFolderTabs(counts, allTypeRequests.length),
+    [counts, allTypeRequests.length]
   );
 
   const filteredRequests = useMemo(
@@ -160,14 +161,13 @@ export default function AdminRequestsView({
     if (saving || nextTab === activeTab) return;
     setActiveTab(nextTab);
     setCurrentPage(1);
-    setLoading(true);
     setIsBackendOff(false);
   };
 
-  const handleFilterChange = (key, value) => {
-    setFilters((prev) => ({ ...prev, [key]: value }));
+  const handlePatchFilters = useCallback((patch) => {
+    setFilters((prev) => ({ ...prev, ...patch }));
     setCurrentPage(1);
-  };
+  }, []);
 
   const handleSearchChange = (value) => {
     setSearchQuery(value);
@@ -175,13 +175,11 @@ export default function AdminRequestsView({
   };
 
   const handleClearFilters = () => {
-    const needsTabReset = activeTab !== 'All Request';
     setSearchQuery('');
     setFilters(getDefaultRequestFilters(requestType));
     setCurrentPage(1);
-    if (needsTabReset) {
+    if (activeTab !== 'All Request') {
       setActiveTab('All Request');
-      setLoading(true);
       setIsBackendOff(false);
     }
   };
@@ -195,19 +193,44 @@ export default function AdminRequestsView({
         requestType,
         rows: requests,
         filters,
-        onFilterChange: handleFilterChange,
+        onPatchFilters: handlePatchFilters,
         idPrefix,
+        includeStartDate: true,
       }),
-    [requestType, requests, filters, idPrefix]
+    [requestType, requests, filters, handlePatchFilters, idPrefix]
   );
 
-  const saveProgress = async (row, progress, remarks = '', returnConfirmed = false) => {
+  const handleRowClick = (row) => {
+    setReadIds(markAdminItemRead('request', row.id));
+    setDetailsRequest(row);
+  };
+
+  const handleMarkUnread = (row) => {
+    setReadIds(markAdminItemUnread('request', row.id));
+    setDetailsRequest(null);
+  };
+
+  const saveProgress = async (
+    row,
+    progress,
+    remarks = '',
+    returnConfirmed = false,
+    rejectionReason = ''
+  ) => {
     setSaving(true);
     try {
-      await updateAdminRequestProgress(row.id, progress, remarks, row.progress, returnConfirmed);
+      await updateAdminRequestProgress(
+        row.id,
+        progress,
+        remarks,
+        row.progress,
+        returnConfirmed,
+        rejectionReason
+      );
       notifySuccess('Request status updated successfully.');
+      invalidateAdminCache(['requests:all', 'archived:all', 'dashboard:']);
       window.dispatchEvent(new Event('erams:requests-updated'));
-      const refreshedRows = await executeFetch();
+      const refreshedRows = await executeFetch({ force: true });
       if (detailsRequest && detailsRequest.id === row.id) {
         const updatedRow = refreshedRows?.find((item) => item.id === row.id);
         setDetailsRequest(updatedRow || null);
@@ -236,6 +259,12 @@ export default function AdminRequestsView({
       return;
     }
 
+    if (newStatus === 'Rejected') {
+      setUpdatingRequest(null);
+      setRejectionRequest(row);
+      return;
+    }
+
     try {
       await saveProgress(row, newStatus);
       setUpdatingRequest(null);
@@ -250,11 +279,12 @@ export default function AdminRequestsView({
     try {
       await archiveAdminRequest(id);
       notifySuccess('Request archived successfully.');
+      invalidateAdminCache(['requests:all', 'archived:all', 'dashboard:']);
       window.dispatchEvent(new Event('erams:requests-updated'));
       if (detailsRequest && detailsRequest.id === id) {
         setDetailsRequest(null);
       }
-      await executeFetch();
+      await executeFetch({ force: true });
     } catch (error) {
       notifyError(error?.message || 'Failed to archive request.');
     } finally {
@@ -263,7 +293,7 @@ export default function AdminRequestsView({
   };
 
   const hasNestedModalOpen = Boolean(
-    updatingRequest || cancellationRequest || returnConfirmationRequest
+    updatingRequest || cancellationRequest || returnConfirmationRequest || rejectionRequest
   );
 
   return (
@@ -285,12 +315,11 @@ export default function AdminRequestsView({
           </div>
         </div>
 
-        {/* ── B. Filter & Right-Aligned Search Toolbar ── */}
+        {/* ── B. Filter & Right-Aligned Reset + Search Toolbar ── */}
         <AdminFilterToolbar
           filters={toolbarConfig.filters}
-          sortOptions={toolbarConfig.sortOptions}
-          sortValue={toolbarConfig.sortValue}
-          onSortChange={(value) => handleFilterChange('sortBy', value)}
+          dividedSort={toolbarConfig.dividedSort}
+          afterSortFilters={toolbarConfig.afterSortFilters}
           hasActiveFilters={hasToolbarFilters}
           onClearFilters={handleClearFilters}
           searchValue={searchQuery}
@@ -298,7 +327,6 @@ export default function AdminRequestsView({
           searchPlaceholder={searchPlaceholder}
           searchAriaLabel={`Search ${title.toLowerCase()}`}
           searchInputId={`${idPrefix}-search-input`}
-          sortSelectId={`${idPrefix}-sort-select`}
           disabled={saving}
         />
 
@@ -350,7 +378,9 @@ export default function AdminRequestsView({
                 requests={paginatedRequests}
                 requestType={requestType}
                 connectedToTabs={true}
-                onRowClick={(row) => setDetailsRequest(row)}
+                onRowClick={handleRowClick}
+                readIds={readIds}
+                readScope="request"
                 emptyTitle={emptyTitle}
                 emptyDescription={
                   hasActiveFilters
@@ -371,7 +401,7 @@ export default function AdminRequestsView({
                 }}
                 idPrefix={idPrefix}
                 renderActions={(row) => {
-                  const isConcluded = ['Returned', 'Cancelled'].includes(row.progress);
+                  const isConcluded = ['Returned', 'Cancelled', 'Rejected'].includes(row.progress);
                   return (
                     <>
                       <button
@@ -421,6 +451,7 @@ export default function AdminRequestsView({
         saving={saving}
         disableEscape={hasNestedModalOpen}
         onClose={() => setDetailsRequest(null)}
+        onMarkUnread={handleMarkUnread}
         onOpenUpdate={(row) => setUpdatingRequest(row)}
         onArchive={(id) => handleArchive(id)}
       />
@@ -455,6 +486,24 @@ export default function AdminRequestsView({
           onConfirm={async () => {
             await saveProgress(returnConfirmationRequest, 'Returned', '', true);
             setReturnConfirmationRequest(null);
+          }}
+        />
+      )}
+
+      {/* ── H. Rejection Reason Modal ── */}
+      {rejectionRequest && (
+        <RejectionReasonModal
+          request={rejectionRequest}
+          requestType={requestType}
+          saving={saving}
+          onClose={() => !saving && setRejectionRequest(null)}
+          onConfirm={async (combinedReason) => {
+            try {
+              await saveProgress(rejectionRequest, 'Rejected', '', false, combinedReason);
+              setRejectionRequest(null);
+            } catch (error) {
+              notifyError(error?.message || 'Failed to reject request.');
+            }
           }}
         />
       )}

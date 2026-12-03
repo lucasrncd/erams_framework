@@ -221,10 +221,23 @@ export async function fetchAdminRequestCounts(type) {
   return authorizedRequest(`/admin/requests/counts?type=${encodeURIComponent(type)}`);
 }
 
-export async function updateAdminRequestProgress(id, progress, remarks = '', expectedStatus, returnConfirmed = false) {
+export async function updateAdminRequestProgress(
+  id,
+  progress,
+  remarks = '',
+  expectedStatus,
+  returnConfirmed = false,
+  rejectionReason = ''
+) {
   return authorizedRequest(`/admin/requests/${id}/progress`, {
     method: 'PATCH',
-    body: JSON.stringify({ progress, remarks, returnConfirmed, ...(expectedStatus ? { expectedStatus } : {}) }),
+    body: JSON.stringify({
+      progress,
+      remarks,
+      returnConfirmed,
+      ...(expectedStatus ? { expectedStatus } : {}),
+      ...(rejectionReason ? { rejection_reason: rejectionReason } : {}),
+    }),
   });
 }
 

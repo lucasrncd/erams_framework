@@ -5,6 +5,22 @@ import AdminDashboardSkeleton from '../../components/admin/AdminDashboardSkeleto
 import { isBackendConnectionError } from '../../components/admin/adminRequestHelpers';
 import { notifyError } from '../../services/adminNotifications';
 import { fetchDashboardStats, fetchEquipmentUsage, fetchRequestors } from '../../services/api';
+import { fetchWithAdminCache, getAdminCacheEntry } from '../../utils/adminCache';
+
+const RANGE_MAP = {
+  '24 Hours': '24h',
+  '3 Days': '3d',
+  '1 Week': '1w',
+  '30 Days': '1m',
+  'All Time': 'all',
+};
+
+function truncateDemandTitle(title, maxChars = 46) {
+  const clean = String(title || '').trim();
+  if (!clean) return 'Untitled Item';
+  if (clean.length <= maxChars) return clean;
+  return `${clean.slice(0, maxChars - 1).trimEnd()}…`;
+}
 
 /* ── Inline SVG Icons ── */
 function IconBook() {
@@ -64,21 +80,50 @@ export default function Dashboard() {
   const [activeToggle, setActiveToggle] = useState('resource');
   const [timeFilter, setTimeFilter] = useState('24 Hours');
 
-  const [dashboardData, setDashboardData] = useState({ kpis: {}, requestReport: [], typeCounts: {} });
-  const [itemDemandData, setItemDemandData] = useState([]);
-  const [requestorsData, setRequestorsData] = useState([]);
+  const initialDashEntry = getAdminCacheEntry('dashboard:resource');
+  const initialReportEntry = getAdminCacheEntry('dashboardReport:resource:24h');
+
+  const [dashboardData, setDashboardData] = useState(() =>
+    initialDashEntry?.value?.dashboardData || { kpis: {}, requestReport: [], typeCounts: {} }
+  );
+  const [itemDemandData, setItemDemandData] = useState(() =>
+    initialDashEntry?.value?.itemDemandData || []
+  );
+  const [requestorsData, setRequestorsData] = useState(() =>
+    initialDashEntry?.value?.requestorsData || []
+  );
   const [errorMessage, setErrorMessage] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialDashEntry);
   const [isBackendOff, setIsBackendOff] = useState(false);
-  const [periodicReport, setPeriodicReport] = useState([]);
-  const [reportLoading, setReportLoading] = useState(true);
+  const [periodicReport, setPeriodicReport] = useState(() =>
+    initialReportEntry?.value || []
+  );
+  const [reportLoading, setReportLoading] = useState(() => !initialReportEntry);
   const [reportError, setReportError] = useState('');
 
   const handleToggleSwitch = (nextToggle) => {
     if (nextToggle === activeToggle) return;
+    const nextEntry = getAdminCacheEntry(`dashboard:${nextToggle}`);
+    const range = RANGE_MAP[timeFilter];
+    const nextReportEntry = getAdminCacheEntry(`dashboardReport:${nextToggle}:${range}`);
+
     setActiveToggle(nextToggle);
-    setLoading(true);
-    setReportLoading(true);
+    if (nextEntry) {
+      setDashboardData(nextEntry.value.dashboardData);
+      setItemDemandData(nextEntry.value.itemDemandData);
+      setRequestorsData(nextEntry.value.requestorsData);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
+    if (nextReportEntry) {
+      setPeriodicReport(nextReportEntry.value);
+      setReportLoading(false);
+    } else {
+      setReportLoading(true);
+    }
+
     setIsBackendOff(false);
     setErrorMessage('');
     setReportError('');
@@ -86,24 +131,46 @@ export default function Dashboard() {
 
   const handleTimeFilterChange = (nextFilter) => {
     if (nextFilter === timeFilter) return;
+    const range = RANGE_MAP[nextFilter];
+    const nextReportEntry = getAdminCacheEntry(`dashboardReport:${activeToggle}:${range}`);
     setTimeFilter(nextFilter);
-    setReportLoading(true);
+    if (nextReportEntry) {
+      setPeriodicReport(nextReportEntry.value);
+      setReportLoading(false);
+    } else {
+      setReportLoading(true);
+    }
     setReportError('');
   };
 
   useEffect(() => {
     let active = true;
+    const cacheKey = `dashboard:${activeToggle}`;
+    const cached = getAdminCacheEntry(cacheKey);
+    if (cached?.isFresh) return () => { active = false; };
+
     const loadDashboard = async () => {
       try {
-        const [stats, usage, requestors] = await Promise.all([
-          fetchDashboardStats(activeToggle, 'all'),
-          fetchEquipmentUsage(activeToggle, 'all'),
-          fetchRequestors(3, activeToggle, 'all'),
-        ]);
+        const result = await fetchWithAdminCache(
+          cacheKey,
+          async () => {
+            const [stats, usage, requestors] = await Promise.all([
+              fetchDashboardStats(activeToggle, 'all'),
+              fetchEquipmentUsage(activeToggle, 'all'),
+              fetchRequestors(3, activeToggle, 'all'),
+            ]);
+            return {
+              dashboardData: stats?.data?.data || { kpis: {}, requestReport: [], typeCounts: {} },
+              itemDemandData: Array.isArray(usage?.data?.data) ? usage.data.data : [],
+              requestorsData: Array.isArray(requestors?.data?.data) ? requestors.data.data : [],
+            };
+          },
+          { force: Boolean(cached && !cached.isFresh) }
+        );
         if (!active) return;
-        setDashboardData(stats?.data?.data || { kpis: {}, requestReport: [], typeCounts: {} });
-        setItemDemandData(Array.isArray(usage?.data?.data) ? usage.data.data : []);
-        setRequestorsData(Array.isArray(requestors?.data?.data) ? requestors.data.data : []);
+        setDashboardData(result.dashboardData);
+        setItemDemandData(result.itemDemandData);
+        setRequestorsData(result.requestorsData);
         setIsBackendOff(false);
         setErrorMessage('');
       } catch (error) {
@@ -125,13 +192,24 @@ export default function Dashboard() {
 
   useEffect(() => {
     let active = true;
-    const range = { '24 Hours': '24h', '3 Days': '3d', '1 Week': '1w', '30 Days': '1m', 'All Time': 'all' }[timeFilter];
+    const range = RANGE_MAP[timeFilter];
+    const cacheKey = `dashboardReport:${activeToggle}:${range}`;
+    const cached = getAdminCacheEntry(cacheKey);
+    if (cached?.isFresh) return () => { active = false; };
+
     const loadReport = async () => {
       try {
-        const response = await fetchDashboardStats(activeToggle, range);
+        const rows = await fetchWithAdminCache(
+          cacheKey,
+          async () => {
+            const response = await fetchDashboardStats(activeToggle, range);
+            const dataRows = response?.data?.data?.requestReport;
+            return Array.isArray(dataRows) ? dataRows : [];
+          },
+          { force: Boolean(cached && !cached.isFresh) }
+        );
         if (!active) return;
-        const rows = response?.data?.data?.requestReport;
-        setPeriodicReport(Array.isArray(rows) ? rows : []);
+        setPeriodicReport(rows);
         setReportError('');
       } catch (error) {
         if (!active) return;
@@ -172,6 +250,7 @@ export default function Dashboard() {
   const requestorColors = Object.fromEntries(requestorLabels.map((label, index) => [label, chartColors[index % chartColors.length]]));
   const maxRequestorCount = Math.max(...requestorsData.map((person) => person.total), 1);
   const totalItemDemand = itemDemandData.reduce((sum, row) => sum + Number(row.value || 0), 0);
+  const maxItemDemand = Math.max(...itemDemandData.map((row) => Number(row.value || 0)), 1);
 
   return (
     <div className="min-h-screen bg-[#f7f3f3] flex font-sans antialiased text-[#222222]">
@@ -279,73 +358,160 @@ export default function Dashboard() {
                   ))}
                 </div>
 
-                {/* Demand Pie Chart Card */}
-                <div className="bg-white rounded-2xl p-6 shadow-sm border border-[#d3d3d3] flex-1 flex flex-col justify-between min-h-[360px]">
-                  <div className="flex items-center gap-2.5 mb-6">
-                    <span className="text-[#350003]">
-                      <IconPieChart />
-                    </span>
-                    <h2 className="text-base font-bold text-[#350003]">
-                      {activeToggle === 'equipment' ? 'Equipment Demand' : 'Resource Demand'}
-                    </h2>
+                {/* Demand Card (Clean Ranked Layout + Donut Summary) */}
+                <div className="bg-white rounded-2xl border border-[#d3d3d3] p-5 shadow-sm flex-1 flex flex-col justify-between min-h-[360px]">
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="text-[#350003] shrink-0">
+                          <IconPieChart />
+                        </span>
+                        <h2 className="text-base font-bold text-[#350003] truncate">
+                          {activeToggle === 'equipment' ? 'Equipment Demand' : 'Resource Demand'}
+                        </h2>
+                      </div>
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#f7f3f3] border border-[#e5dede] text-[11px] font-bold text-[#550000] whitespace-nowrap">
+                        {itemDemandData.length} {itemDemandData.length === 1 ? 'item' : 'items'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#666666] mb-4">Cancelled &amp; rejected requests excluded.</p>
                   </div>
 
-                  <p className="text-xs text-gray-600 mb-4">Cancelled requests excluded.</p>
-                  {itemDemandData.length === 0 && <p className="text-sm text-gray-500 mb-4">No demand recorded.</p>}
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
-                    {/* Donut Graphic */}
-                    <div className="relative w-44 h-44 flex-shrink-0 flex items-center justify-center">
-                      <svg role="img" aria-label={`Item demand: ${totalItemDemand} ${activeToggle === 'equipment' ? 'units requested' : 'resource requests'}`} className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                        <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#f1f5f9" strokeWidth="4" />
-                        {itemDemandData.map((row, index) => {
-                          const percentage = totalItemDemand
-                            ? (row.value / totalItemDemand) * 100
-                            : 0;
-                          const offset = itemDemandData
-                            .slice(0, index)
-                            .reduce((sum, item) => sum + (totalItemDemand ? (item.value / totalItemDemand) * 100 : 0), 0);
+                  {itemDemandData.length === 0 ? (
+                    <div className="flex-1 flex flex-col items-center justify-center py-10 text-center">
+                      <div className="w-12 h-12 rounded-full bg-[#f7f3f3] text-[#999999] flex items-center justify-center mb-2">
+                        <IconPieChart />
+                      </div>
+                      <p className="text-sm font-semibold text-[#444444] m-0">No demand recorded yet.</p>
+                      <p className="text-xs text-[#888888] mt-1 m-0">
+                        {activeToggle === 'equipment'
+                          ? 'Approved and active equipment requests will appear here.'
+                          : 'Approved and active resource requests will appear here.'}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-4 flex-1">
+                      {/* Top Donut + Summary Row */}
+                      <div className="flex items-center gap-4 bg-[#faf8f8] border border-[#ece8e8] rounded-xl p-3.5">
+                        <div className="relative w-24 h-24 flex-shrink-0 flex items-center justify-center">
+                          <svg
+                            role="img"
+                            aria-label={`Item demand: ${totalItemDemand} ${activeToggle === 'equipment' ? 'units requested' : 'resource requests'}`}
+                            className="w-full h-full -rotate-90"
+                            viewBox="0 0 36 36"
+                          >
+                            <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#e8e4e4" strokeWidth="4.2" />
+                            {itemDemandData.map((row, index) => {
+                              const percentage = totalItemDemand
+                                ? (row.value / totalItemDemand) * 100
+                                : 0;
+                              const offset = itemDemandData
+                                .slice(0, index)
+                                .reduce((sum, item) => sum + (totalItemDemand ? (item.value / totalItemDemand) * 100 : 0), 0);
+                              return (
+                                <circle
+                                  key={`${row.label}-${index}`}
+                                  cx="18"
+                                  cy="18"
+                                  r="15.915"
+                                  fill="transparent"
+                                  stroke={chartColors[index % chartColors.length]}
+                                  strokeWidth="4.2"
+                                  strokeDasharray={`${percentage} ${100 - percentage}`}
+                                  strokeDashoffset={`-${offset}`}
+                                >
+                                  <title>{`${row.label}: ${row.value} (${percentage.toFixed(1)}%)`}</title>
+                                </circle>
+                              );
+                            })}
+                          </svg>
+                          <div className="absolute flex flex-col items-center justify-center text-center">
+                            <span className="text-[9px] font-bold text-[#666666] uppercase tracking-tight">Total</span>
+                            <span className="text-lg font-black text-[#350003] leading-none">{totalItemDemand}</span>
+                          </div>
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#666666] block">
+                            Most Requested
+                          </span>
+                          <p
+                            className="text-sm font-bold text-[#222222] truncate m-0 mt-0.5"
+                            title={itemDemandData[0].label}
+                          >
+                            {truncateDemandTitle(itemDemandData[0].label, 38)}
+                          </p>
+                          <p className="text-xs font-semibold text-[#550000] m-0 mt-1">
+                            {itemDemandData[0].value}{' '}
+                            {itemDemandData[0].value === 1
+                              ? activeToggle === 'equipment' ? 'unit' : 'request'
+                              : activeToggle === 'equipment' ? 'units' : 'requests'}
+                            {itemDemandData[0].code ? ` • ${itemDemandData[0].code}` : ''}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Ranked Demand Rows */}
+                      <div className="flex flex-col gap-2.5 max-h-64 overflow-y-auto pr-0.5">
+                        {itemDemandData.map((row, idx) => {
+                          const value = Number(row.value || 0);
+                          const sharePct = totalItemDemand ? (value / totalItemDemand) * 100 : 0;
+                          const barPct = maxItemDemand ? Math.max(6, (value / maxItemDemand) * 100) : 0;
+                          const unitWord = value === 1
+                            ? (activeToggle === 'equipment' ? 'unit' : 'request')
+                            : (activeToggle === 'equipment' ? 'units' : 'requests');
+                          const metaText = row.code
+                            ? `${row.code} • ${value} ${unitWord}`
+                            : `${value} ${unitWord}`;
+
                           return (
-                            <circle
-                              key={row.label}
-                              cx="18"
-                              cy="18"
-                              r="15.915"
-                              fill="transparent"
-                              stroke={chartColors[index % chartColors.length]}
-                              strokeWidth="4"
-                              strokeDasharray={`${percentage} ${100 - percentage}`}
-                              strokeDashoffset={`-${offset}`}
+                            <div
+                              key={`${row.label}-${idx}`}
+                              className="rounded-xl border border-[#ece8e8] bg-white px-3.5 py-2.5 hover:border-[#d3d3d3] transition-colors"
                             >
-                              <title>{`${row.label}: ${row.value} (${percentage.toFixed(1)}%)`}</title>
-                            </circle>
+                              <div className="flex items-center justify-between gap-2 min-w-0">
+                                <div className="flex items-center gap-2 min-w-0 flex-1">
+                                  <span className="text-[11px] font-extrabold text-[#550000] w-5 shrink-0">
+                                    #{idx + 1}
+                                  </span>
+                                  <span
+                                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                                    style={{ backgroundColor: chartColors[idx % chartColors.length] }}
+                                  />
+                                  <span
+                                    className="text-xs font-bold text-[#222222] truncate"
+                                    title={row.label}
+                                  >
+                                    {truncateDemandTitle(row.label, 48)}
+                                  </span>
+                                </div>
+                                <span className="px-2 py-0.5 rounded-full bg-[#f7f3f3] border border-[#e5dede] text-[11px] font-extrabold text-[#350003] shrink-0 tabular-nums">
+                                  {value}
+                                </span>
+                              </div>
+
+                              <div className="w-full h-1.5 bg-[#f0eded] rounded-full overflow-hidden mt-2">
+                                <div
+                                  className="h-full rounded-full transition-all duration-300"
+                                  style={{
+                                    width: `${barPct}%`,
+                                    backgroundColor: chartColors[idx % chartColors.length],
+                                  }}
+                                />
+                              </div>
+
+                              <div className="flex items-center justify-between gap-2 text-[11px] text-[#666666] mt-1.5">
+                                <span className="truncate" title={metaText}>{metaText}</span>
+                                <span className="font-semibold text-[#555555] shrink-0 tabular-nums">
+                                  {sharePct.toFixed(0)}%
+                                </span>
+                              </div>
+                            </div>
                           );
                         })}
-                      </svg>
-                      <div className="absolute flex flex-col items-center justify-center text-center">
-                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-tight">Requested</span>
-                        <span className="text-2xl font-black text-[#350003] leading-none">{totalItemDemand}</span>
                       </div>
                     </div>
-
-                    {/* Table Breakdown */}
-                    <div className="w-full flex-1">
-                      <div className="flex items-center justify-between text-[11px] font-bold text-gray-900 border-b border-gray-100 pb-2 mb-3">
-                        <span>{activeToggle === 'equipment' ? 'Equipment' : 'Resource'}</span>
-                        <span>{activeToggle === 'equipment' ? 'Units' : 'Requests'}</span>
-                      </div>
-                      <div className="flex flex-col gap-3">
-                        {itemDemandData.map((row, idx) => (
-                          <div key={idx} className="flex items-center justify-between text-xs">
-                            <div className="flex items-center gap-2">
-                              <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: chartColors[idx % chartColors.length] }} />
-                              <span className="font-extrabold text-gray-900 text-[11px] truncate">{row.label}</span>
-                            </div>
-                            <span className="font-bold text-gray-800 text-xs">{row.value}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
+                  )}
                 </div>
               </div>
 

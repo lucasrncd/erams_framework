@@ -7,6 +7,7 @@ const labels = {
   return_pending: 'Return Pending',
   returned: 'Returned',
   cancelled: 'Cancelled',
+  rejected: 'Rejected',
 };
 
 const statuses = Object.fromEntries(Object.entries(labels).map(([db, ui]) => [ui.toLowerCase(), db]));

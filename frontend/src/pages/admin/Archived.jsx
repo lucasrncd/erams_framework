@@ -16,6 +16,16 @@ import {
 } from '../../components/admin/adminRequestHelpers';
 import { notifyError, notifySuccess } from '../../services/adminNotifications';
 import { fetchArchivedRequests, restoreAdminRequest } from '../../services/api';
+import {
+  fetchWithAdminCache,
+  getAdminCacheEntry,
+  invalidateAdminCache,
+} from '../../utils/adminCache';
+import {
+  getAdminReadSet,
+  markAdminItemRead,
+  markAdminItemUnread,
+} from '../../utils/adminReadState';
 
 function IconBook() {
   return (
@@ -39,35 +49,47 @@ function IconEquipment() {
 }
 
 export default function Archived() {
+  const initialCacheEntry = getAdminCacheEntry('archived:all');
+
   const [activeSubTab, setActiveSubTab] = useState('resources');
   const requestType = activeSubTab === 'equipment' ? 'equipment' : 'resource';
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState(() => getDefaultRequestFilters('resource'));
 
-  const [archivedByType, setArchivedByType] = useState({ resource: [], equipment: [] });
+  const [archivedByType, setArchivedByType] = useState(() =>
+    initialCacheEntry?.value || { resource: [], equipment: [] }
+  );
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialCacheEntry);
   const [isBackendOff, setIsBackendOff] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const [readIds, setReadIds] = useState(() => getAdminReadSet());
   const [detailsRequest, setDetailsRequest] = useState(null);
 
   const loadSequence = useRef(0);
 
-  const executeFetch = useCallback(async () => {
+  const executeFetch = useCallback(async ({ force = false } = {}) => {
     const sequence = ++loadSequence.current;
     try {
-      const [resResp, eqResp] = await Promise.all([
-        fetchArchivedRequests('resource'),
-        fetchArchivedRequests('equipment'),
-      ]);
+      const grouped = await fetchWithAdminCache(
+        'archived:all',
+        async () => {
+          const [resResp, eqResp] = await Promise.all([
+            fetchArchivedRequests('resource'),
+            fetchArchivedRequests('equipment'),
+          ]);
+          return {
+            resource: unwrapApiArray(resResp),
+            equipment: unwrapApiArray(eqResp),
+          };
+        },
+        { force }
+      );
       if (sequence !== loadSequence.current) return;
-      setArchivedByType({
-        resource: unwrapApiArray(resResp),
-        equipment: unwrapApiArray(eqResp),
-      });
+      setArchivedByType(grouped);
       setIsBackendOff(false);
     } catch (error) {
       if (sequence !== loadSequence.current) return;
@@ -85,41 +107,14 @@ export default function Archived() {
   }, []);
 
   useEffect(() => {
-    let active = true;
-    const sequence = ++loadSequence.current;
-
+    const entry = getAdminCacheEntry('archived:all');
+    if (entry?.isFresh) return undefined;
     const load = async () => {
-      try {
-        const [resResp, eqResp] = await Promise.all([
-          fetchArchivedRequests('resource'),
-          fetchArchivedRequests('equipment'),
-        ]);
-        if (!active || sequence !== loadSequence.current) return;
-        setArchivedByType({
-          resource: unwrapApiArray(resResp),
-          equipment: unwrapApiArray(eqResp),
-        });
-        setIsBackendOff(false);
-      } catch (error) {
-        if (!active || sequence !== loadSequence.current) return;
-        if (isBackendConnectionError(error)) {
-          setIsBackendOff(true);
-          setArchivedByType({ resource: [], equipment: [] });
-        } else {
-          notifyError(error?.message || 'Failed to load archived requests.');
-        }
-      } finally {
-        if (active && sequence === loadSequence.current) {
-          setLoading(false);
-        }
-      }
+      await executeFetch();
     };
-
     load();
-    return () => {
-      active = false;
-    };
-  }, []);
+    return undefined;
+  }, [executeFetch]);
 
   const currentTypeRows = useMemo(
     () => archivedByType[requestType] || [],
@@ -152,10 +147,10 @@ export default function Archived() {
     setIsBackendOff(false);
   };
 
-  const handleFilterChange = (key, value) => {
-    setFilters((prev) => ({ ...prev, [key]: value }));
+  const handlePatchFilters = useCallback((patch) => {
+    setFilters((prev) => ({ ...prev, ...patch }));
     setCurrentPage(1);
-  };
+  }, []);
 
   const handleSearchChange = (value) => {
     setSearchQuery(value);
@@ -176,11 +171,22 @@ export default function Archived() {
         requestType,
         rows: currentTypeRows,
         filters,
-        onFilterChange: handleFilterChange,
+        onPatchFilters: handlePatchFilters,
         idPrefix: `archived-${requestType}`,
+        includeStartDate: false,
       }),
-    [requestType, currentTypeRows, filters]
+    [requestType, currentTypeRows, filters, handlePatchFilters]
   );
+
+  const handleRowClick = (row) => {
+    setReadIds(markAdminItemRead('request', row.id));
+    setDetailsRequest(row);
+  };
+
+  const handleMarkUnread = (row) => {
+    setReadIds(markAdminItemUnread('request', row.id));
+    setDetailsRequest(null);
+  };
 
   const handleRestore = async (id) => {
     if (restoring) return;
@@ -188,11 +194,12 @@ export default function Archived() {
     try {
       await restoreAdminRequest(id);
       notifySuccess('Request restored successfully.');
+      invalidateAdminCache(['requests:all', 'archived:all', 'dashboard:']);
       window.dispatchEvent(new Event('erams:requests-updated'));
       if (detailsRequest && detailsRequest.id === id) {
         setDetailsRequest(null);
       }
-      await executeFetch();
+      await executeFetch({ force: true });
     } catch (error) {
       notifyError(error?.message || 'Failed to restore request.');
     } finally {
@@ -267,12 +274,10 @@ export default function Archived() {
           </div>
         </div>
 
-        {/* ── B. Dynamic Filter Bar & Right-Aligned Search Toolbar ── */}
+        {/* ── B. Dynamic Filter Bar & Right-Aligned Reset + Search Toolbar ── */}
         <AdminFilterToolbar
           filters={toolbarConfig.filters}
-          sortOptions={toolbarConfig.sortOptions}
-          sortValue={toolbarConfig.sortValue}
-          onSortChange={(value) => handleFilterChange('sortBy', value)}
+          dividedSort={toolbarConfig.dividedSort}
           hasActiveFilters={hasActiveFilters}
           onClearFilters={handleClearFilters}
           searchValue={searchQuery}
@@ -280,7 +285,6 @@ export default function Archived() {
           searchPlaceholder={searchPlaceholder}
           searchAriaLabel={`Search archived ${requestType} requests`}
           searchInputId="archived-search-input"
-          sortSelectId={`archived-${requestType}-sort-select`}
           disabled={restoring}
         />
 
@@ -320,7 +324,9 @@ export default function Archived() {
             requests={paginatedArchived}
             requestType={requestType}
             connectedToTabs={false}
-            onRowClick={(row) => setDetailsRequest(row)}
+            onRowClick={handleRowClick}
+            readIds={readIds}
+            readScope="request"
             emptyTitle={`No archived ${requestType} requests found`}
             emptyDescription={
               hasActiveFilters
@@ -364,6 +370,7 @@ export default function Archived() {
         mode="archived"
         saving={restoring}
         onClose={() => setDetailsRequest(null)}
+        onMarkUnread={handleMarkUnread}
         onRestore={(id) => handleRestore(id)}
       />
     </div>

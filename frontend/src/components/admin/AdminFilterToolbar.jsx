@@ -34,15 +34,50 @@ function IconClose({ className = 'w-3.5 h-3.5' }) {
   );
 }
 
+function renderFilterSelect(filter, disabled) {
+  return (
+    <div key={filter.id} className="flex items-center gap-1.5 text-xs text-[#666666]">
+      <label htmlFor={filter.id} className="font-medium whitespace-nowrap">
+        {filter.label}:
+      </label>
+      <select
+        id={filter.id}
+        value={filter.value}
+        disabled={disabled}
+        onChange={(e) => filter.onChange?.(e.target.value)}
+        className={`rounded-full border px-3 py-1.5 text-xs bg-white focus:border-[#550000] focus:outline-none cursor-pointer transition-colors disabled:opacity-50 ${
+          filter.maxWidthClass || ''
+        } ${
+          filter.isActive
+            ? 'border-[#550000] text-[#550000] font-semibold'
+            : 'border-[#d3d3d3] text-[#222222]'
+        }`}
+      >
+        {(filter.options || []).map((opt) => {
+          const optionValue = typeof opt === 'object' ? opt.value : opt;
+          const optionLabel = typeof opt === 'object' ? opt.label : opt;
+          return (
+            <option key={optionValue} value={optionValue}>
+              {optionLabel}
+            </option>
+          );
+        })}
+      </select>
+    </div>
+  );
+}
+
 /**
  * AdminFilterToolbar Component
  *
- * Shared filter + right-aligned search bar toolbar aligned with EditCatalog.jsx.
- * Left side: context-specific filter dropdowns + Sort dropdown + Clear Filter pill button.
- * Right side: rounded search input with clear button.
+ * Shared filter + right-aligned Reset Filter & Search toolbar aligned with EditCatalog.jsx.
+ * Left side: context-specific filter dropdowns + divided Sort by: control + optional Start Date control.
+ * Right side: Reset Filter pill button directly before the rounded search input.
  */
 export default function AdminFilterToolbar({
   filters = [],
+  dividedSort = null,
+  afterSortFilters = [],
   sortOptions = [],
   sortValue = '',
   onSortChange,
@@ -58,28 +93,28 @@ export default function AdminFilterToolbar({
 }) {
   return (
     <div className="bg-white rounded-2xl border border-[#d3d3d3] p-3.5 sm:p-4 shadow-sm mb-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* LEFT SIDE: Filter Dropdowns + Sort + Clear Filter */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        {/* LEFT SIDE: Filter Dropdowns + Divided Sort By + Start Date */}
         <div className="flex flex-wrap items-center gap-3">
-          {filters.map((filter) => (
-            <div key={filter.id} className="flex items-center gap-1.5 text-xs text-[#666666]">
-              <label htmlFor={filter.id} className="font-medium whitespace-nowrap">
-                {filter.label}:
-              </label>
+          {filters.map((filter) => renderFilterSelect(filter, disabled))}
+
+          {dividedSort ? (
+            <div className="flex items-center gap-2 text-xs text-[#666666]">
+              <span className="font-medium whitespace-nowrap">Sort by:</span>
+
               <select
-                id={filter.id}
-                value={filter.value}
+                id={dividedSort.primary.id}
+                aria-label={dividedSort.primary.ariaLabel || 'Sort by date'}
+                value={dividedSort.primary.value}
                 disabled={disabled}
-                onChange={(e) => filter.onChange?.(e.target.value)}
-                className={`rounded-full border px-3 py-1.5 text-xs bg-white text-[#222222] focus:border-[#550000] focus:outline-none cursor-pointer transition-colors disabled:opacity-50 ${
-                  filter.maxWidthClass || ''
-                } ${
-                  filter.isActive
+                onChange={(e) => dividedSort.primary.onChange?.(e.target.value)}
+                className={`border rounded-full px-3 py-1.5 text-xs bg-white cursor-pointer focus:outline-none transition-colors disabled:opacity-50 ${
+                  dividedSort.primary.isActive
                     ? 'border-[#550000] text-[#550000] font-semibold'
-                    : 'border-[#d3d3d3]'
+                    : 'border-[#d3d3d3] text-[#222222]'
                 }`}
               >
-                {(filter.options || []).map((opt) => {
+                {(dividedSort.primary.options || []).map((opt) => {
                   const optionValue = typeof opt === 'object' ? opt.value : opt;
                   const optionLabel = typeof opt === 'object' ? opt.label : opt;
                   return (
@@ -89,22 +124,22 @@ export default function AdminFilterToolbar({
                   );
                 })}
               </select>
-            </div>
-          ))}
 
-          {sortOptions.length > 0 && (
-            <div className="flex items-center gap-1.5 text-xs text-[#666666]">
-              <label htmlFor={sortSelectId} className="font-medium whitespace-nowrap">
-                Sort By:
-              </label>
+              <span className="text-[#d3d3d3] font-light select-none">|</span>
+
               <select
-                id={sortSelectId}
-                value={sortValue}
+                id={dividedSort.secondary.id}
+                aria-label={dividedSort.secondary.ariaLabel || 'Sort alphabetically'}
+                value={dividedSort.secondary.value}
                 disabled={disabled}
-                onChange={(e) => onSortChange?.(e.target.value)}
-                className="rounded-full border border-[#d3d3d3] px-3 py-1.5 text-xs bg-white text-[#222222] focus:border-[#550000] focus:outline-none cursor-pointer transition-colors disabled:opacity-50"
+                onChange={(e) => dividedSort.secondary.onChange?.(e.target.value)}
+                className={`border rounded-full px-3 py-1.5 text-xs bg-white cursor-pointer focus:outline-none transition-colors disabled:opacity-50 ${
+                  dividedSort.secondary.isActive
+                    ? 'border-[#550000] text-[#550000] font-semibold'
+                    : 'border-[#d3d3d3] text-[#222222]'
+                }`}
               >
-                {sortOptions.map((opt) => {
+                {(dividedSort.secondary.options || []).map((opt) => {
                   const optionValue = typeof opt === 'object' ? opt.value : opt;
                   const optionLabel = typeof opt === 'object' ? opt.label : opt;
                   return (
@@ -115,8 +150,38 @@ export default function AdminFilterToolbar({
                 })}
               </select>
             </div>
+          ) : (
+            sortOptions.length > 0 && (
+              <div className="flex items-center gap-1.5 text-xs text-[#666666]">
+                <label htmlFor={sortSelectId} className="font-medium whitespace-nowrap">
+                  Sort by:
+                </label>
+                <select
+                  id={sortSelectId}
+                  value={sortValue}
+                  disabled={disabled}
+                  onChange={(e) => onSortChange?.(e.target.value)}
+                  className="rounded-full border border-[#d3d3d3] px-3 py-1.5 text-xs bg-white text-[#222222] focus:border-[#550000] focus:outline-none cursor-pointer transition-colors disabled:opacity-50"
+                >
+                  {sortOptions.map((opt) => {
+                    const optionValue = typeof opt === 'object' ? opt.value : opt;
+                    const optionLabel = typeof opt === 'object' ? opt.label : opt;
+                    return (
+                      <option key={optionValue} value={optionValue}>
+                        {optionLabel}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            )
           )}
 
+          {afterSortFilters.map((filter) => renderFilterSelect(filter, disabled))}
+        </div>
+
+        {/* RIGHT SIDE: Reset Filter Button directly BEFORE Search Bar */}
+        <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
           {onClearFilters && (
             <button
               type="button"
@@ -129,37 +194,36 @@ export default function AdminFilterToolbar({
               }`}
               title="Reset all filters and search"
             >
-              Clear Filter
+              Reset Filter
             </button>
           )}
-        </div>
 
-        {/* RIGHT SIDE: Rounded Search Bar */}
-        <div className="relative w-full sm:w-72 shrink-0">
-          <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
-            <IconSearch />
-          </div>
-          <input
-            id={searchInputId}
-            type="text"
-            disabled={disabled}
-            value={searchValue}
-            onChange={(e) => onSearchChange?.(e.target.value)}
-            placeholder={searchPlaceholder}
-            aria-label={searchAriaLabel}
-            className="w-full border border-[#d3d3d3] rounded-full pl-9 pr-8 py-1.5 text-xs bg-white text-[#222222] placeholder-[#999999] focus:ring-1 focus:ring-[#550000] focus:border-[#550000] focus:outline-none transition-all disabled:opacity-50"
-          />
-          {searchValue && (
-            <button
-              type="button"
+          <div className="relative flex-1 sm:w-72 lg:w-64 xl:w-72">
+            <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
+              <IconSearch />
+            </div>
+            <input
+              id={searchInputId}
+              type="text"
               disabled={disabled}
-              onClick={() => onSearchChange?.('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#999999] hover:text-[#550000] cursor-pointer p-0.5 transition-colors"
-              aria-label="Clear search text"
-            >
-              <IconClose />
-            </button>
-          )}
+              value={searchValue}
+              onChange={(e) => onSearchChange?.(e.target.value)}
+              placeholder={searchPlaceholder}
+              aria-label={searchAriaLabel}
+              className="w-full border border-[#d3d3d3] rounded-full pl-9 pr-8 py-1.5 text-xs bg-white text-[#222222] placeholder-[#999999] focus:ring-1 focus:ring-[#550000] focus:border-[#550000] focus:outline-none transition-all disabled:opacity-50"
+            />
+            {searchValue && (
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => onSearchChange?.('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#999999] hover:text-[#550000] cursor-pointer p-0.5 transition-colors"
+                aria-label="Clear search text"
+              >
+                <IconClose />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

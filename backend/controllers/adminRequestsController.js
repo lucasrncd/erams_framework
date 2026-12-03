@@ -98,15 +98,28 @@ const containsArchivedSearchTerm = (request, type, search) => {
   ));
 };
 
+const composeReviewerName = (reviewer) => [
+  reviewer?.first_name,
+  reviewer?.last_name,
+].filter((part) => part !== null && part !== undefined && String(part).trim() !== '').join(' ');
+
 const mapRequest = (request, type) => {
   const resolvedType = type || request.type;
   const profile = request.profiles;
+  const reviewer = request.reviewer;
+  const reviewerName = composeReviewerName(reviewer);
   const progress = toUiStatus(request.status);
   const base = {
     id: request.reqform_id,
     reqform_id: request.reqform_id,
     user_id: request.user_id,
     reviewed_by: request.reviewed_by || null,
+    reviewed_by_name: reviewerName || null,
+    reviewer: reviewer ? {
+      id: reviewer.id,
+      first_name: reviewer.first_name || '',
+      last_name: reviewer.last_name || '',
+    } : null,
     type: resolvedType,
     status: request.status,
     fullName: composeName(profile),
@@ -251,6 +264,7 @@ const fetchRequests = async (type = null, archived = false, status = null) => {
       late_minutes,
       created_at,
       profiles!request_form_tbl_user_id_fkey(id, id_number, first_name, last_name, middle_name, ext_name, email, role, course, year, block, department, address),
+      reviewer:profiles!request_form_tbl_reviewed_by_fkey(id, first_name, last_name),
       ${childSelect}
     `);
 
@@ -263,9 +277,33 @@ const fetchRequests = async (type = null, archived = false, status = null) => {
 
   if (error) throw error;
 
-  return (data || []).filter((request) => archived
+  const filtered = (data || []).filter((request) => archived
     ? request.status === ARCHIVED
     : request.status !== ARCHIVED);
+
+  const missingReviewerIds = [...new Set(
+    filtered
+      .filter((request) => request.reviewed_by && !request.reviewer)
+      .map((request) => request.reviewed_by)
+  )];
+
+  if (missingReviewerIds.length > 0) {
+    const { data: reviewers } = await supabaseAdmin
+      .from('profiles')
+      .select('id, first_name, last_name')
+      .in('id', missingReviewerIds);
+
+    if (Array.isArray(reviewers) && reviewers.length > 0) {
+      const reviewerById = new Map(reviewers.map((rev) => [rev.id, rev]));
+      filtered.forEach((request) => {
+        if (request.reviewed_by && !request.reviewer) {
+          request.reviewer = reviewerById.get(request.reviewed_by) || null;
+        }
+      });
+    }
+  }
+
+  return filtered;
 };
 
 export const listAdminRequests = async (req, res) => {
@@ -350,6 +388,7 @@ export const getAdminRequestCounts = async (req, res) => {
       'Return Pending': 0,
       Returned: 0,
       Cancelled: 0,
+      Rejected: 0,
     };
 
     requests.forEach((request) => {

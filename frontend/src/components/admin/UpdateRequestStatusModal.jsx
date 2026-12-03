@@ -102,6 +102,7 @@ export default function UpdateRequestStatusModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {options.map((statusOption) => {
                 const isSelected = selectedStatus === statusOption;
+                const isRejectedOption = statusOption === 'Rejected';
                 return (
                   <button
                     key={statusOption}
@@ -109,17 +110,36 @@ export default function UpdateRequestStatusModal({
                     onClick={() => setSelectedStatus(statusOption)}
                     className={`flex items-center justify-between p-3 rounded-2xl border text-left transition-all cursor-pointer ${
                       isSelected
-                        ? 'border-[#550000] bg-[#550000]/5 ring-1 ring-[#550000]'
-                        : 'border-[#d3d3d3] bg-white hover:bg-[#faf8f8]'
+                        ? isRejectedOption
+                          ? 'border-[#550000] bg-[#550000] text-white ring-1 ring-[#550000]'
+                          : 'border-[#550000] bg-[#550000]/5 ring-1 ring-[#550000]'
+                        : isRejectedOption
+                          ? 'border-[#550000]/35 bg-[#550000]/5 hover:bg-[#550000]/10'
+                          : 'border-[#d3d3d3] bg-white hover:bg-[#faf8f8]'
                     }`}
                   >
-                    <AdminStatusBadge status={statusOption} />
+                    <AdminStatusBadge
+                      status={statusOption}
+                      solid={isSelected && isRejectedOption}
+                    />
                     <span
                       className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                        isSelected ? 'border-[#550000] bg-[#550000]' : 'border-[#d3d3d3]'
+                        isSelected
+                          ? isRejectedOption
+                            ? 'border-white bg-white'
+                            : 'border-[#550000] bg-[#550000]'
+                          : isRejectedOption
+                            ? 'border-[#550000]/50'
+                            : 'border-[#d3d3d3]'
                       }`}
                     >
-                      {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                      {isSelected && (
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            isRejectedOption ? 'bg-[#550000]' : 'bg-white'
+                          }`}
+                        />
+                      )}
                     </span>
                   </button>
                 );
@@ -127,11 +147,13 @@ export default function UpdateRequestStatusModal({
             </div>
           </fieldset>
 
-          {(selectedStatus === 'Cancelled' || selectedStatus === 'Returned') && (
+          {(selectedStatus === 'Cancelled' || selectedStatus === 'Returned' || selectedStatus === 'Rejected') && (
             <p className="text-xs text-[#666666] bg-[#f4f4f4] rounded-xl px-3.5 py-2.5 m-0">
               {selectedStatus === 'Cancelled'
                 ? 'Next step: you will be asked to enter a cancellation reason.'
-                : 'Next step: you will be asked to confirm that the item has been returned.'}
+                : selectedStatus === 'Rejected'
+                  ? 'Next step: you will be asked to select one or more rejection reasons.'
+                  : 'Next step: you will be asked to confirm that the item has been returned.'}
             </p>
           )}
 

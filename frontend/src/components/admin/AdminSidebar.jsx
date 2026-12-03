@@ -1,6 +1,14 @@
 import { useEffect, useState } from 'react';
-import { clearSession, fetchAdminRequestCounts } from '../../services/api';
+import { clearSession, fetchAdminRequests, fetchWaitlist } from '../../services/api';
 import { clearUserSession, getStoredUser } from '../../utils/authSession';
+import {
+  clearAdminCache,
+  fetchWithAdminCache,
+  getCachedSidebarCounts,
+  invalidateAdminCache,
+  subscribeAdminCache,
+} from '../../utils/adminCache';
+import { unwrapApiArray } from './adminRequestHelpers';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import logo from '../../assets/logo.png';
 import '../../css/admin/adminSidebar.css';
@@ -134,6 +142,7 @@ const NAV_ITEMS = [
     label: 'Waitlist',
     to: '/admin/waitlist',
     icon: IconWaitlist,
+    countKey: 'waitlist',
   },
 ];
 
@@ -141,7 +150,8 @@ const NAV_ITEMS = [
  * AdminSidebar Component
  *
  * - Solid white navlinks when not selected (icons + labels)
- * - Live active request count badges for Resources & Equipments
+ * - Persistent TTL-cached active count badges for Resources, Equipments, and Waitlist
+ * - Active tab badge: maroon bg + white text; Inactive tab badge: light/white bg + maroon text
  * - Admin Profile pill card and unified logout handler
  */
 export default function AdminSidebar() {
@@ -150,36 +160,96 @@ export default function AdminSidebar() {
   const idNumber = user?.id_number || '—';
   const initials = ([user?.first_name?.[0], user?.last_name?.[0]].filter(Boolean).join('') || 'AD').toUpperCase();
   const navigate = useNavigate();
-  const [requestCounts, setRequestCounts] = useState({ resource: null, equipment: null });
+  const [badgeCounts, setBadgeCounts] = useState(() => {
+    const cached = getCachedSidebarCounts();
+    return {
+      resource: cached.resource,
+      equipment: cached.equipment,
+      waitlist: cached.waitlist,
+    };
+  });
 
   useEffect(() => {
     let active = true;
 
-    const loadCounts = async () => {
+    const syncFromCache = () => {
+      if (!active) return;
+      const cached = getCachedSidebarCounts();
+      setBadgeCounts({
+        resource: cached.resource,
+        equipment: cached.equipment,
+        waitlist: cached.waitlist,
+      });
+    };
+
+    const loadCounts = async ({ force = false } = {}) => {
+      const cached = getCachedSidebarCounts();
+      const tasks = [];
+
+      if (force || !cached.isRequestsFresh) {
+        tasks.push(
+          fetchWithAdminCache(
+            'requests:all',
+            async () => {
+              const resp = await fetchAdminRequests('all');
+              return unwrapApiArray(resp);
+            },
+            { force }
+          )
+        );
+      }
+
+      if (force || !cached.isWaitlistFresh) {
+        tasks.push(
+          fetchWithAdminCache(
+            'waitlist',
+            async () => {
+              const resp = await fetchWaitlist();
+              return unwrapApiArray(resp);
+            },
+            { force }
+          )
+        );
+      }
+
+      if (tasks.length === 0) {
+        syncFromCache();
+        return;
+      }
+
       try {
-        const [resourceResp, equipmentResp] = await Promise.all([
-          fetchAdminRequestCounts('resource'),
-          fetchAdminRequestCounts('equipment'),
-        ]);
-        if (!active) return;
-        setRequestCounts({
-          resource: resourceResp?.data?.data?.all ?? 0,
-          equipment: equipmentResp?.data?.data?.all ?? 0,
-        });
+        await Promise.allSettled(tasks);
+        syncFromCache();
       } catch {
-        // Keep existing or null counts quietly if counts fail; page-level views handle errors.
+        // Keep existing cached counts quietly if counts fail; page-level views handle errors.
       }
     };
 
+    syncFromCache();
     loadCounts();
-    window.addEventListener('erams:requests-updated', loadCounts);
+
+    const unsubscribe = subscribeAdminCache(syncFromCache);
+    const handleRefreshRequests = () => {
+      invalidateAdminCache('requests:all');
+      loadCounts({ force: true });
+    };
+    const handleRefreshWaitlist = () => {
+      invalidateAdminCache('waitlist');
+      loadCounts({ force: true });
+    };
+
+    window.addEventListener('erams:requests-updated', handleRefreshRequests);
+    window.addEventListener('erams:waitlist-updated', handleRefreshWaitlist);
     return () => {
       active = false;
-      window.removeEventListener('erams:requests-updated', loadCounts);
+      unsubscribe();
+      window.removeEventListener('erams:requests-updated', handleRefreshRequests);
+      window.removeEventListener('erams:waitlist-updated', handleRefreshWaitlist);
     };
   }, []);
 
   const handleLogout = async () => {
+    clearAdminCache();
     clearSession();
     await clearUserSession();
     navigate('/login', { replace: true });
@@ -227,7 +297,7 @@ export default function AdminSidebar() {
                 }
               >
                 {({ isActive }) => {
-                  const badgeCount = item.countKey ? requestCounts[item.countKey] : null;
+                  const badgeCount = item.countKey ? badgeCounts[item.countKey] : null;
                   return (
                     <div className="flex items-center justify-between w-full gap-2">
                       <div className="flex items-center gap-3.5 min-w-0">
@@ -238,13 +308,13 @@ export default function AdminSidebar() {
                           {item.label}
                         </span>
                       </div>
-                      {badgeCount !== null && (
+                      {badgeCount !== null && badgeCount !== undefined && (
                         <span
                           aria-label={`${badgeCount} active ${item.label.toLowerCase()}`}
-                          className={`mr-1 min-w-[22px] px-1.5 py-0.5 rounded-full text-[11px] font-extrabold text-center leading-tight ${
+                          className={`mr-1 min-w-[24px] px-2 py-0.5 rounded-full text-[11px] font-bold text-center leading-tight transition-colors ${
                             isActive
-                              ? 'bg-[#550000] text-white'
-                              : 'bg-white/20 text-white'
+                              ? 'bg-[#550000] text-white ring-1 ring-white/40'
+                              : 'bg-white text-[#550000] border border-[#550000]/25'
                           }`}
                         >
                           {badgeCount}

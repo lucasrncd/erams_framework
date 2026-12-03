@@ -1,4 +1,4 @@
-const requestStatuses = ['Pending', 'Ready-To-Claim', 'Borrowed', 'Return Pending', 'Returned', 'Cancelled'];
+const requestStatuses = ['Pending', 'Ready-To-Claim', 'Borrowed', 'Return Pending', 'Returned', 'Cancelled', 'Rejected'];
 const transitions = Object.fromEntries(
   requestStatuses.map((status) => [status, requestStatuses.filter((candidate) => candidate !== status)]),
 );
@@ -12,6 +12,7 @@ const STATUS_BADGE_CLASSES = {
   'Return Pending': 'bg-orange-100 text-orange-800 border-orange-300',
   Returned: 'bg-emerald-100 text-emerald-800 border-emerald-300',
   Cancelled: 'bg-rose-100 text-rose-800 border-rose-300',
+  Rejected: 'bg-[#550000]/10 text-[#550000] border-[#550000]/30',
 };
 
 export const statusBadgeClass = (status) =>

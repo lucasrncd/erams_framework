@@ -12,6 +12,18 @@ import {
 } from '../../components/admin/adminRequestHelpers';
 import { notifyError, notifySuccess } from '../../services/adminNotifications';
 import { approveWaitlist, fetchWaitlist, rejectWaitlist } from '../../services/api';
+import { formatRequestDate } from '../../services/requestDate';
+import {
+  fetchWithAdminCache,
+  getAdminCacheEntry,
+  invalidateAdminCache,
+} from '../../utils/adminCache';
+import {
+  getAdminReadSet,
+  isAdminItemRead,
+  markAdminItemRead,
+  markAdminItemUnread,
+} from '../../utils/adminReadState';
 
 const WAITLIST_SKELETON_COLUMNS = [
   { key: 'fullName', headerWidth: 'w-24', thClass: 'min-w-[180px]', variant: 'text' },
@@ -22,12 +34,8 @@ const WAITLIST_SKELETON_COLUMNS = [
   { key: 'action', headerWidth: 'w-16', align: 'center', thClass: 'w-44', variant: 'actions' },
 ];
 
-const WAITLIST_SORT_OPTIONS = [
-  'Newest First',
-  'Queue Order (Oldest First)',
-  'Name: A to Z',
-  'Name: Z to A',
-];
+const WAITLIST_DATE_SORT_OPTIONS = ['Newest', 'Oldest'];
+const WAITLIST_USER_SORT_OPTIONS = ['User: A to Z', 'User: Z to A'];
 
 function IconClose({ className = 'w-4 h-4' }) {
   return (
@@ -51,31 +59,46 @@ function IconEmpty() {
 }
 
 export default function Waitlist() {
+  const initialCacheEntry = getAdminCacheEntry('waitlist');
+
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('All Roles');
   const [courseFilter, setCourseFilter] = useState('All Courses');
   const [departmentFilter, setDepartmentFilter] = useState('All Departments');
-  const [sortBy, setSortBy] = useState('Newest First');
+  const [dateSort, setDateSort] = useState('Newest');
+  const [userSort, setUserSort] = useState('User: A to Z');
+  const [activeSortType, setActiveSortType] = useState('date');
 
+  const [detailsUser, setDetailsUser] = useState(null);
   const [selectedUserForReject, setSelectedUserForReject] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
   const [rejecting, setRejecting] = useState(false);
   const [approvingId, setApprovingId] = useState(null);
+  const [readIds, setReadIds] = useState(() => getAdminReadSet());
 
-  const [waitlistUsers, setWaitlistUsers] = useState([]);
+  const [waitlistUsers, setWaitlistUsers] = useState(() =>
+    initialCacheEntry ? (Array.isArray(initialCacheEntry.value) ? initialCacheEntry.value : []) : []
+  );
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialCacheEntry);
   const [isBackendOff, setIsBackendOff] = useState(false);
 
   const loadSequence = useRef(0);
 
-  const executeFetch = useCallback(async () => {
+  const executeFetch = useCallback(async ({ force = false } = {}) => {
     const sequence = ++loadSequence.current;
     try {
-      const response = await fetchWaitlist();
+      const users = await fetchWithAdminCache(
+        'waitlist',
+        async () => {
+          const response = await fetchWaitlist();
+          return unwrapApiArray(response);
+        },
+        { force }
+      );
       if (sequence !== loadSequence.current) return;
-      setWaitlistUsers(unwrapApiArray(response));
+      setWaitlistUsers(users);
       setIsBackendOff(false);
     } catch (error) {
       if (sequence !== loadSequence.current) return;
@@ -93,35 +116,14 @@ export default function Waitlist() {
   }, []);
 
   useEffect(() => {
-    let active = true;
-    const sequence = ++loadSequence.current;
-
+    const entry = getAdminCacheEntry('waitlist');
+    if (entry?.isFresh) return undefined;
     const load = async () => {
-      try {
-        const response = await fetchWaitlist();
-        if (!active || sequence !== loadSequence.current) return;
-        setWaitlistUsers(unwrapApiArray(response));
-        setIsBackendOff(false);
-      } catch (error) {
-        if (!active || sequence !== loadSequence.current) return;
-        if (isBackendConnectionError(error)) {
-          setIsBackendOff(true);
-          setWaitlistUsers([]);
-        } else {
-          notifyError(error?.message || 'Failed to load waitlist.');
-        }
-      } finally {
-        if (active && sequence === loadSequence.current) {
-          setLoading(false);
-        }
-      }
+      await executeFetch();
     };
-
     load();
-    return () => {
-      active = false;
-    };
-  }, []);
+    return undefined;
+  }, [executeFetch]);
 
   const availableCourses = useMemo(() => {
     const courseSet = new Set(['BSCS', 'BSIT', 'BSIS']);
@@ -180,18 +182,22 @@ export default function Waitlist() {
     });
 
     return [...filtered].sort((a, b) => {
-      if (sortBy === 'Queue Order (Oldest First)') {
+      if (activeSortType === 'user') {
+        const diff = String(a.fullName || '').localeCompare(
+          String(b.fullName || ''),
+          undefined,
+          { sensitivity: 'base' }
+        );
+        if (diff !== 0) return userSort === 'User: Z to A' ? -diff : diff;
+      }
+
+      if (activeSortType === 'date' && dateSort === 'Oldest') {
         return new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
       }
-      if (sortBy === 'Name: A to Z') {
-        return String(a.fullName || '').localeCompare(String(b.fullName || ''), undefined, { sensitivity: 'base' });
-      }
-      if (sortBy === 'Name: Z to A') {
-        return String(b.fullName || '').localeCompare(String(a.fullName || ''), undefined, { sensitivity: 'base' });
-      }
+
       return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
     });
-  }, [waitlistUsers, searchQuery, roleFilter, courseFilter, departmentFilter, sortBy]);
+  }, [waitlistUsers, searchQuery, roleFilter, courseFilter, departmentFilter, activeSortType, dateSort, userSort]);
 
   const totalRecords = filteredUsers.length;
   const totalPages = Math.ceil(totalRecords / itemsPerPage) || 1;
@@ -207,18 +213,33 @@ export default function Waitlist() {
     roleFilter !== 'All Roles' ||
     courseFilter !== 'All Courses' ||
     departmentFilter !== 'All Departments' ||
-    sortBy !== 'Newest First';
+    activeSortType !== 'date' ||
+    dateSort !== 'Newest' ||
+    userSort !== 'User: A to Z';
 
   const handleClearFilters = () => {
     setSearchQuery('');
     setRoleFilter('All Roles');
     setCourseFilter('All Courses');
     setDepartmentFilter('All Departments');
-    setSortBy('Newest First');
+    setDateSort('Newest');
+    setUserSort('User: A to Z');
+    setActiveSortType('date');
     setCurrentPage(1);
   };
 
+  const handleRowClick = (user) => {
+    setReadIds(markAdminItemRead('waitlist', user.id));
+    setDetailsUser(user);
+  };
+
+  const handleMarkUnread = (user) => {
+    setReadIds(markAdminItemUnread('waitlist', user.id));
+    setDetailsUser(null);
+  };
+
   const handleOpenRejectModal = (user) => {
+    setDetailsUser(null);
     setSelectedUserForReject(user);
     setRejectReason('');
   };
@@ -235,7 +256,10 @@ export default function Waitlist() {
     try {
       await approveWaitlist(id);
       notifySuccess('Account approved successfully.');
-      await executeFetch();
+      if (detailsUser?.id === id) setDetailsUser(null);
+      invalidateAdminCache('waitlist');
+      window.dispatchEvent(new Event('erams:waitlist-updated'));
+      await executeFetch({ force: true });
     } catch (error) {
       notifyError(error?.message || 'Failed to approve user.');
     } finally {
@@ -252,7 +276,9 @@ export default function Waitlist() {
       setSelectedUserForReject(null);
       setRejectReason('');
       notifySuccess('Account rejected successfully.');
-      await executeFetch();
+      invalidateAdminCache('waitlist');
+      window.dispatchEvent(new Event('erams:waitlist-updated'));
+      await executeFetch({ force: true });
     } catch (error) {
       notifyError(error?.message || 'Failed to reject user.');
     } finally {
@@ -306,6 +332,35 @@ export default function Waitlist() {
     },
   ];
 
+  const waitlistDividedSort = {
+    primary: {
+      id: 'waitlist-date-sort',
+      ariaLabel: 'Sort waitlist by registration date',
+      value: dateSort,
+      options: WAITLIST_DATE_SORT_OPTIONS,
+      isActive: activeSortType === 'date',
+      onChange: (value) => {
+        setDateSort(value);
+        setActiveSortType('date');
+        setCurrentPage(1);
+      },
+    },
+    secondary: {
+      id: 'waitlist-user-sort',
+      ariaLabel: 'Sort waitlist by user name',
+      value: userSort,
+      options: WAITLIST_USER_SORT_OPTIONS,
+      isActive: activeSortType === 'user',
+      onChange: (value) => {
+        setUserSort(value);
+        setActiveSortType('user');
+        setCurrentPage(1);
+      },
+    },
+  };
+
+  const detailsCreated = detailsUser ? formatRequestDate(detailsUser.createdAt) : null;
+
   return (
     <div className="min-h-screen bg-[#f7f3f3] flex font-sans antialiased text-[#222222]">
       <AdminSidebar />
@@ -327,15 +382,10 @@ export default function Waitlist() {
           </div>
         </div>
 
-        {/* ── B. Filter & Right-Aligned Search Toolbar ── */}
+        {/* ── B. Filter & Right-Aligned Reset + Search Toolbar ── */}
         <AdminFilterToolbar
           filters={waitlistFilters}
-          sortOptions={WAITLIST_SORT_OPTIONS}
-          sortValue={sortBy}
-          onSortChange={(value) => {
-            setSortBy(value);
-            setCurrentPage(1);
-          }}
+          dividedSort={waitlistDividedSort}
           hasActiveFilters={hasActiveFilters}
           onClearFilters={handleClearFilters}
           searchValue={searchQuery}
@@ -346,7 +396,6 @@ export default function Waitlist() {
           searchPlaceholder="Search by name, email, ID no., or department..."
           searchAriaLabel="Search waitlist users"
           searchInputId="waitlist-search-input"
-          sortSelectId="waitlist-sort-select"
           disabled={busy}
         />
 
@@ -405,45 +454,60 @@ export default function Waitlist() {
                 </thead>
                 <tbody className="divide-y divide-[#f0f0f0]">
                   {paginatedUsers.length > 0 ? (
-                    paginatedUsers.map((user) => (
-                      <tr key={user.id} className="bg-white hover:bg-[#faf8f8] transition-colors">
-                        <td className="py-4 px-4 text-sm font-bold text-[#222222]">
-                          {user.fullName || '—'}
-                        </td>
-                        <td className="py-4 px-4 text-xs sm:text-sm text-[#444444]">
-                          {user.email || '—'}
-                        </td>
-                        <td className="py-4 px-4 font-mono font-bold text-xs text-[#550000] whitespace-nowrap">
-                          {user.employeeNo || '—'}
-                        </td>
-                        <td className="py-4 px-4 text-xs sm:text-sm text-[#444444]">
-                          {user.address || '—'}
-                        </td>
-                        <td className="py-4 px-4 text-xs sm:text-sm text-[#444444]">
-                          {user.department || '—'}
-                        </td>
-                        <td className="py-4 px-4 text-center whitespace-nowrap">
-                          <div className="inline-flex items-center justify-center gap-2">
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => handleOpenRejectModal(user)}
-                              className="border border-rose-600 text-rose-600 hover:bg-rose-600 hover:text-white px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
-                            >
-                              Reject
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => handleApprove(user.id)}
-                              className="border border-[#550000] bg-[#550000] hover:bg-[#3a0000] text-white px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shadow-2xs disabled:opacity-50"
-                            >
-                              {approvingId === user.id ? 'Approving…' : 'Approve'}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
+                    paginatedUsers.map((user) => {
+                      const isRead = isAdminItemRead('waitlist', user.id, readIds);
+                      return (
+                        <tr
+                          key={user.id}
+                          onClick={() => handleRowClick(user)}
+                          title="Click to view full registration details"
+                          className={`transition-colors cursor-pointer ${
+                            isRead
+                              ? 'bg-[#f0eeee] hover:bg-[#e7e4e4] text-[#444444]'
+                              : 'bg-white hover:bg-[#faf8f8]'
+                          }`}
+                        >
+                          <td className={`py-4 px-4 text-sm font-bold ${isRead ? 'text-[#444444]' : 'text-[#222222]'}`}>
+                            {user.fullName || '—'}
+                          </td>
+                          <td className="py-4 px-4 text-xs sm:text-sm text-[#444444]">
+                            {user.email || '—'}
+                          </td>
+                          <td className="py-4 px-4 font-mono font-bold text-xs text-[#550000] whitespace-nowrap">
+                            {user.employeeNo || '—'}
+                          </td>
+                          <td className="py-4 px-4 text-xs sm:text-sm text-[#444444]">
+                            {user.address || '—'}
+                          </td>
+                          <td className="py-4 px-4 text-xs sm:text-sm text-[#444444]">
+                            {user.department || '—'}
+                          </td>
+                          <td
+                            className="py-4 px-4 text-center whitespace-nowrap"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="inline-flex items-center justify-center gap-2">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleOpenRejectModal(user)}
+                                className="border border-rose-600 text-rose-600 hover:bg-rose-600 hover:text-white px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+                              >
+                                Reject
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleApprove(user.id)}
+                                className="border border-[#550000] bg-[#550000] hover:bg-[#3a0000] text-white px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shadow-2xs disabled:opacity-50"
+                              >
+                                {approvingId === user.id ? 'Approving…' : 'Approve'}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
                   ) : (
                     <tr>
                       <td colSpan={6} className="py-12 px-4 text-center bg-white">
@@ -487,6 +551,146 @@ export default function Waitlist() {
               }}
               idPrefix="waitlist"
             />
+          </div>
+        )}
+
+        {/* ── Waitlist User Full Details Modal ── */}
+        {detailsUser && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 sm:p-6 overflow-y-auto animate-fade-in"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="waitlist-details-title"
+            onClick={() => !busy && setDetailsUser(null)}
+          >
+            <div
+              className="bg-white rounded-3xl border border-[#d3d3d3] shadow-2xl max-w-lg w-full p-6 sm:p-7 flex flex-col gap-5 my-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header with Mark as Unread before Close */}
+              <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#f0f0f0]">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-full bg-[#550000] text-white font-bold flex items-center justify-center text-sm shrink-0">
+                    {detailsUser.initials || 'US'}
+                  </div>
+                  <div className="min-w-0">
+                    <h2 id="waitlist-details-title" className="text-lg font-bold text-[#222222] truncate m-0">
+                      {detailsUser.fullName || 'Pending Account'}
+                    </h2>
+                    <span className="inline-block mt-0.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 uppercase">
+                      {detailsUser.role || 'User'} • Pending Verification
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleMarkUnread(detailsUser)}
+                    className="bg-[#e8e4e4] hover:bg-[#d6d2d2] text-[#444444] text-xs font-semibold px-3 py-1.5 rounded-full transition-colors cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="2" y="4" width="20" height="16" rx="2" />
+                      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                    </svg>
+                    <span>Mark as Unread</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setDetailsUser(null)}
+                    aria-label="Close waitlist details modal"
+                    className="text-[#666666] hover:text-[#222222] p-1.5 rounded-full hover:bg-[#f0f0f0] transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <IconClose className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Details Body */}
+              <div className="bg-[#f7f3f3] border border-[#e5dede] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-left">
+                <div>
+                  <span className="text-[11px] font-semibold text-[#666666] uppercase tracking-wider block">
+                    Employee / ID No.
+                  </span>
+                  <span className="block mt-0.5 text-sm font-bold font-mono text-[#550000]">
+                    {detailsUser.employeeNo || '—'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] font-semibold text-[#666666] uppercase tracking-wider block">
+                    Email
+                  </span>
+                  <span className="block mt-0.5 text-sm font-semibold text-[#222222] break-words">
+                    {detailsUser.email || '—'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] font-semibold text-[#666666] uppercase tracking-wider block">
+                    Department
+                  </span>
+                  <span className="block mt-0.5 text-sm font-semibold text-[#222222]">
+                    {detailsUser.department || '—'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] font-semibold text-[#666666] uppercase tracking-wider block">
+                    Course / Section
+                  </span>
+                  <span className="block mt-0.5 text-sm font-semibold text-[#222222]">
+                    {[detailsUser.course, detailsUser.year, detailsUser.block].filter(Boolean).join(' ') || '—'}
+                  </span>
+                </div>
+                <div className="sm:col-span-2">
+                  <span className="text-[11px] font-semibold text-[#666666] uppercase tracking-wider block">
+                    Address
+                  </span>
+                  <span className="block mt-0.5 text-sm font-semibold text-[#222222]">
+                    {detailsUser.address || '—'}
+                  </span>
+                </div>
+                <div className="sm:col-span-2">
+                  <span className="text-[11px] font-semibold text-[#666666] uppercase tracking-wider block">
+                    Registered Date
+                  </span>
+                  <span className="block mt-0.5 text-sm font-semibold text-[#222222]">
+                    {detailsCreated ? `${detailsCreated.date} • ${detailsCreated.time}` : '—'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Footer Actions */}
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-[#f0f0f0]">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleOpenRejectModal(detailsUser)}
+                    className="border border-rose-600 text-rose-600 hover:bg-rose-600 hover:text-white px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleApprove(detailsUser.id)}
+                    className="bg-[#550000] hover:bg-[#3a0000] text-white px-5 py-2 rounded-full text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    {approvingId === detailsUser.id ? 'Approving…' : 'Approve'}
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setDetailsUser(null)}
+                  className="border border-[#d3d3d3] bg-white hover:bg-[#f7f3f3] text-[#222222] px-5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         )}
 

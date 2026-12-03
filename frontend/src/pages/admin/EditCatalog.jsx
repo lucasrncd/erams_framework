@@ -10,6 +10,11 @@ import {
   RESOURCE_CATEGORIES,
   matchesCategory,
 } from "../../constants/categories";
+import {
+  fetchWithAdminCache,
+  getAdminCacheEntry,
+  invalidateAdminCache,
+} from "../../utils/adminCache";
 
 /* ══════════════════════════════════════════════════════════════
    INLINE SVG ICONS (zero external dependencies)
@@ -417,30 +422,27 @@ const processEquipmentData = (rows) => {
 };
 
 /* ══════════════════════════════════════════════════════════════
-   MODULE-LEVEL IN-MEMORY CACHE (persists across sidebar tab navigation)
+   CENTRALIZED TTL CACHE INTEGRATION (persists across sidebar navigation)
    ══════════════════════════════════════════════════════════════ */
-
-let cachedResources = null;
-let cachedEquipments = null;
-let lastResourcesFetchTime = 0;
-let lastEquipmentsFetchTime = 0;
-const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes cache lifetime
 
 export default function EditCatalog() {
   // Active top tab: 'resources' | 'equipment'
   const [activeCatalogTab, setActiveCatalogTab] = useState("resources");
 
+  const initialResEntry = getAdminCacheEntry("catalogResources");
+  const initialEqEntry = getAdminCacheEntry("catalogEquipments");
+
   // Live state, loading, and connection status for Resources
-  const [resources, setResources] = useState(() => cachedResources || []);
+  const [resources, setResources] = useState(() => initialResEntry?.value || []);
   const [isLoadingResources, setIsLoadingResources] = useState(
-    () => !cachedResources
+    () => !initialResEntry
   );
   const [isResourceBackendOff, setIsResourceBackendOff] = useState(false);
 
   // Live state, loading, and connection status for Equipments
-  const [equipments, setEquipments] = useState(() => cachedEquipments || []);
+  const [equipments, setEquipments] = useState(() => initialEqEntry?.value || []);
   const [isEquipmentLoading, setIsEquipmentLoading] = useState(
-    () => !cachedEquipments
+    () => !initialEqEntry
   );
   const [isEquipmentBackendOff, setIsEquipmentBackendOff] = useState(false);
 
@@ -457,10 +459,13 @@ export default function EditCatalog() {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
-  // Equipments Filter & Search states
+  // Equipments Filter, Sort & Search states
   const [equipmentSearchQuery, setEquipmentSearchQuery] = useState("");
   const [selectedEquipmentCategory, setSelectedEquipmentCategory] =
-    useState("All");
+    useState("All Categories");
+  const [equipmentNameSort, setEquipmentNameSort] = useState("A to Z");
+  const [equipmentStockSort, setEquipmentStockSort] = useState("Stock: Highest");
+  const [equipmentSortType, setEquipmentSortType] = useState("name");
 
   // Modals state for Resources
   const [editingResource, setEditingResource] = useState(null);
@@ -473,91 +478,94 @@ export default function EditCatalog() {
     useState(false);
   const [isAddEquipmentModalOpen, setIsAddEquipmentModalOpen] = useState(false);
 
-  // ── Fetch real resource data from backend (with module-level TTL cache) ──
+  // ── Fetch real resource data from backend (with centralized TTL cache) ──
   const fetchResources = useCallback(async (force = false) => {
-    const now = Date.now();
-
-    // Use cache if still fresh and not forcing refetch
-    if (!force && cachedResources && now - lastResourcesFetchTime < CACHE_DURATION) {
-      setResources(cachedResources);
-      setIsLoadingResources(false);
-      setIsResourceBackendOff(false);
-      return cachedResources;
+    const entry = getAdminCacheEntry("catalogResources");
+    if (!force && entry?.isFresh) {
+      return entry.value;
     }
 
-    setIsLoadingResources(true);
     try {
-      let res;
-      try {
-        res = await fetch("http://localhost:5000/api/resources");
-      } catch {
-        res = await fetch("/api/resources");
-      }
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const result = await res.json();
-      if (result.success && Array.isArray(result.data)) {
-        cachedResources = result.data;
-        lastResourcesFetchTime = Date.now();
-        setResources(result.data);
-        setIsResourceBackendOff(false);
-        return result.data;
-      } else {
-        throw new Error(result.error || "Failed to load learning resources");
-      }
+      const data = await fetchWithAdminCache(
+        "catalogResources",
+        async () => {
+          let res;
+          try {
+            res = await fetch("http://localhost:5000/api/resources");
+          } catch {
+            res = await fetch("/api/resources");
+          }
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const result = await res.json();
+          if (result.success && Array.isArray(result.data)) {
+            return result.data;
+          }
+          throw new Error(result.error || "Failed to load learning resources");
+        },
+        { force: force || Boolean(entry && !entry.isFresh) }
+      );
+      setResources(data);
+      setIsResourceBackendOff(false);
+      return data;
     } catch {
-      setIsResourceBackendOff(true);
-      setResources([]);
+      if (!entry) {
+        setIsResourceBackendOff(true);
+        setResources([]);
+      }
     } finally {
       setIsLoadingResources(false);
     }
   }, []);
 
-  // ── Fetch equipment data from backend (with module-level TTL cache) ──
+  // ── Fetch equipment data from backend (with centralized TTL cache) ──
   const fetchEquipments = useCallback(async (force = false) => {
-    const now = Date.now();
-
-    // Use cache if still fresh and not forcing refetch
-    if (!force && cachedEquipments && now - lastEquipmentsFetchTime < CACHE_DURATION) {
-      setEquipments(cachedEquipments);
-      setIsEquipmentLoading(false);
-      setIsEquipmentBackendOff(false);
-      return cachedEquipments;
+    const entry = getAdminCacheEntry("catalogEquipments");
+    if (!force && entry?.isFresh) {
+      return entry.value;
     }
 
-    setIsEquipmentLoading(true);
     try {
-      let res;
-      try {
-        res = await fetch("http://localhost:5000/api/equipments");
-      } catch {
-        res = await fetch("/api/equipments");
-      }
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      if (json.success && Array.isArray(json.data)) {
-        const processed = processEquipmentData(json.data);
-        cachedEquipments = processed;
-        lastEquipmentsFetchTime = Date.now();
-        setEquipments(processed);
-        setIsEquipmentBackendOff(false);
-        return processed;
-      } else {
-        throw new Error(json.error || "Unexpected response");
-      }
+      const processed = await fetchWithAdminCache(
+        "catalogEquipments",
+        async () => {
+          let res;
+          try {
+            res = await fetch("http://localhost:5000/api/equipments");
+          } catch {
+            res = await fetch("/api/equipments");
+          }
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          if (json.success && Array.isArray(json.data)) {
+            return processEquipmentData(json.data);
+          }
+          throw new Error(json.error || "Unexpected response");
+        },
+        { force: force || Boolean(entry && !entry.isFresh) }
+      );
+      setEquipments(processed);
+      setIsEquipmentBackendOff(false);
+      return processed;
     } catch {
-      setIsEquipmentBackendOff(true);
-      setEquipments([]);
+      if (!entry) {
+        setIsEquipmentBackendOff(true);
+        setEquipments([]);
+      }
     } finally {
       setIsEquipmentLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchResources();
+    if (!getAdminCacheEntry("catalogResources")?.isFresh) {
+      fetchResources();
+    }
   }, [fetchResources]);
 
   useEffect(() => {
-    fetchEquipments();
+    if (!getAdminCacheEntry("catalogEquipments")?.isFresh) {
+      fetchEquipments();
+    }
   }, [fetchEquipments]);
 
   // ── Dynamic Filter Options for Resources ──
@@ -719,11 +727,32 @@ export default function EditCatalog() {
     yearSort !== "Newest" ||
     searchQuery.trim() !== "";
 
-  // ── Equipments Filter Logic ──
+  // ── Dynamic Equipment Categories ──
+  const availableEquipmentCategories = useMemo(() => {
+    const normalizeCat = (str) =>
+      String(str || "").trim().toLowerCase().replace(/\s+/g, "").replace(/cables/g, "cable");
+    const base = ["Audio/Visual", "Furniture", "Cables & Power"];
+    const seen = new Set(base.map(normalizeCat));
+    const extras = [];
+
+    equipments.forEach((item) => {
+      const cat = String(item?.category || "").trim();
+      if (!cat) return;
+      const norm = normalizeCat(cat);
+      if (!seen.has(norm)) {
+        seen.add(norm);
+        extras.push(cat);
+      }
+    });
+
+    return ["All Categories", ...base, ...extras.sort((a, b) => a.localeCompare(b))];
+  }, [equipments]);
+
+  // ── Equipments Filter & Sort Logic ──
   const filteredEquipments = useMemo(() => {
-    return equipments.filter((item) => {
+    const filtered = equipments.filter((item) => {
       // Category tag filter
-      if (selectedEquipmentCategory !== "All") {
+      if (selectedEquipmentCategory !== "All Categories" && selectedEquipmentCategory !== "All") {
         const itemCat = (item.category || "").trim().toLowerCase();
         const filterCat = selectedEquipmentCategory.trim().toLowerCase();
         const normalizeCat = (str) =>
@@ -757,14 +786,45 @@ export default function EditCatalog() {
 
       return true;
     });
-  }, [equipments, equipmentSearchQuery, selectedEquipmentCategory]);
+
+    return [...filtered].sort((a, b) => {
+      const nameA = (a.equipment_name || a.name || "").trim();
+      const nameB = (b.equipment_name || b.name || "").trim();
+
+      if (equipmentSortType === "stock") {
+        const stockA = Number(a.totalQuantity ?? 0);
+        const stockB = Number(b.totalQuantity ?? 0);
+        const diff = equipmentStockSort === "Stock: Lowest" ? stockA - stockB : stockB - stockA;
+        if (diff !== 0) return diff;
+      }
+
+      const alphaDiff = nameA.localeCompare(nameB, undefined, { sensitivity: "base" });
+      return equipmentSortType === "name" && equipmentNameSort === "Z to A"
+        ? -alphaDiff
+        : alphaDiff;
+    });
+  }, [
+    equipments,
+    equipmentSearchQuery,
+    selectedEquipmentCategory,
+    equipmentSortType,
+    equipmentNameSort,
+    equipmentStockSort,
+  ]);
 
   const isEquipmentFilterModified =
-    equipmentSearchQuery.trim() !== "" || selectedEquipmentCategory !== "All";
+    equipmentSearchQuery.trim() !== "" ||
+    selectedEquipmentCategory !== "All Categories" ||
+    equipmentSortType !== "name" ||
+    equipmentNameSort !== "A to Z" ||
+    equipmentStockSort !== "Stock: Highest";
 
   const handleResetEquipmentFilters = () => {
     setEquipmentSearchQuery("");
-    setSelectedEquipmentCategory("All");
+    setSelectedEquipmentCategory("All Categories");
+    setEquipmentNameSort("A to Z");
+    setEquipmentStockSort("Stock: Highest");
+    setEquipmentSortType("name");
   };
 
   // ── Modals & Action Handlers (Database Mutations with live refresh) ──
@@ -814,6 +874,7 @@ export default function EditCatalog() {
       throw new Error(json.error || "Failed to add learning resource.");
     }
 
+    invalidateAdminCache("catalogResources");
     await fetchResources(true);
     notifySuccess(`Resource "${json.data?.title || formData.title}" added successfully.`);
   };
@@ -844,6 +905,7 @@ export default function EditCatalog() {
       throw new Error(json.error || "Failed to update learning resource.");
     }
 
+    invalidateAdminCache("catalogResources");
     await fetchResources(true);
     notifySuccess(`Resource "${json.data?.title || formData.title}" updated successfully.`);
   };
@@ -871,6 +933,7 @@ export default function EditCatalog() {
       throw new Error(json.error || "Failed to delete learning resource.");
     }
 
+    invalidateAdminCache("catalogResources");
     await fetchResources(true);
     notifySuccess("Learning resource removed successfully.");
   };
@@ -903,6 +966,7 @@ export default function EditCatalog() {
         throw new Error(json.error || "Failed to update resource availability.");
       }
 
+      invalidateAdminCache("catalogResources");
       await fetchResources(true);
       notifySuccess(`Resource marked as ${newStatus ? "Available" : "Unavailable"}.`);
     } catch (err) {
@@ -936,6 +1000,7 @@ export default function EditCatalog() {
       throw new Error(json.error || "Failed to add equipment.");
     }
 
+    invalidateAdminCache("catalogEquipments");
     await fetchEquipments(true);
     notifySuccess(`Equipment "${formData.name}" added successfully.`);
   };
@@ -965,6 +1030,7 @@ export default function EditCatalog() {
       throw new Error(json.error || "Failed to update equipment.");
     }
 
+    invalidateAdminCache("catalogEquipments");
     await fetchEquipments(true);
     notifySuccess(`Equipment "${formData.name}" updated successfully.`);
   };
@@ -996,6 +1062,7 @@ export default function EditCatalog() {
       throw new Error(json.error || "Failed to delete equipment.");
     }
 
+    invalidateAdminCache("catalogEquipments");
     await fetchEquipments(true);
     notifySuccess(`Equipment "${equipmentName}" removed successfully.`);
   };
@@ -1024,6 +1091,7 @@ export default function EditCatalog() {
       throw new Error(json.error || "Failed to remove equipment model.");
     }
 
+    invalidateAdminCache("catalogEquipments");
     await fetchEquipments(true);
     notifySuccess("Equipment model removed successfully.");
   };
@@ -1108,39 +1176,105 @@ export default function EditCatalog() {
               EQUIPMENTS TAB VIEW (4x4 Pod Grid)
           ══════════════════════════════════════════ */
           <>
-            {/* 1. Search & Quick Category Filter Bar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-              <div className="flex flex-wrap items-center gap-2">
-                {["All", "Audio / Visual", "Furniture", "Cable & Power"].map(
-                  (cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setSelectedEquipmentCategory(cat)}
-                      className={
-                        selectedEquipmentCategory === cat
-                          ? "bg-[#550000] text-white px-3.5 py-1.5 rounded-full text-xs font-semibold shadow-xs transition-all cursor-pointer"
-                          : "bg-white text-[#666666] hover:text-[#222222] border border-[#d3d3d3] hover:border-[#a12f2f] px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer"
-                      }
-                    >
-                      {cat}
-                    </button>
-                  )
-                )}
+            {/* 1. Equipments Filter, Divided Sort & Right-Aligned Reset + Search Bar */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white rounded-2xl border border-[#d3d3d3] p-3.5 sm:p-4 shadow-sm mb-4">
+              {/* Left Side: Category -> Divided Sort by */}
+              <div className="flex flex-wrap items-center gap-3">
+                {/* Category Filter */}
+                <div className="flex items-center gap-1.5 text-xs text-[#666666]">
+                  <label htmlFor="equipment-category-filter" className="font-medium whitespace-nowrap">
+                    Category:
+                  </label>
+                  <select
+                    id="equipment-category-filter"
+                    value={selectedEquipmentCategory}
+                    onChange={(e) => setSelectedEquipmentCategory(e.target.value)}
+                    className={`border rounded-full px-3 py-1.5 text-xs bg-white focus:outline-none focus:border-[#550000] cursor-pointer transition-colors ${
+                      selectedEquipmentCategory !== "All Categories"
+                        ? "border-[#550000] text-[#550000] font-semibold"
+                        : "border-[#d3d3d3] text-[#222222]"
+                    }`}
+                  >
+                    {availableEquipmentCategories.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Divided Sort by Group */}
+                <div className="flex items-center gap-2 text-xs text-[#666666]">
+                  <span className="font-medium whitespace-nowrap">Sort by:</span>
+
+                  <select
+                    id="equipment-name-sort"
+                    aria-label="Sort equipment by name"
+                    value={equipmentNameSort}
+                    onChange={(e) => {
+                      setEquipmentNameSort(e.target.value);
+                      setEquipmentSortType("name");
+                    }}
+                    className={`border rounded-full px-3 py-1.5 text-xs bg-white cursor-pointer focus:outline-none transition-colors ${
+                      equipmentSortType === "name"
+                        ? "border-[#550000] text-[#550000] font-semibold"
+                        : "border-[#d3d3d3] text-[#222222]"
+                    }`}
+                  >
+                    <option value="A to Z">A to Z</option>
+                    <option value="Z to A">Z to A</option>
+                  </select>
+
+                  <span className="text-[#d3d3d3] font-light select-none">|</span>
+
+                  <select
+                    id="equipment-stock-sort"
+                    aria-label="Sort equipment by stock"
+                    value={equipmentStockSort}
+                    onChange={(e) => {
+                      setEquipmentStockSort(e.target.value);
+                      setEquipmentSortType("stock");
+                    }}
+                    className={`border rounded-full px-3 py-1.5 text-xs bg-white cursor-pointer focus:outline-none transition-colors ${
+                      equipmentSortType === "stock"
+                        ? "border-[#550000] text-[#550000] font-semibold"
+                        : "border-[#d3d3d3] text-[#222222]"
+                    }`}
+                  >
+                    <option value="Stock: Highest">Stock: Highest</option>
+                    <option value="Stock: Lowest">Stock: Lowest</option>
+                  </select>
+                </div>
               </div>
 
-              {/* Search Bar & Clear Filter Button Group */}
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <div className="relative w-full sm:w-80">
+              {/* Right Side: Reset Filter directly BEFORE Search Bar */}
+              <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
+                <button
+                  type="button"
+                  onClick={handleResetEquipmentFilters}
+                  disabled={!isEquipmentFilterModified}
+                  className={`px-3.5 py-1.5 rounded-full border text-xs font-semibold transition-all whitespace-nowrap ${
+                    isEquipmentFilterModified
+                      ? "bg-white border-[#550000] text-[#550000] hover:bg-[#550000] hover:text-white cursor-pointer shadow-2xs"
+                      : "bg-[#f7f3f3] border-[#d3d3d3] text-[#999999] cursor-not-allowed opacity-70"
+                  }`}
+                  title="Reset all filters and search"
+                >
+                  Reset Filter
+                </button>
+
+                <div className="relative flex-1 sm:w-72 lg:w-64 xl:w-80">
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
                     <IconSearch />
                   </div>
                   <input
+                    id="equipment-search-input"
                     type="text"
                     value={equipmentSearchQuery}
                     onChange={(e) => setEquipmentSearchQuery(e.target.value)}
                     placeholder="Search equipment by name, model, or description..."
-                    className="w-full border border-[#d3d3d3] rounded-full pl-9 pr-4 py-2 text-xs bg-white text-[#222222] placeholder-gray-400 focus:ring-1 focus:ring-[#550000] focus:border-[#550000] focus:outline-none transition-all shadow-2xs"
+                    aria-label="Search equipment catalog"
+                    className="w-full border border-[#d3d3d3] rounded-full pl-9 pr-8 py-1.5 text-xs bg-white text-[#222222] placeholder-gray-400 focus:ring-1 focus:ring-[#550000] focus:border-[#550000] focus:outline-none transition-all shadow-2xs"
                   />
                   {equipmentSearchQuery && (
                     <button
@@ -1153,17 +1287,6 @@ export default function EditCatalog() {
                     </button>
                   )}
                 </div>
-
-                {isEquipmentFilterModified && (
-                  <button
-                    type="button"
-                    onClick={handleResetEquipmentFilters}
-                    className="flex items-center gap-1.5 px-4 py-2 bg-white border border-[#d3d3d3] hover:border-[#550000] text-[#550000] hover:bg-[#550000]/5 rounded-full text-xs font-semibold transition-all cursor-pointer shadow-xs whitespace-nowrap animate-fade-in"
-                    title="Clear search and filters"
-                  >
-                    <span>Clear Filter</span>
-                  </button>
-                )}
               </div>
             </div>
 
@@ -1176,7 +1299,7 @@ export default function EditCatalog() {
                     {filteredEquipments.length}
                   </strong>{" "}
                   of {equipments.length} equipment items
-                  {selectedEquipmentCategory !== "All" && (
+                  {selectedEquipmentCategory !== "All Categories" && (
                     <span className="ml-1 text-[#550000] font-semibold">
                       ({selectedEquipmentCategory})
                     </span>
@@ -1188,7 +1311,7 @@ export default function EditCatalog() {
                     onClick={handleResetEquipmentFilters}
                     className="font-semibold text-[#550000] hover:text-[#a12f2f] underline cursor-pointer"
                   >
-                    Reset filters
+                    Reset all filters
                   </button>
                 )}
               </div>

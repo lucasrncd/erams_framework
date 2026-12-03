@@ -1,6 +1,7 @@
 import AdminPaginationFooter from './AdminPaginationFooter';
 import AdminStatusBadge from './AdminStatusBadge';
 import { formatRequestDate } from '../../services/requestDate';
+import { isAdminItemRead } from '../../utils/adminReadState';
 import {
   formatTicketId,
   getRequestItemSummary,
@@ -30,14 +31,14 @@ function IconEmpty() {
 function FormattedDateTimeCell({ value }) {
   const formatted = formatRequestDate(value);
   if (!formatted) {
-    return <span className="text-xs text-[#888888]">—</span>;
+    return <span className="text-sm text-[#888888]">—</span>;
   }
   return (
-    <div className="leading-tight whitespace-nowrap">
-      <span className="font-semibold text-[#222222] block text-xs">
+    <div className="leading-snug whitespace-nowrap">
+      <span className="text-sm font-semibold text-[#222222] block">
         {formatted.date}
       </span>
-      <span className="text-xs text-[#550000] font-medium block mt-0.5">
+      <span className="text-xs sm:text-sm font-medium text-[#550000] block mt-0.5">
         {formatted.time}
       </span>
     </div>
@@ -56,6 +57,8 @@ export default function AdminRequestTable({
   connectedToTabs = false,
   onRowClick,
   renderActions,
+  readIds = null,
+  readScope = 'request',
   emptyTitle = 'No requests found',
   emptyDescription = 'There are currently no requests matching your selected filters.',
   hasActiveFilters = false,
@@ -81,10 +84,10 @@ export default function AdminRequestTable({
               <th scope="col" className="py-3.5 px-4 text-left font-bold w-28 whitespace-nowrap">
                 ID
               </th>
-              <th scope="col" className="py-3.5 px-4 text-left font-bold min-w-[190px]">
+              <th scope="col" className="py-3.5 pl-4 pr-2 text-left font-bold min-w-[175px]">
                 REQUESTOR NAME
               </th>
-              <th scope="col" className="py-3.5 px-4 text-left font-bold min-w-[240px]">
+              <th scope="col" className="py-3.5 pl-2 pr-4 text-left font-bold min-w-[240px]">
                 ITEM NAME
               </th>
               <th scope="col" className="py-3.5 px-4 text-left font-bold w-36 whitespace-nowrap">
@@ -109,12 +112,17 @@ export default function AdminRequestTable({
                 const shortName = getRequestorShortName(row);
                 const subline = getRequestorSubline(row);
                 const itemSummary = getRequestItemSummary(row, requestType);
+                const isRead = isAdminItemRead(readScope, row.id, readIds);
 
                 return (
                   <tr
                     key={row.id}
                     onClick={() => onRowClick?.(row)}
-                    className="bg-white hover:bg-[#faf8f8] transition-colors cursor-pointer"
+                    className={`transition-colors cursor-pointer ${
+                      isRead
+                        ? 'bg-[#f0eeee] hover:bg-[#e7e4e4] text-[#444444]'
+                        : 'bg-white hover:bg-[#faf8f8]'
+                    }`}
                     title="Click to view full request details"
                   >
                     <td className="py-4 px-4 align-middle whitespace-nowrap">
@@ -123,8 +131,8 @@ export default function AdminRequestTable({
                       </span>
                     </td>
 
-                    <td className="py-4 px-4 align-middle">
-                      <div className="text-sm font-bold text-[#222222] leading-snug">
+                    <td className="py-4 pl-4 pr-2 align-middle">
+                      <div className={`text-sm font-bold leading-snug ${isRead ? 'text-[#444444]' : 'text-[#222222]'}`}>
                         {shortName}
                       </div>
                       {subline && (
@@ -134,9 +142,9 @@ export default function AdminRequestTable({
                       )}
                     </td>
 
-                    <td className="py-4 px-4 align-middle max-w-[320px]">
+                    <td className="py-4 pl-2 pr-4 align-middle max-w-[320px]">
                       <div
-                        className="text-sm font-semibold text-[#222222] leading-snug line-clamp-2"
+                        className={`text-sm font-semibold leading-snug line-clamp-2 ${isRead ? 'text-[#444444]' : 'text-[#222222]'}`}
                         title={itemSummary.primary}
                       >
                         {itemSummary.primary}

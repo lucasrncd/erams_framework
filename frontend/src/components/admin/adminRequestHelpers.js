@@ -174,26 +174,36 @@ export const DEFAULT_RESOURCE_REQUEST_FILTERS = {
   course: 'All Courses',
   year: 'All Years',
   category: 'All Categories',
-  sortBy: 'Newest First',
+  dateSort: 'Newest',
+  alphaSort: 'A to Z',
+  activeSortType: 'date',
+  startDateSort: 'None',
 };
 
 export const DEFAULT_EQUIPMENT_REQUEST_FILTERS = {
   category: 'All Categories',
-  sortBy: 'Newest First',
+  dateSort: 'Newest',
+  alphaSort: 'Requestor: A to Z',
+  activeSortType: 'date',
+  startDateSort: 'None',
 };
 
-export const RESOURCE_SORT_OPTIONS = [
-  'Newest First',
-  'Oldest First',
-  'Title: A to Z',
-  'Title: Z to A',
-];
+export const RESOURCE_DATE_SORT_OPTIONS = ['Newest', 'Oldest'];
+export const RESOURCE_ALPHA_SORT_OPTIONS = ['A to Z', 'Z to A'];
 
-export const EQUIPMENT_SORT_OPTIONS = [
-  'Newest First',
-  'Oldest First',
-  'Requestor: A to Z',
-  'Start Date: Soonest',
+export const EQUIPMENT_DATE_SORT_OPTIONS = ['Newest', 'Oldest'];
+export const EQUIPMENT_ALPHA_SORT_OPTIONS = ['Requestor: A to Z', 'Requestor: Z to A'];
+
+export const START_DATE_SORT_OPTIONS = ['None', 'Soonest', 'Latest'];
+
+export const REJECTION_REASON_OPTIONS = [
+  'Item unavailable / out of stock for the requested schedule',
+  'Schedule conflict with another approved reservation',
+  'Incomplete or invalid request details',
+  'Missing or unverified professor endorsement',
+  'Item currently under maintenance / damaged',
+  'Request exceeds borrowing policy or duration limit',
+  'Others',
 ];
 
 const COURSE_ALIASES = {
@@ -392,31 +402,38 @@ export function filterAndSortRequests(rows = [], requestType = 'resource', filte
     return true;
   });
 
-  const sortBy = filters.sortBy || 'Newest First';
+  const startDateSort = filters.startDateSort || 'None';
+  const activeSortType = filters.activeSortType || 'date';
+  const dateSort = filters.dateSort || 'Newest';
+  const alphaSort = filters.alphaSort || (isEquipment ? 'Requestor: A to Z' : 'A to Z');
+
   return [...filtered].sort((a, b) => {
-    if (sortBy === 'Oldest First') {
+    if (startDateSort === 'Soonest' || startDateSort === 'Latest') {
+      const fallback = startDateSort === 'Soonest' ? Number.MAX_SAFE_INTEGER : Number.MIN_SAFE_INTEGER;
+      const startA = getTimestamp(a.startOfUse || a.timeOfUse, fallback);
+      const startB = getTimestamp(b.startOfUse || b.timeOfUse, fallback);
+      if (startA !== startB) {
+        return startDateSort === 'Soonest' ? startA - startB : startB - startA;
+      }
+    }
+
+    if (activeSortType === 'alpha') {
+      if (!isEquipment) {
+        const titleA = getRequestItemSummary(a, 'resource').primary;
+        const titleB = getRequestItemSummary(b, 'resource').primary;
+        const diff = titleA.localeCompare(titleB, undefined, { sensitivity: 'base' });
+        if (diff !== 0) return alphaSort === 'Z to A' ? -diff : diff;
+      } else {
+        const nameA = getRequestorFullName(a);
+        const nameB = getRequestorFullName(b);
+        const diff = nameA.localeCompare(nameB, undefined, { sensitivity: 'base' });
+        if (diff !== 0) return alphaSort === 'Requestor: Z to A' ? -diff : diff;
+      }
+    }
+
+    if (activeSortType === 'date' && dateSort === 'Oldest') {
       const diff = getTimestamp(a.createdAt) - getTimestamp(b.createdAt);
       return diff !== 0 ? diff : Number(a.reqform_id || a.id || 0) - Number(b.reqform_id || b.id || 0);
-    }
-
-    if (!isEquipment && (sortBy === 'Title: A to Z' || sortBy === 'Title: Z to A')) {
-      const titleA = getRequestItemSummary(a, 'resource').primary;
-      const titleB = getRequestItemSummary(b, 'resource').primary;
-      const diff = titleA.localeCompare(titleB, undefined, { sensitivity: 'base' });
-      if (diff !== 0) return sortBy === 'Title: Z to A' ? -diff : diff;
-    }
-
-    if (isEquipment && sortBy === 'Requestor: A to Z') {
-      const nameA = getRequestorShortName(a);
-      const nameB = getRequestorShortName(b);
-      const diff = nameA.localeCompare(nameB, undefined, { sensitivity: 'base' });
-      if (diff !== 0) return diff;
-    }
-
-    if (isEquipment && sortBy === 'Start Date: Soonest') {
-      const startA = getTimestamp(a.startOfUse || a.timeOfUse, Number.MAX_SAFE_INTEGER);
-      const startB = getTimestamp(b.startOfUse || b.timeOfUse, Number.MAX_SAFE_INTEGER);
-      if (startA !== startB) return startA - startB;
     }
 
     const newestDiff = getTimestamp(b.createdAt) - getTimestamp(a.createdAt);
@@ -433,17 +450,20 @@ export function getDefaultRequestFilters(requestType = 'resource') {
 export function hasModifiedRequestFilters(requestType = 'resource', filters = {}, searchQuery = '') {
   const defaults = getDefaultRequestFilters(requestType);
   if (String(searchQuery || '').trim() !== '') return true;
+  const sortModified =
+    (filters.dateSort || defaults.dateSort) !== defaults.dateSort ||
+    (filters.alphaSort || defaults.alphaSort) !== defaults.alphaSort ||
+    (filters.activeSortType || defaults.activeSortType) !== defaults.activeSortType ||
+    (filters.startDateSort || defaults.startDateSort) !== defaults.startDateSort;
+
   if (requestType === 'equipment') {
-    return (
-      (filters.category || defaults.category) !== defaults.category ||
-      (filters.sortBy || defaults.sortBy) !== defaults.sortBy
-    );
+    return (filters.category || defaults.category) !== defaults.category || sortModified;
   }
   return (
     (filters.course || defaults.course) !== defaults.course ||
     (filters.year || defaults.year) !== defaults.year ||
     (filters.category || defaults.category) !== defaults.category ||
-    (filters.sortBy || defaults.sortBy) !== defaults.sortBy
+    sortModified
   );
 }
 
@@ -452,11 +472,45 @@ export function buildRequestFilterControls({
   rows = [],
   filters = {},
   onFilterChange,
+  onPatchFilters,
   idPrefix = 'requests',
+  includeStartDate = true,
 }) {
+  const patchFilters = (patch) => {
+    if (onPatchFilters) {
+      onPatchFilters(patch);
+    } else if (onFilterChange) {
+      Object.entries(patch).forEach(([key, val]) => onFilterChange(key, val));
+    }
+  };
+
+  const startDateSort = filters.startDateSort || 'None';
+  const activeSortType = filters.activeSortType || 'date';
+  const isStartDateActive = startDateSort !== 'None';
+
+  const startDateControl = includeStartDate
+    ? [
+        {
+          id: `${idPrefix}-start-date-sort`,
+          label: 'Start Date',
+          value: startDateSort,
+          options: START_DATE_SORT_OPTIONS,
+          isActive: isStartDateActive,
+          onChange: (value) =>
+            patchFilters({
+              startDateSort: value,
+              activeSortType: value === 'None' ? 'date' : 'startDate',
+            }),
+        },
+      ]
+    : [];
+
   if (requestType === 'equipment') {
     const categories = buildEquipmentCategoryOptions(rows);
     const activeCategory = filters.category || 'All Categories';
+    const dateSort = filters.dateSort || 'Newest';
+    const alphaSort = filters.alphaSort || 'Requestor: A to Z';
+
     return {
       filters: [
         {
@@ -465,11 +519,38 @@ export function buildRequestFilterControls({
           value: activeCategory,
           options: categories,
           isActive: activeCategory !== 'All Categories',
-          onChange: (value) => onFilterChange('category', value),
+          onChange: (value) => patchFilters({ category: value }),
         },
       ],
-      sortOptions: EQUIPMENT_SORT_OPTIONS,
-      sortValue: filters.sortBy || 'Newest First',
+      dividedSort: {
+        primary: {
+          id: `${idPrefix}-date-sort`,
+          ariaLabel: 'Sort equipment requests by date',
+          value: dateSort,
+          options: EQUIPMENT_DATE_SORT_OPTIONS,
+          isActive: !isStartDateActive && activeSortType === 'date',
+          onChange: (value) =>
+            patchFilters({
+              dateSort: value,
+              activeSortType: 'date',
+              startDateSort: 'None',
+            }),
+        },
+        secondary: {
+          id: `${idPrefix}-alpha-sort`,
+          ariaLabel: 'Sort equipment requests by requestor name',
+          value: alphaSort,
+          options: EQUIPMENT_ALPHA_SORT_OPTIONS,
+          isActive: !isStartDateActive && activeSortType === 'alpha',
+          onChange: (value) =>
+            patchFilters({
+              alphaSort: value,
+              activeSortType: 'alpha',
+              startDateSort: 'None',
+            }),
+        },
+      },
+      afterSortFilters: startDateControl,
     };
   }
 
@@ -477,6 +558,8 @@ export function buildRequestFilterControls({
   const activeCourse = filters.course || 'All Courses';
   const activeYear = filters.year || 'All Years';
   const activeCategory = filters.category || 'All Categories';
+  const dateSort = filters.dateSort || 'Newest';
+  const alphaSort = filters.alphaSort || 'A to Z';
 
   return {
     filters: [
@@ -486,7 +569,7 @@ export function buildRequestFilterControls({
         value: activeCourse,
         options: courses,
         isActive: activeCourse !== 'All Courses',
-        onChange: (value) => onFilterChange('course', value),
+        onChange: (value) => patchFilters({ course: value }),
       },
       {
         id: `${idPrefix}-year-filter`,
@@ -494,7 +577,7 @@ export function buildRequestFilterControls({
         value: activeYear,
         options: years,
         isActive: activeYear !== 'All Years',
-        onChange: (value) => onFilterChange('year', value),
+        onChange: (value) => patchFilters({ year: value }),
       },
       {
         id: `${idPrefix}-category-filter`,
@@ -503,10 +586,37 @@ export function buildRequestFilterControls({
         options: categories,
         maxWidthClass: 'w-44 max-w-[45vw] truncate',
         isActive: activeCategory !== 'All Categories',
-        onChange: (value) => onFilterChange('category', value),
+        onChange: (value) => patchFilters({ category: value }),
       },
     ],
-    sortOptions: RESOURCE_SORT_OPTIONS,
-    sortValue: filters.sortBy || 'Newest First',
+    dividedSort: {
+      primary: {
+        id: `${idPrefix}-date-sort`,
+        ariaLabel: 'Sort resource requests by date',
+        value: dateSort,
+        options: RESOURCE_DATE_SORT_OPTIONS,
+        isActive: !isStartDateActive && activeSortType === 'date',
+        onChange: (value) =>
+          patchFilters({
+            dateSort: value,
+            activeSortType: 'date',
+            startDateSort: 'None',
+          }),
+      },
+      secondary: {
+        id: `${idPrefix}-alpha-sort`,
+        ariaLabel: 'Sort resource requests by title',
+        value: alphaSort,
+        options: RESOURCE_ALPHA_SORT_OPTIONS,
+        isActive: !isStartDateActive && activeSortType === 'alpha',
+        onChange: (value) =>
+          patchFilters({
+            alphaSort: value,
+            activeSortType: 'alpha',
+            startDateSort: 'None',
+          }),
+      },
+    },
+    afterSortFilters: startDateControl,
   };
 }
