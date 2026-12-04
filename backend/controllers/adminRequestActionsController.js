@@ -3,10 +3,55 @@ import { supabaseAdmin } from '../config/supabase.js';
 import { toDbStatus, toUiStatus } from '../utils/statusMap.js';
 import { isAllowedRequestTransition } from '../utils/requestTransitions.js';
 import { canArchiveStatus } from '../utils/archivePolicy.js';
+import { sendRequestStatusEmail } from '../services/emailService.js';
 
 const parseRequestId = (value) => {
   const id = Number(value);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
+};
+
+const sendStatusUpdateEmail = async (requestId, status) => {
+  const { data: request, error } = await supabaseAdmin
+    .from('request_form_tbl')
+    .select(`
+      reqform_id,
+      type,
+      purpose,
+      start_of_use,
+      end_of_use,
+      profiles!request_form_tbl_user_id_fkey(first_name, last_name, email, school_email),
+      equipment_request_tbl(quantity_requested, equipment_list_tbl(equipment_name, model_name, model_code)),
+      resource_request_tbl(resource_list_tbl(title, resource_code))
+    `)
+    .eq('reqform_id', requestId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!request) return { success: false, error: 'Request not found for email notification.' };
+
+  const profile = request.profiles || {};
+  const items = request.type === 'equipment'
+    ? (request.equipment_request_tbl || []).map((link) => {
+      const equipment = link.equipment_list_tbl || {};
+      const model = [equipment.model_name, equipment.model_code].filter(Boolean).join(' · ');
+      return `${equipment.equipment_name || 'Equipment'}${model ? ` (${model})` : ''} (x${link.quantity_requested || 1})`;
+    })
+    : (request.resource_request_tbl || []).map((link) => {
+      const resource = link.resource_list_tbl || {};
+      return `${resource.title || 'Learning resource'}${resource.resource_code ? ` (${resource.resource_code})` : ''}`;
+    });
+
+  return sendRequestStatusEmail({
+    toEmail: profile.email || profile.school_email,
+    status,
+    recipientName: [profile.first_name, profile.last_name].filter(Boolean).join(' ') || 'Borrower',
+    ticketId: request.reqform_id,
+    requestType: request.type,
+    purpose: request.purpose,
+    startOfUse: request.start_of_use,
+    endOfUse: request.end_of_use,
+    itemsSummary: items.filter(Boolean).join(', '),
+  });
 };
 
 const updateArchiveState = async (req, res, archive) => {
@@ -103,7 +148,23 @@ export const updateAdminRequestProgress = async (req, res) => {
     const { data, error } = await requestQuery.select('reqform_id').maybeSingle();
     if (error) throw error;
     if (!data) return res.status(expectedStatus ? 409 : 404).json({ success: false, error: expectedStatus ? 'Request status changed. Refresh before saving this decision.' : 'Active request not found.' });
-    return res.status(200).json({ success: true, message: `Request #${requestId} → '${toUiStatus(status)}'.` });
+    let emailSent = null;
+    const emailStatuses = ['ready_to_claim', 'borrowed', 'returned', 'rejected', 'cancelled'];
+    if (emailStatuses.includes(status)) {
+      try {
+        const emailResult = await sendStatusUpdateEmail(requestId, status);
+        emailSent = Boolean(emailResult?.success);
+      } catch (emailError) {
+        logError('adminRequestActionsController.email_failed', emailError);
+        emailSent = false;
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Request #${requestId} → '${toUiStatus(status)}'.`,
+      ...(emailStatuses.includes(status) ? { emailSent } : {}),
+    });
   } catch (error) {
     logError('adminRequestActionsController.failed', error);
     return res.status(500).json({ success: false, error: 'Failed to update request progress.' });
