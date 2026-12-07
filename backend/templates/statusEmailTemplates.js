@@ -75,8 +75,7 @@ function renderRichStatusEmail({
 
 /**
  * Registry of status templates.
- * Currently active: 'pending'
- * Extensible entries: 'ready_to_claim', 'borrowed', 'returned', 'rejected', 'cancelled'
+ * Templates cover every lifecycle status; dispatch triggers are controlled separately.
  */
 export const STATUS_EMAIL_TEMPLATES = {
   pending: {
@@ -334,6 +333,24 @@ This is an automated system notification. Please do not reply directly.`;
     badgeBorder: '#c7d2fe',
     subject: (ticketId) => `[ERAMS] Request #${ticketId} — Items Released (Borrowed)`,
     render: (params) => renderRichStatusEmail({ ...params, statusLabel: 'Borrowed', badgeBg: '#e0e7ff', badgeColor: '#3730a3', badgeBorder: '#c7d2fe', subject: `[ERAMS] Request #${params.ticketId} — Items Released (Borrowed)`, message: `Your requested items for ticket #${params.ticketId} have been released and are now marked as Borrowed. Please return them on or before your scheduled end of use.`, reminder: 'Keep the equipment or resource safe and return it by the scheduled end time.' }),
+  },
+
+  return_pending: {
+    statusLabel: 'Return Pending',
+    badgeBg: '#fef3c7',
+    badgeColor: '#92400e',
+    badgeBorder: '#fcd34d',
+    subject: (ticketId) => `[ERAMS] Request #${ticketId} — Return Submitted`,
+    render: (params) => renderRichStatusEmail({
+      ...params,
+      statusLabel: 'Return Pending',
+      badgeBg: '#fef3c7',
+      badgeColor: '#92400e',
+      badgeBorder: '#fcd34d',
+      subject: `[ERAMS] Request #${params.ticketId} — Return Submitted`,
+      message: `Your return request for ticket #${params.ticketId} has been submitted and is waiting for administrator confirmation. Your return time has been recorded by ERAMS.`,
+      reminder: 'Keep the item safe until an administrator confirms the return. You can track the request under My Requests.',
+    }),
   },
 
   returned: {
