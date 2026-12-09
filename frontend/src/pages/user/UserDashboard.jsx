@@ -1,8 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import Navbar   from "../../components/Navbar";
 import StatCard from "../../components/StatCard";
 import { getStoredUser, fetchLatestUserProfile } from "../../utils/authSession";
+import { supabase } from "../../config/supabaseClient";
 import "../../css/UserDashboard.css";
 
 /**
@@ -14,7 +15,7 @@ import "../../css/UserDashboard.css";
  * Sections:
  *   A. Navbar          — via <Navbar /> component
  *   B. Welcome Banner  — greeting + subtitle + "+ New Request" CTA
- *   C. Availability    — Resources / Equipments segmented toggle
+ *   C. Last Requested  — most recent request (ID, item, schedule, status)
  *   D. Statistics      — 4-column KPI grid w/ time-filter dropdown
  *   E. Quick Actions   — 4-card action grid
  */
@@ -84,52 +85,188 @@ function IconUser() {
   );
 }
 
-function IconBook() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-    </svg>
-  );
-}
-
-function IconTool() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-    </svg>
-  );
-}
-
 /* ══════════════════════════════════════════════════════════════
-   STATIC DATA
+   LIVE REQUEST HELPERS
    ══════════════════════════════════════════════════════════════ */
 
-const STATS = [
-  { id: "total",   label: "Total Request",  sub: "All time",          value: 10 },
-  { id: "pending", label: "Pending",        sub: "Awaiting approval", value: 5  },
-  { id: "ready",   label: "Ready to Claim", sub: "Preparing",         value: 3  },
-  { id: "done",    label: "Completed",      sub: "Returned Items",    value: 10 },
+function formatRequestId(id) {
+  if (id === null || id === undefined) return "—";
+  if (typeof id === "number") return `REQ-${String(id).padStart(4, "0")}`;
+  const value = String(id);
+  return value.startsWith("REQ-") ? value : `REQ-${value}`;
+}
+
+function formatSchedulePart(isoString) {
+  if (!isoString) return { date: "—", time: "—" };
+  const d = new Date(isoString);
+  if (Number.isNaN(d.getTime())) return { date: "—", time: "—" };
+  return {
+    date: d.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }),
+    time: d.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    }),
+  };
+}
+
+function formatStatusLabel(status) {
+  const raw = (status || "").toLowerCase().trim();
+  if (!raw) return "Pending";
+  if (raw === "ready_to_claim" || raw === "ready to claim") return "Ready to Claim";
+  if (
+    raw === "return_pending" ||
+    raw === "return pending" ||
+    raw === "request pending"
+  ) {
+    return "Request Pending";
+  }
+  return raw.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/* Normalizes live /api/requests/user/:userId rows into the dashboard shape */
+function normalizeDashboardRequests(rows) {
+  if (!Array.isArray(rows)) return [];
+
+  return rows.map((row) => {
+    const isEquipment = (row.type || "").toLowerCase() === "equipment";
+    const start = formatSchedulePart(row.start_of_use);
+    const end = formatSchedulePart(row.end_of_use);
+
+    let itemTitle;
+    let itemMeta;
+
+    if (isEquipment) {
+      const eqRequests = Array.isArray(row.equipment_request_tbl)
+        ? row.equipment_request_tbl
+        : [];
+      const primary = eqRequests[0]?.equipment_list_tbl || {};
+      const extraCount = Math.max(eqRequests.length - 1, 0);
+
+      const equipmentName = primary.equipment_name || "Equipment";
+      const specification = primary.specification
+        ? ` (${primary.specification})`
+        : "";
+      itemTitle =
+        extraCount > 0
+          ? `${equipmentName}${specification} +${extraCount} more`
+          : `${equipmentName}${specification}`;
+      itemMeta =
+        [primary.model_name, primary.model_code].filter(Boolean).join(" - ") ||
+        "—";
+    } else {
+      const resRequest =
+        Array.isArray(row.resource_request_tbl) && row.resource_request_tbl.length > 0
+          ? row.resource_request_tbl[0]
+          : null;
+      const resDetails = resRequest?.resource_list_tbl || {};
+      itemTitle = resDetails.title || "Learning Resource";
+      itemMeta =
+        resDetails.authors ||
+        resDetails.author ||
+        resDetails.resource_code ||
+        "—";
+    }
+
+    return {
+      raw_id: row.reqform_id,
+      req_id: formatRequestId(row.reqform_id),
+      type: isEquipment ? "Equipment" : "Resource",
+      itemTitle,
+      itemMeta,
+      startDate: start.date,
+      startTime: start.time,
+      endDate: end.date,
+      endTime: end.time,
+      status: formatStatusLabel(row.status),
+      rawStatus: (row.status || "").toLowerCase().trim(),
+      created_at: row.created_at,
+    };
+  });
+}
+
+/* Local-time timeframe check for the Statistics dropdown */
+function isInTimeframe(createdAt, filter) {
+  if (!createdAt) return false;
+  const created = new Date(createdAt);
+  if (Number.isNaN(created.getTime())) return false;
+
+  const now = new Date();
+
+  if (filter === "day") {
+    return (
+      created.getFullYear() === now.getFullYear() &&
+      created.getMonth() === now.getMonth() &&
+      created.getDate() === now.getDate()
+    );
+  }
+
+  if (filter === "week") {
+    // Current local calendar week, Monday → Sunday
+    const start = new Date(now);
+    const offset = (now.getDay() + 6) % 7;
+    start.setDate(now.getDate() - offset);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 7);
+    return created >= start && created < end;
+  }
+
+  if (filter === "month") {
+    return (
+      created.getFullYear() === now.getFullYear() &&
+      created.getMonth() === now.getMonth()
+    );
+  }
+
+  return true;
+}
+
+function DashboardStatusBadge({ status }) {
+  const norm = (status || "").toLowerCase().trim();
+
+  let classes = "bg-amber-50 text-amber-700 border-amber-200";
+  let dot = "bg-amber-500";
+
+  if (norm === "ready to claim" || norm === "approved") {
+    classes = "bg-emerald-50 text-emerald-700 border-emerald-200";
+    dot = "bg-emerald-500";
+  } else if (norm === "borrowed" || norm === "claimed") {
+    classes = "bg-blue-50 text-blue-700 border-blue-200";
+    dot = "bg-blue-500";
+  } else if (norm === "returned" || norm === "completed") {
+    classes = "bg-gray-100 text-gray-700 border-gray-200";
+    dot = "bg-gray-500";
+  } else if (norm === "cancelled") {
+    classes = "bg-red-50 text-red-700 border-red-200";
+    dot = "bg-red-500";
+  } else if (norm === "rejected") {
+    classes = "bg-rose-50 text-rose-700 border-rose-200";
+    dot = "bg-rose-500";
+  } else if (norm === "request pending") {
+    classes = "bg-amber-50 text-amber-800 border-amber-300";
+    dot = "bg-amber-500";
+  }
+
+  return (
+    <span
+      className={`inline-flex items-center gap-2 border px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap ${classes}`}
+    >
+      <span className={`w-2 h-2 rounded-full ${dot}`} />
+      {status}
+    </span>
+  );
+}
+
+const STAT_CARDS = [
+  { id: "total",   label: "Total Request",  sub: "Selected period" },
+  { id: "pending", label: "Pending",        sub: "Awaiting approval" },
+  { id: "ready",   label: "Ready to Claim", sub: "Preparing" },
+  { id: "done",    label: "Completed",      sub: "Returned Items" },
 ];
 
 const ACTIONS = [
@@ -201,16 +338,129 @@ export default function UserDashboard({
   }, []);
 
   /**
-   * Availability toggle — "resource" | "equipment"
-   * Resources is the default / first tab per spec.
-   */
-  const [availType, setAvailType] = useState("resource");
-
-  /**
    * Statistics time-filter dropdown — "day" | "week" | "month"
-   * "This Week" is the default selected option.
+   * "This Day" is the default selected option.
    */
-  const [statFilter, setStatFilter] = useState("week");
+  const [statFilter, setStatFilter] = useState("day");
+
+  // Live requests for the signed-in user (same endpoint as MyRequests)
+  const [requests, setRequests] = useState([]);
+  const [isLoadingRequests, setIsLoadingRequests] = useState(true);
+  const [isBackendOff, setIsBackendOff] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadRequests() {
+      setIsLoadingRequests(true);
+
+      let uid = null;
+      try {
+        const stored = getStoredUser();
+        uid = stored?.id || stored?.user_id || null;
+
+        if (!uid) {
+          const { data } = await supabase.auth.getUser();
+          uid = data?.user?.id || null;
+        }
+
+        if (!uid) {
+          const fresh = await fetchLatestUserProfile();
+          uid = fresh?.id || fresh?.user_id || null;
+        }
+      } catch (err) {
+        console.warn("Could not resolve current user:", err);
+      }
+
+      if (!uid) {
+        if (isMounted) {
+          setRequests([]);
+          setIsBackendOff(false);
+          setIsLoadingRequests(false);
+        }
+        return;
+      }
+
+      try {
+        let res;
+        try {
+          res = await fetch(`/api/requests/user/${encodeURIComponent(uid)}`);
+        } catch {
+          res = await fetch(
+            `http://localhost:5000/api/requests/user/${encodeURIComponent(uid)}`
+          );
+        }
+
+        if (!res.ok) {
+          res = await fetch(
+            `http://localhost:5000/api/requests/user/${encodeURIComponent(uid)}`
+          );
+        }
+
+        if (!res.ok) {
+          throw new Error(`Request failed with status ${res.status}`);
+        }
+
+        const json = await res.json().catch(() => null);
+
+        if (isMounted) {
+          if (json && json.success && Array.isArray(json.data)) {
+            setRequests(normalizeDashboardRequests(json.data));
+          } else {
+            setRequests([]);
+          }
+          setIsBackendOff(false);
+        }
+      } catch (err) {
+        console.error("Error fetching dashboard requests:", err);
+        if (isMounted) {
+          setRequests([]);
+          setIsBackendOff(true);
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoadingRequests(false);
+        }
+      }
+    }
+
+    loadRequests();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Most recent request (newest created_at first)
+  const lastRequest = useMemo(() => {
+    if (!requests.length) return null;
+    return [...requests].sort(
+      (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)
+    )[0];
+  }, [requests]);
+
+  // Statistics counts for the selected timeframe
+  const stats = useMemo(() => {
+    if (isBackendOff) {
+      return { total: "--", pending: "--", ready: "--", done: "--" };
+    }
+
+    const filtered = requests.filter((req) =>
+      isInTimeframe(req.created_at, statFilter)
+    );
+
+    return {
+      total: filtered.length,
+      pending: filtered.filter((req) => req.rawStatus === "pending").length,
+      ready: filtered.filter(
+        (req) =>
+          req.rawStatus === "ready_to_claim" || req.rawStatus === "ready to claim"
+      ).length,
+      done: filtered.filter(
+        (req) => req.rawStatus === "returned" || req.rawStatus === "completed"
+      ).length,
+    };
+  }, [requests, statFilter, isBackendOff]);
 
   // Extract only the primary first name
   const rawFirstName = userProfile?.first_name || userProfile?.name || user?.first_name || user?.name || 'User';
@@ -260,79 +510,103 @@ export default function UserDashboard({
         </section>
 
         {/* ─────────────────────────────────────
-            C. AVAILABILITY SECTION
+            C. LAST REQUESTED ITEM
             ───────────────────────────────────── */}
-        <section className="ud-availability" aria-labelledby="ud-avail-title">
-          {/* Header row: title (left) + switch (right) */}
+        <section className="ud-availability" aria-labelledby="ud-last-title">
           <div className="ud-avail__header">
-            <h2 id="ud-avail-title" className="ud-section__title" style={{ margin: 0 }}>
-              Availability
+            <h2 id="ud-last-title" className="ud-section__title" style={{ margin: 0 }}>
+              Last Requested Item
             </h2>
-
-            {/* Segmented view switch copied from Catalog */}
-            <div
-              className="inline-flex p-1 bg-[#ede8e8] border border-[#d3d3d3] rounded-xl shadow-xs shrink-0 justify-center"
-              role="group"
-              aria-label="Availability View Switcher"
-            >
-              <button
-                id="toggle-resources"
-                type="button"
-                onClick={() => setAvailType("resource")}
-                className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-150 cursor-pointer ${
-                  availType === "resource"
-                    ? "bg-[#550000] text-white shadow-sm"
-                    : "bg-transparent text-[#666666] hover:text-[#222222]"
-                }`}
-                aria-pressed={availType === "resource"}
-              >
-                <IconBook />
-                <span>Resources</span>
-                <span
-                  className={`text-xs px-2 py-0.5 rounded-full font-bold ${
-                    availType === "resource"
-                      ? "bg-white/20 text-white"
-                      : "bg-white text-[#666666] border border-[#d3d3d3]"
-                  }`}
-                >
-                  0
-                </span>
-              </button>
-
-              <button
-                id="toggle-equipments"
-                type="button"
-                onClick={() => setAvailType("equipment")}
-                className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-150 cursor-pointer ${
-                  availType === "equipment"
-                    ? "bg-[#550000] text-white shadow-sm"
-                    : "bg-transparent text-[#666666] hover:text-[#222222]"
-                }`}
-                aria-pressed={availType === "equipment"}
-              >
-                <IconTool />
-                <span>Equipments</span>
-                <span
-                  className={`text-xs px-2 py-0.5 rounded-full font-bold ${
-                    availType === "equipment"
-                      ? "bg-white/20 text-white"
-                      : "bg-white text-[#666666] border border-[#d3d3d3]"
-                  }`}
-                >
-                  0
-                </span>
-              </button>
-            </div>
           </div>
 
-          {/* Display card — responds to toggle */}
-          <div className="ud-avail-card" role="status" aria-live="polite">
-            <p className="ud-avail-card__text">
-              {availType === "resource"
-                ? "All Resources are Available."
-                : "All Equipments are Available."}
-            </p>
-          </div>
+          <Link
+            to="/user/requests"
+            className="block bg-white rounded-2xl border border-[#d3d3d3] p-5 sm:p-6 shadow-xs cursor-pointer hover:border-[#a12f2f] transition-all"
+            aria-label="View your requests"
+          >
+            {isBackendOff ? (
+              <p className="text-sm font-semibold text-red-600 m-0" role="alert">
+                ⚠️ Unable to load last requested item. Server connection offline.
+              </p>
+            ) : isLoadingRequests ? (
+              <div
+                className="animate-pulse space-y-3"
+                aria-label="Loading last requested item"
+              >
+                <div className="flex items-center gap-2">
+                  <div className="h-5 w-24 rounded bg-[#e8e4e4]" />
+                  <div className="h-5 w-16 rounded bg-[#f0eded]" />
+                </div>
+                <div className="h-4 w-2/3 rounded bg-[#e8e4e4]" />
+                <div className="h-3 w-1/2 rounded bg-[#f0eded]" />
+              </div>
+            ) : lastRequest ? (
+              <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-4 w-full">
+                {/* Col 1: Request ID + stacked type capsule */}
+                <div className="sm:col-span-2">
+                  <span className="block text-xl font-extrabold text-[#550000] leading-tight">
+                    {lastRequest.req_id}
+                  </span>
+                  <span
+                    className={`mt-1.5 inline-flex items-center px-3 py-0.5 rounded-full text-xs font-semibold border ${
+                      lastRequest.type === "Equipment"
+                        ? "bg-[#550000]/10 text-[#550000] border-[#550000]/20"
+                        : "bg-blue-50 text-blue-700 border-blue-200"
+                    }`}
+                  >
+                    {lastRequest.type}
+                  </span>
+                </div>
+
+                {/* Col 2: Item name + model/author details */}
+                <div className="sm:col-span-4 min-w-0">
+                  <p className="text-sm font-medium text-[#666666] leading-snug m-0 break-words">
+                    {lastRequest.type === "Equipment"
+                      ? lastRequest.itemTitle.replace(/\s*\(.*?\)\s*/g, "").trim()
+                      : lastRequest.itemTitle}
+                  </p>
+                  <p className="text-base sm:text-lg font-extrabold text-[#111111] mt-0.5 m-0 break-words">
+                    {lastRequest.itemMeta}
+                  </p>
+                </div>
+
+                {/* Col 3: Start → End schedule */}
+                <div className="sm:col-span-4 flex items-center justify-center gap-4 text-center">
+                  <div>
+                    <span className="block text-sm sm:text-base font-semibold text-[#333333]">
+                      {lastRequest.startDate}
+                    </span>
+                    <span className="block text-sm sm:text-base font-extrabold text-[#111111]">
+                      {lastRequest.startTime}
+                    </span>
+                  </div>
+                  <span
+                    className="text-[#666666] font-semibold"
+                    aria-hidden="true"
+                  >
+                    →
+                  </span>
+                  <div>
+                    <span className="block text-sm sm:text-base font-semibold text-[#333333]">
+                      {lastRequest.endDate}
+                    </span>
+                    <span className="block text-sm sm:text-base font-extrabold text-[#111111]">
+                      {lastRequest.endTime}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Col 4: Status badge on the far right */}
+                <div className="sm:col-span-2 flex sm:justify-end items-center">
+                  <DashboardStatusBadge status={lastRequest.status} />
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-[#666666] m-0">
+                No requests submitted yet.
+              </p>
+            )}
+          </Link>
         </section>
 
         {/* ─────────────────────────────────────
@@ -360,13 +634,13 @@ export default function UserDashboard({
 
           {/* 4-column KPI grid — uses <StatCard /> */}
           <div className="ud-stats__grid">
-            {STATS.map((stat) => (
+            {STAT_CARDS.map((stat) => (
               <StatCard
                 key={stat.id}
                 id={`stat-${stat.id}`}
                 label={stat.label}
                 sub={stat.sub}
-                value={stat.value}
+                value={stats[stat.id]}
               />
             ))}
           </div>

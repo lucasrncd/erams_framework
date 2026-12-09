@@ -71,100 +71,10 @@ function IconCheck({ className = "w-3.5 h-3.5" }) {
   );
 }
 
-function IconShieldCheck({ className = "w-5 h-5" }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-      <path d="m9 12 2 2 4-4" />
-    </svg>
-  );
-}
 
-function IconShieldAlert({ className = "w-5 h-5" }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-      <line x1="12" y1="8" x2="12" y2="12" />
-      <line x1="12" y1="16" x2="12.01" y2="16" />
-    </svg>
-  );
-}
 
-function IconIdCard({ className = "w-4 h-4" }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <circle cx="9" cy="10" r="2" />
-      <line x1="15" y1="8" x2="17" y2="8" />
-      <line x1="15" y1="12" x2="17" y2="12" />
-      <line x1="7" y1="16" x2="17" y2="16" />
-    </svg>
-  );
-}
 
-function IconClock({ className = "w-4 h-4" }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <polyline points="12 6 12 12 16 14" />
-    </svg>
-  );
-}
 
-function IconAlertTriangle({ className = "w-4 h-4" }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
-      <line x1="12" y1="9" x2="12" y2="13" />
-      <line x1="12" y1="17" x2="12.01" y2="17" />
-    </svg>
-  );
-}
 
 function IconFileText({ className = "w-4 h-4" }) {
   return (
@@ -226,13 +136,6 @@ export default function TermsAndConditions() {
       step1Draft?.itemType) === "resource"
       ? "resource"
       : "equipment";
-
-  // 2. User Warning Count (fallback to 0)
-  const initialWarnings =
-    location.state?.userWarnings ??
-    location.state?.user?.warnings ??
-    0;
-  const [userWarnings] = useState(initialWarnings);
 
   // User Profile & Verification Status Guard
   const [userProfile] = useState(() => {
@@ -556,8 +459,9 @@ export default function TermsAndConditions() {
     } catch (err) {
       console.error("Submission error:", err);
       setSubmitError(
-        err.message ||
-          "We encountered an issue while saving your request to the database. Please check your connection and try again."
+        err instanceof TypeError || [502, 503, 504].includes(err.status)
+          ? "Backend connection is offline. Your request was not submitted. Check the connection and try again."
+          : (err.message || "We could not save your request. Please try again.")
       );
       setShowErrorModal(true);
     } finally {
@@ -686,6 +590,11 @@ export default function TermsAndConditions() {
             4. MAIN BODY CONTAINER (Panels Layout)
             ═══════════════════════════════════════ */}
         <main className="bg-white rounded-2xl border border-[#d3d3d3] p-6 sm:p-8 shadow-sm max-w-5xl mx-auto space-y-6">
+          {submitError && (
+            <div role="alert" className="rounded-xl border border-[#d3d3d3] bg-[#f7f3f3] px-4 py-3 text-sm font-medium text-[#222222]">
+              {submitError}
+            </div>
+          )}
 
           {/* ─────────────────────────────────────
               PANEL 1 — INSTRUCTIONS & CREDENTIAL SURRENDER
@@ -708,236 +617,20 @@ export default function TermsAndConditions() {
               </span>
             </div>
 
-            {/* Dynamic Policy Text */}
-            <div className="space-y-3.5 text-xs sm:text-sm text-[#333333] leading-relaxed">
-              {itemType === "resource" ? (
-                <>
-                  {/* Resource Policy 1: Credential Surrender */}
-                  <div className="flex items-start gap-3 bg-white p-3.5 rounded-xl border border-[#e5e0e0]">
-                    <div className="w-8 h-8 rounded-lg bg-[#550000]/10 text-[#550000] flex items-center justify-center shrink-0 mt-0.5">
-                      <IconIdCard className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-[#550000] mb-0.5">
-                        Credential Surrender (COR)
-                      </p>
-                      <p className="text-[#444444] m-0">
-                        You must surrender your <strong className="text-[#222222]">Certificate of Registration (COR)</strong> upon claiming the resource. Your COR will strictly only be released once the learning resource is safely returned and inspected.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Resource Policy 2: Alternative / TUP ID */}
-                  <div className="flex items-start gap-3 bg-white p-3.5 rounded-xl border border-[#e5e0e0]">
-                    <div className="w-8 h-8 rounded-lg bg-[#550000]/10 text-[#550000] flex items-center justify-center shrink-0 mt-0.5">
-                      <IconShieldCheck className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-[#550000] mb-0.5">
-                        Physical Identity Verification
-                      </p>
-                      <p className="text-[#444444] m-0">
-                        Borrowers must also present their <strong className="text-[#222222]">TUP ID</strong> for physical identity verification at the counter.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Resource Policy 3: 15-Minute Grace Period */}
-                  <div className="flex items-start gap-3 bg-white p-3.5 rounded-xl border border-[#e5e0e0]">
-                    <div className="w-8 h-8 rounded-lg bg-[#550000]/10 text-[#550000] flex items-center justify-center shrink-0 mt-0.5">
-                      <IconClock className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-[#550000] mb-0.5">
-                        15-Minute Grace Period
-                      </p>
-                      <p className="text-[#444444] m-0">
-                        The system grants a strict <strong className="text-[#222222]">15-minute grace period</strong> after your selected End of Use time. Returning beyond the grace period will automatically register a violation.
-                      </p>
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <>
-                  {/* Equipment Policy 1: Credential Surrender */}
-                  <div className="flex items-start gap-3 bg-white p-3.5 rounded-xl border border-[#e5e0e0]">
-                    <div className="w-8 h-8 rounded-lg bg-[#550000]/10 text-[#550000] flex items-center justify-center shrink-0 mt-0.5">
-                      <IconIdCard className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-[#550000] mb-0.5">
-                        Credential Surrender (TUP ID)
-                      </p>
-                      <p className="text-[#444444] m-0">
-                        You must surrender your valid <strong className="text-[#222222]">TUP Student / Faculty ID</strong> to the Faculty Department Head or the Admin prior to equipment release. Your ID will be securely held and returned only after all units are returned in working order.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Equipment Policy 2: 15-Minute Grace Period */}
-                  <div className="flex items-start gap-3 bg-white p-3.5 rounded-xl border border-[#e5e0e0]">
-                    <div className="w-8 h-8 rounded-lg bg-[#550000]/10 text-[#550000] flex items-center justify-center shrink-0 mt-0.5">
-                      <IconClock className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-[#550000] mb-0.5">
-                        15-Minute Grace Period
-                      </p>
-                      <p className="text-[#444444] m-0">
-                        All equipment must be returned within <strong className="text-[#222222]">15 minutes</strong> of your scheduled end time. Exceeding this grace period will trigger an immediate system penalty.
-                      </p>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* Warning Icon Strip */}
-            <div className="mt-4 p-3.5 bg-amber-50/90 border border-amber-200/90 rounded-xl flex items-center gap-2.5 text-xs sm:text-sm text-amber-900 font-medium">
-              <span className="text-base select-none" aria-hidden="true">⚠️</span>
-              <span>
-                Failure to surrender the required credential prevents {itemType === "resource" ? "resource" : "equipment"} release.
-              </span>
-            </div>
+            <ul className="space-y-3 list-none p-0 m-0 text-sm text-[#222222] leading-relaxed">
+              <li><strong className="text-[#550000]">Bring a valid credential.</strong> Present a valid TUP Student/Faculty ID and/or Certificate of Registration (COR) when claiming the item.</li>
+              <li><strong className="text-[#550000]">Surrender it when claiming.</strong> The submitted ID and/or COR will be returned only after the borrowed item is inspected.</li>
+              <li><strong className="text-[#550000]">Return on time.</strong> A 30-minute grace period follows your scheduled End of Use. Late penalties apply after that period.</li>
+            </ul>
           </section>
 
-          {/* ─────────────────────────────────────
-              PANEL 2 — PENALTY & VIOLATION MATRIX
-              ───────────────────────────────────── */}
-          <section
-            aria-labelledby="panel-penalty-heading"
-            className="border border-[#d3d3d3] rounded-2xl p-5 sm:p-6 bg-white space-y-4"
-          >
-            {/* Header */}
-            <div>
-              <h2
-                id="panel-penalty-heading"
-                className="text-sm font-bold tracking-wider text-[#550000] uppercase m-0 flex items-center gap-2"
-              >
-                <IconAlertTriangle className="w-4 h-4 text-[#550000]" />
-                Penalty &amp; Violation Matrix
-              </h2>
-              <p className="text-xs text-[#666666] mt-1 mb-0">
-                Borrowers are held accountable for late returns, damages, and equipment misuse under laboratory regulations.
-              </p>
-            </div>
-
-            {/* Current Standing Strip */}
-            <div
-              className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                userWarnings === 0
-                  ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                  : "bg-amber-50 border-amber-300 text-amber-900"
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                {userWarnings === 0 ? (
-                  <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center shrink-0 text-emerald-700">
-                    <IconShieldCheck className="w-5 h-5" />
-                  </div>
-                ) : (
-                  <div className="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center shrink-0 text-amber-700">
-                    <IconShieldAlert className="w-5 h-5" />
-                  </div>
-                )}
-                <div>
-                  <p className="text-xs sm:text-sm font-semibold m-0">
-                    {userWarnings === 0 ? (
-                      <>
-                        You currently have <strong className="font-bold underline">0 warnings</strong>. Your borrowing privileges are fully active.
-                      </>
-                    ) : (
-                      <>
-                        Notice: You have <strong className="font-bold underline">{userWarnings} warning(s)</strong> on your account.
-                      </>
-                    )}
-                  </p>
-                  <p className="text-[11px] opacity-80 m-0 mt-0.5">
-                    {userWarnings === 0
-                      ? "Keep returning borrowed items on time to maintain active standing."
-                      : "Accumulating further violations will lead to mandatory borrowing suspension."}
-                  </p>
-                </div>
-              </div>
-
-              <span
-                className={`text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider self-start sm:self-auto shrink-0 ${
-                  userWarnings === 0
-                    ? "bg-emerald-200/60 text-emerald-900 border border-emerald-300"
-                    : "bg-amber-200/70 text-amber-950 border border-amber-300"
-                }`}
-              >
-                {userWarnings === 0 ? "Standing: Clear" : `Warnings: ${userWarnings} / 3`}
-              </span>
-            </div>
-
-            {/* Disciplinary Escalation Table / List */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 pt-1">
-              {/* Tier 1 */}
-              <div className="bg-white border border-[#d3d3d3] rounded-xl p-4 flex flex-col justify-between hover:border-[#550000]/30 transition-colors shadow-2xs">
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-[11px] font-bold tracking-wide uppercase px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200">
-                      1st Warning
-                    </span>
-                    <span className="text-[11px] font-semibold text-[#666666]">Level 1</span>
-                  </div>
-                  <h3 className="text-sm font-bold text-[#222222] m-0 mb-1">
-                    Official Warning
-                  </h3>
-                  <p className="text-xs text-[#555555] m-0 leading-relaxed">
-                    Record logged in system audit; no immediate suspension.
-                  </p>
-                </div>
-                <div className="mt-3 pt-2.5 border-t border-[#e2dddd] text-[11px] text-[#666666]">
-                  Trigger: First late return beyond 15-min grace period or minor mishandling.
-                </div>
-              </div>
-
-              {/* Tier 2 */}
-              <div className="bg-white border border-[#d3d3d3] rounded-xl p-4 flex flex-col justify-between hover:border-[#550000]/30 transition-colors shadow-2xs">
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-[11px] font-bold tracking-wide uppercase px-2 py-0.5 rounded-md bg-orange-100 text-orange-800 border border-orange-200">
-                      2nd Warning
-                    </span>
-                    <span className="text-[11px] font-semibold text-[#666666]">Level 2</span>
-                  </div>
-                  <h3 className="text-sm font-bold text-[#222222] m-0 mb-1">
-                    1-Week Suspension
-                  </h3>
-                  <p className="text-xs text-[#555555] m-0 leading-relaxed">
-                    Account locked from submitting any new equipment or resource requests for 7 calendar days.
-                  </p>
-                </div>
-                <div className="mt-3 pt-2.5 border-t border-[#e2dddd] text-[11px] text-[#666666]">
-                  Trigger: Repeat tardiness or failure to report damages immediately.
-                </div>
-              </div>
-
-              {/* Tier 3 */}
-              <div className="bg-white border border-[#d3d3d3] rounded-xl p-4 flex flex-col justify-between hover:border-[#550000]/30 transition-colors shadow-2xs">
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-[11px] font-bold tracking-wide uppercase px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 border border-rose-200">
-                      3rd Warning
-                    </span>
-                    <span className="text-[11px] font-semibold text-[#666666]">Level 3</span>
-                  </div>
-                  <h3 className="text-sm font-bold text-[#222222] m-0 mb-1">
-                    Account Termination
-                  </h3>
-                  <p className="text-xs text-[#555555] m-0 leading-relaxed">
-                    Permanent revocation of borrowing privileges and account deactivation.
-                  </p>
-                </div>
-                <div className="mt-3 pt-2.5 border-t border-[#e2dddd] text-[11px] text-[#666666]">
-                  Trigger: Unreturned assets, deliberate property damage, or 3rd policy violation.
-                </div>
-              </div>
-            </div>
+          <section aria-labelledby="panel-penalty-heading" className="bg-white border border-[#d3d3d3] rounded-2xl p-5 sm:p-6">
+            <h2 id="panel-penalty-heading" className="text-sm font-bold text-[#550000] m-0 mb-3">Policy reminders</h2>
+            <ul className="space-y-2 list-disc pl-5 m-0 text-sm text-[#222222] leading-relaxed">
+              <li><strong className="text-[#550000]">Late return:</strong> Penalties may apply when an item is returned more than 30 minutes after its scheduled End of Use.</li>
+              <li><strong className="text-[#550000]">Item care:</strong> Report damage or loss promptly; misuse may affect future borrowing privileges.</li>
+            </ul>
           </section>
-
           {/* ─────────────────────────────────────
               PANEL 3 — AGREEMENT TRIGGER & CONFIRMATION
               ───────────────────────────────────── */}
@@ -946,11 +639,7 @@ export default function TermsAndConditions() {
               ═══════════════════════════════════════ */}
           <section
             aria-labelledby="panel-agreement-heading"
-            className={`rounded-2xl p-5 sm:p-6 transition-all ${
-              isAgreed
-                ? "bg-[#f6fbf8] border border-emerald-300 shadow-2xs"
-                : "bg-[#fdfbfb] border border-[#d3d3d3]"
-            }`}
+            className="bg-white border border-[#d3d3d3] rounded-2xl p-5 sm:p-6 transition-all"
           >
             <h2 id="panel-agreement-heading" className="sr-only">
               Borrower Agreement Acknowledgment

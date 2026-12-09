@@ -423,13 +423,69 @@ let lastResourcesFetchTime = 0;
 let lastEquipmentsFetchTime = 0;
 const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes cache lifetime
 
+const ResourcesTableSkeleton = () => (
+  <div className="bg-white rounded-2xl border border-[#d3d3d3] shadow-sm overflow-hidden animate-pulse">
+    <div className="overflow-x-auto">
+      <table className="w-full text-left border-collapse min-w-[850px]">
+        <thead>
+          <tr className="bg-[#f0eded] border-b border-[#d3d3d3]">
+            <th className="px-5 py-3.5 w-28">
+              <div className="h-3.5 w-12 bg-[#d8d4d4] rounded" />
+            </th>
+            <th className="px-5 py-3.5">
+              <div className="h-3.5 w-32 bg-[#d8d4d4] rounded" />
+            </th>
+            <th className="px-5 py-3.5 text-center w-24">
+              <div className="h-3.5 w-10 bg-[#d8d4d4] rounded mx-auto" />
+            </th>
+            <th className="px-5 py-3.5 text-center w-24">
+              <div className="h-3.5 w-12 bg-[#d8d4d4] rounded mx-auto" />
+            </th>
+            <th className="px-5 py-3.5 w-36">
+              <div className="h-3.5 w-20 bg-[#d8d4d4] rounded" />
+            </th>
+            <th className="px-5 py-3.5 text-center w-32">
+              <div className="h-3.5 w-14 bg-[#d8d4d4] rounded mx-auto" />
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[#f0eded]">
+          {Array.from({ length: 8 }).map((_, index) => (
+            <tr key={`resource-skeleton-${index}`}>
+              <td className="px-5 py-4">
+                <div className="h-4 w-20 bg-[#e8e4e4] rounded" />
+              </td>
+              <td className="px-5 py-4">
+                <div className="h-4 w-11/12 bg-[#e8e4e4] rounded mb-2" />
+                <div className="h-3 w-1/2 bg-[#f0eded] rounded" />
+              </td>
+              <td className="px-5 py-4">
+                <div className="h-4 w-10 bg-[#e8e4e4] rounded mx-auto" />
+              </td>
+              <td className="px-5 py-4">
+                <div className="h-5 w-14 bg-[#f0eded] rounded-md mx-auto" />
+              </td>
+              <td className="px-5 py-4">
+                <div className="h-6 w-28 bg-[#f0eded] rounded-full" />
+              </td>
+              <td className="px-5 py-4">
+                <div className="h-7 w-24 bg-[#e8e4e4] rounded-full mx-auto" />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+);
+
 export default function Catalog() {
   // Active view: 'resources' | 'equipments'
   const [activeTab, setActiveTab] = useState("resources");
 
   // Live state, loading, and connection status
-  const [resources, setResources] = useState(() => cachedResources || []);
-  const [isLoadingResources, setIsLoadingResources] = useState(() => !cachedResources);
+  const [resources, setResources] = useState(() => cachedResources ?? []);
+  const [isLoadingResources, setIsLoadingResources] = useState(() => cachedResources === null);
   const [isResourceBackendOff, setIsResourceBackendOff] = useState(false);
 
   // Filters & Search
@@ -480,14 +536,10 @@ export default function Catalog() {
 
     // Use cache if still fresh
     if (cachedResources && now - lastResourcesFetchTime < CACHE_DURATION) {
-      setResources(cachedResources);
-      setIsLoadingResources(false);
-      setIsResourceBackendOff(false);
       return;
     }
 
     const fetchResources = async () => {
-      setIsLoadingResources(true);
       try {
         let res;
         try {
@@ -509,8 +561,10 @@ export default function Catalog() {
         }
       } catch {
         if (!cancelled) {
-          setIsResourceBackendOff(true);
-          setResources([]);
+          if (cachedResources === null) {
+            setIsResourceBackendOff(true);
+            setResources([]);
+          }
         }
       } finally {
         if (!cancelled) {
@@ -680,9 +734,9 @@ export default function Catalog() {
     searchQuery.trim() !== "";
 
   // ── Equipment API state ──
-  const [equipments, setEquipments] = useState(() => cachedEquipments || []);
+  const [equipments, setEquipments] = useState(() => cachedEquipments ?? []);
   const [isEquipmentBackendOff, setIsEquipmentBackendOff] = useState(false);
-  const [isEquipmentLoading, setIsEquipmentLoading] = useState(() => !cachedEquipments);
+  const [isEquipmentLoading, setIsEquipmentLoading] = useState(() => cachedEquipments === null);
 
   // Fetch equipment data from the Express backend on mount (with module-level TTL cache)
   useEffect(() => {
@@ -691,14 +745,10 @@ export default function Catalog() {
 
     // Use cache if still fresh
     if (cachedEquipments && now - lastEquipmentsFetchTime < CACHE_DURATION) {
-      setEquipments(cachedEquipments);
-      setIsEquipmentLoading(false);
-      setIsEquipmentBackendOff(false);
       return;
     }
 
     const fetchEquipments = async () => {
-      setIsEquipmentLoading(true);
       try {
         let res;
         try {
@@ -721,8 +771,10 @@ export default function Catalog() {
         }
       } catch {
         if (!cancelled) {
-          setIsEquipmentBackendOff(true);
-          setEquipments([]);
+          if (cachedEquipments === null) {
+            setIsEquipmentBackendOff(true);
+            setEquipments([]);
+          }
         }
       } finally {
         if (!cancelled) setIsEquipmentLoading(false);
@@ -1043,12 +1095,7 @@ export default function Catalog() {
                 </div>
               </div>
             ) : isLoadingResources ? (
-              <div className="flex justify-center items-center py-20">
-                <div className="flex flex-col items-center gap-3">
-                  <div className="w-8 h-8 border-3 border-[#550000] border-t-transparent rounded-full animate-spin" />
-                  <span className="text-sm text-[#666666] font-medium">Loading learning resources…</span>
-                </div>
-              </div>
+              <ResourcesTableSkeleton />
             ) : (
               <div className="bg-white rounded-2xl border border-[#d3d3d3] shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">

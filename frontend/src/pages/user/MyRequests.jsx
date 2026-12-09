@@ -914,7 +914,6 @@ export default function MyRequests() {
               >
                 <option value="All Statuses">All Statuses</option>
                 <option value="Pending">Pending</option>
-                <option value="Approved">Approved</option>
                 <option value="Ready to Claim">Ready to Claim</option>
                 <option value="Claimed">Claimed</option>
                 <option value="Borrowed">Borrowed</option>
@@ -963,7 +962,9 @@ export default function MyRequests() {
             7. action       (: one button only - 'View Details')
             ───────────────────────────────────── */}
         <section
-          className="bg-white rounded-2xl border border-[#d3d3d3] shadow-sm overflow-hidden"
+          className={`bg-white rounded-2xl border border-[#d3d3d3] overflow-hidden ${
+            isLoading ? "shadow-xs animate-pulse" : "shadow-sm"
+          }`}
           aria-labelledby="table-heading"
         >
           <h2 id="table-heading" className="sr-only">
@@ -974,36 +975,91 @@ export default function MyRequests() {
             <table className="w-full text-left border-collapse min-w-[900px]">
               {/* Table Head: Dark Maroon background with crisp white column titles */}
               <thead>
-                <tr className="bg-[#3a0000] text-white uppercase text-xs font-semibold tracking-wider border-b border-[#3a0000]">
-                  <th scope="col" className="px-4 py-3.5 whitespace-nowrap">Req ID</th>
-                  <th scope="col" className="px-4 py-3.5 whitespace-nowrap">Type</th>
-                  <th scope="col" className="px-4 py-3.5 min-w-[260px]">Item</th>
-                  <th scope="col" className="px-4 py-3.5 whitespace-nowrap">Start of Use</th>
-                  <th scope="col" className="px-4 py-3.5 whitespace-nowrap">End of Use</th>
-                  <th scope="col" className="px-4 py-3.5 text-center whitespace-nowrap">Status</th>
-                  <th scope="col" className="px-4 py-3.5 text-center whitespace-nowrap">Action</th>
-                </tr>
+                {isLoading ? (
+                  /* Neutral-gray header bar mirroring the live 7 columns */
+                  <tr className="bg-[#f0eded] border-b border-[#e2dede]">
+                    <th scope="col" className="w-24 px-4 py-3.5">
+                      <div className="h-3.5 w-14 rounded bg-[#d8d4d4]" />
+                    </th>
+                    <th scope="col" className="w-28 px-4 py-3.5">
+                      <div className="h-3.5 w-14 rounded bg-[#d8d4d4]" />
+                    </th>
+                    <th scope="col" className="px-4 py-3.5 min-w-[260px]">
+                      <div className="h-3.5 w-28 rounded bg-[#d8d4d4]" />
+                    </th>
+                    <th scope="col" className="w-36 px-4 py-3.5">
+                      <div className="h-3.5 w-20 rounded bg-[#d8d4d4]" />
+                    </th>
+                    <th scope="col" className="w-36 px-4 py-3.5">
+                      <div className="h-3.5 w-20 rounded bg-[#d8d4d4]" />
+                    </th>
+                    <th scope="col" className="w-32 px-4 py-3.5">
+                      <div className="h-3.5 w-16 mx-auto rounded bg-[#d8d4d4]" />
+                    </th>
+                    <th scope="col" className="w-28 px-4 py-3.5">
+                      <div className="h-3.5 w-16 mx-auto rounded bg-[#d8d4d4]" />
+                    </th>
+                  </tr>
+                ) : (
+                  <tr className="bg-[#3a0000] text-white uppercase text-xs font-semibold tracking-wider border-b border-[#3a0000]">
+                    <th scope="col" className="px-4 py-3.5 whitespace-nowrap">Req ID</th>
+                    <th scope="col" className="px-4 py-3.5 whitespace-nowrap">Type</th>
+                    <th scope="col" className="px-4 py-3.5 min-w-[260px]">Item</th>
+                    <th scope="col" className="px-4 py-3.5 whitespace-nowrap">Start of Use</th>
+                    <th scope="col" className="px-4 py-3.5 whitespace-nowrap">End of Use</th>
+                    <th scope="col" className="px-4 py-3.5 text-center whitespace-nowrap">Status</th>
+                    <th scope="col" className="px-4 py-3.5 text-center whitespace-nowrap">Action</th>
+                  </tr>
+                )}
               </thead>
 
               {/* Table Body */}
               <tbody className="divide-y divide-[#f0f0f0]">
                 {isLoading ? (
-                  /* Loading State */
-                  <tr>
-                    <td colSpan={7} className="px-4 py-12 text-center bg-white">
-                      <div className="flex flex-col items-center justify-center gap-2">
-                        <div className="w-7 h-7 border-3 border-[#550000] border-t-transparent rounded-full animate-spin" />
-                        <p className="text-sm text-[#666666] font-medium m-0">
-                          Loading requests...
-                        </p>
-                      </div>
-                    </td>
-                  </tr>
+                  /* Exact 7-column skeleton rows (REQ ID / TYPE / ITEM / START / END / STATUS / ACTION) */
+                  Array.from({ length: 6 }).map((_, rowIndex) => (
+                    <tr
+                      key={`skeleton-row-${rowIndex}`}
+                      className="border-b border-[#f0f0f0]"
+                    >
+                      {/* REQ ID */}
+                      <td className="px-4 py-4">
+                        <div className="h-4 w-20 rounded bg-[#e8e4e4]" />
+                      </td>
+                      {/* TYPE */}
+                      <td className="px-4 py-4">
+                        <div className="h-6 w-20 rounded-full bg-[#f0eded]" />
+                      </td>
+                      {/* ITEM — long strip */}
+                      <td className="px-4 py-4">
+                        <div className="h-4 w-11/12 max-w-md rounded bg-[#e8e4e4]" />
+                      </td>
+                      {/* START OF USE — stacked date + time */}
+                      <td className="px-4 py-4">
+                        <div className="h-4 w-24 rounded bg-[#e8e4e4] mb-1.5" />
+                        <div className="h-3 w-16 rounded bg-[#f0eded]" />
+                      </td>
+                      {/* END OF USE — stacked date + time */}
+                      <td className="px-4 py-4">
+                        <div className="h-4 w-24 rounded bg-[#e8e4e4] mb-1.5" />
+                        <div className="h-3 w-16 rounded bg-[#f0eded]" />
+                      </td>
+                      {/* STATUS */}
+                      <td className="px-4 py-4">
+                        <div className="h-6 w-24 rounded-full bg-[#f0eded] mx-auto" />
+                      </td>
+                      {/* ACTION */}
+                      <td className="px-4 py-4">
+                        <div className="h-7 w-20 rounded-full bg-[#e8e4e4] mx-auto" />
+                      </td>
+                    </tr>
+                  ))
                 ) : filteredRequests.length > 0 ? (
                   filteredRequests.map((req) => (
                     <tr
                       key={req.req_id}
-                      className="border-b border-[#f0f0f0] hover:bg-[#faf8f8] transition-colors"
+                      onClick={() => handleOpenDetails(req)}
+                      className="border-b border-[#f0f0f0] hover:bg-[#faf8f8] transition-colors cursor-pointer"
                     >
                       {/* 1. Req ID */}
                       <td className="px-4 py-3.5 text-sm font-semibold text-[#550000] whitespace-nowrap">
@@ -1030,7 +1086,10 @@ export default function MyRequests() {
                             {req.equipments && req.equipments.length > 1 && (
                               <button
                                 type="button"
-                                onClick={() => handleOpenDetails(req)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenDetails(req);
+                                }}
                                 className="text-xs font-semibold text-[#550000] bg-[#550000]/10 hover:bg-[#550000]/20 px-2 py-0.5 rounded transition-colors cursor-pointer whitespace-nowrap"
                                 title="View all requested items"
                               >
@@ -1080,7 +1139,10 @@ export default function MyRequests() {
                             return (
                               <button
                                 type="button"
-                                onClick={() => setCancelModalRequest(req)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setCancelModalRequest(req);
+                                }}
                                 className="bg-red-600 hover:bg-red-700 text-white font-semibold px-3.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
                                 title={`Cancel request ${req.req_id}`}
                               >
@@ -1094,6 +1156,7 @@ export default function MyRequests() {
                                 type="button"
                                 disabled
                                 aria-disabled="true"
+                                onClick={(e) => e.stopPropagation()}
                                 className="bg-gray-100 text-gray-500 border border-gray-300 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-not-allowed select-none"
                                 title="Available once item is borrowed"
                               >
@@ -1105,7 +1168,10 @@ export default function MyRequests() {
                             return (
                               <button
                                 type="button"
-                                onClick={() => setReturnModalRequest(req)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setReturnModalRequest(req);
+                                }}
                                 className="bg-emerald-800 hover:bg-emerald-900 text-white font-semibold px-3.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
                                 title={`Mark as returned for ${req.req_id}`}
                               >

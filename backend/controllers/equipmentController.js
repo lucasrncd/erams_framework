@@ -33,7 +33,7 @@ export const getEquipments = async (req, res) => {
         resource_request_tbl ( resource_id ),
         equipment_request_tbl ( equipment_id, quantity_requested )
       `)
-      .in('status', ['pending', 'approved', 'ready_to_claim', 'claimed'])
+      .in('status', ['pending', 'ready_to_claim', 'borrowed', 'return_pending'])
       .gt('end_of_use', now)
       .order('start_of_use', { ascending: true });
 

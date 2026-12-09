@@ -18,26 +18,29 @@ export const createRequest = async (req, res) => {
       selectedResource
     } = req.body;
 
-    const normalizedType = (type || '').toLowerCase() === 'resource' ? 'resource' : 'equipment';
+    const normalizedType = (type || '').toLowerCase();
+    if (!['resource', 'equipment'].includes(normalizedType)) {
+      return res.status(400).json({ success: false, error: 'Request type must be equipment or resource.' });
+    }
 
     if (!user_id) {
-      return res.status(400).json({ error: 'User session is missing. Please log in again.' });
+      return res.status(400).json({ success: false, error: 'User session is missing. Please log in again.' });
     }
     if (!purpose || !String(purpose).trim()) {
-      return res.status(400).json({ error: 'Missing required request purpose details.' });
+      return res.status(400).json({ success: false, error: 'Missing required request purpose details.' });
     }
     if (!start_of_use || !end_of_use) {
-      return res.status(400).json({ error: 'Missing required request schedule details.' });
+      return res.status(400).json({ success: false, error: 'Missing required request schedule details.' });
     }
 
     // Validate dates
     const startDate = new Date(start_of_use);
     const endDate = new Date(end_of_use);
     if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
-      return res.status(400).json({ error: 'Invalid date/time format for start or end of use.' });
+      return res.status(400).json({ success: false, error: 'Invalid date/time format for start or end of use.' });
     }
     if (endDate.getTime() <= startDate.getTime()) {
-      return res.status(400).json({ error: 'End of use must be after start of use.' });
+      return res.status(400).json({ success: false, error: 'End of use must be after start of use.' });
     }
 
     // Pre-validate item selection before creating master record
@@ -46,15 +49,15 @@ export const createRequest = async (req, res) => {
         return res.status(400).json({ error: 'No equipment items were provided in the request.' });
       }
       const hasInvalidItem = selectedEquipments.some(
-        (item) => !item || (!item.equipment_id && !item.id) || isNaN(Number(item.equipment_id || item.id))
+        (item) => !item || (!item.equipment_id && !item.id) || !Number.isFinite(Number(item.equipment_id || item.id)) || !Number.isFinite(Number(item.quantity_requested || item.quantity || 1)) || Number(item.quantity_requested || item.quantity || 1) < 1
       );
       if (hasInvalidItem) {
-        return res.status(400).json({ error: 'Invalid equipment selection provided.' });
+        return res.status(400).json({ success: false, error: 'Invalid equipment selection provided.' });
       }
     } else {
       const resourceId = selectedResource?.resource_id || selectedResource?.id;
       if (!resourceId || isNaN(Number(resourceId))) {
-        return res.status(400).json({ error: 'No valid learning resource ID was provided in the request.' });
+        return res.status(400).json({ success: false, error: 'No valid learning resource ID was provided in the request.' });
       }
     }
 
@@ -62,7 +65,7 @@ export const createRequest = async (req, res) => {
     // NOTE: address, course, year, and block have been dropped from request_form_tbl and reside in public.profiles.
     // NEVER send address, course, year, or block in this insert.
     const { data: reqForm, error: reqFormError } = await supabaseAdmin
-      .from('request_form_tbl')
+      .schema('public').from('request_form_tbl')
       .insert({
         user_id,
         type: normalizedType,
@@ -81,6 +84,7 @@ export const createRequest = async (req, res) => {
     if (reqFormError) {
       console.error('Error inserting into request_form_tbl:', reqFormError);
       return res.status(500).json({
+        success: false,
         error: reqFormError.message || 'Failed to save request form to database.'
       });
     }
@@ -96,21 +100,22 @@ export const createRequest = async (req, res) => {
       }));
 
       const { error: eqError } = await supabaseAdmin
-        .from('equipment_request_tbl')
+        .schema('public').from('equipment_request_tbl')
         .insert(equipmentRows);
 
       if (eqError) {
         // Rollback parent row if child insert fails
         console.error('Error inserting equipment child rows, rolling back request_form_tbl:', eqError);
-        await supabaseAdmin.from('request_form_tbl').delete().eq('reqform_id', reqform_id);
+        await supabaseAdmin.schema('public').from('request_form_tbl').delete().eq('reqform_id', reqform_id);
         return res.status(500).json({
+          success: false,
           error: eqError.message || 'Failed to attach equipment items to your request. Rolled back.'
         });
       }
     } else {
       const resourceId = Number(selectedResource?.resource_id || selectedResource?.id);
       const { error: resError } = await supabaseAdmin
-        .from('resource_request_tbl')
+        .schema('public').from('resource_request_tbl')
         .insert({
           reqform_id,
           resource_id: resourceId
@@ -119,8 +124,9 @@ export const createRequest = async (req, res) => {
       if (resError) {
         // Rollback parent row if child insert fails
         console.error('Error inserting resource child rows, rolling back request_form_tbl:', resError);
-        await supabaseAdmin.from('request_form_tbl').delete().eq('reqform_id', reqform_id);
+        await supabaseAdmin.schema('public').from('request_form_tbl').delete().eq('reqform_id', reqform_id);
         return res.status(500).json({
+          success: false,
           error: resError.message || 'Failed to attach resource item to your request. Rolled back.'
         });
       }
@@ -221,8 +227,44 @@ export const createRequest = async (req, res) => {
   } catch (err) {
     console.error('Error submitting request:', err);
     return res.status(500).json({
+      success: false,
       error: err.message || 'Failed to save your request to the database. Please try again.'
     });
+  }
+};
+
+// GET /api/requests — schedules used by both tracks, including the signed-in borrower's own bookings.
+export const getActiveRequests = async (_req, res) => {
+  try {
+    const pageSize = 1000;
+    const data = [];
+    for (let offset = 0; ; offset += pageSize) {
+      const { data: page, error } = await supabaseAdmin
+        .schema('public').from('request_form_tbl')
+        .select(`
+          reqform_id, user_id, type, status, start_of_use, end_of_use,
+          equipment_request_tbl ( equipment_id, quantity_requested ),
+          resource_request_tbl ( resource_id )
+        `)
+        .in('status', ['pending', 'ready_to_claim', 'borrowed', 'return_pending'])
+        .gt('end_of_use', new Date().toISOString())
+        .order('start_of_use', { ascending: true })
+        .range(offset, offset + pageSize - 1);
+
+      if (error) throw error;
+      data.push(...(page || []));
+      if (!page || page.length < pageSize) break;
+    }
+
+    const bookings = data.map((request) => ({
+      ...request,
+      equipment_ids: (request.equipment_request_tbl || []).map((item) => Number(item.equipment_id)).filter(Number.isFinite),
+      resource_ids: (request.resource_request_tbl || []).map((item) => Number(item.resource_id)).filter(Number.isFinite),
+    }));
+    return res.status(200).json({ success: true, data: bookings });
+  } catch (err) {
+    console.error('Error fetching active request schedules:', err.message);
+    return res.status(500).json({ success: false, error: err.message || 'Failed to fetch reserved schedules.' });
   }
 };
 

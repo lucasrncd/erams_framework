@@ -599,7 +599,10 @@ function parseScheduleToDate(sched) {
   const dateStr = sched.dateString || sched.date;
   const timeStr = sched.timeString || sched.time;
   if (!dateStr || !timeStr) return null;
-  const d = new Date(dateStr);
+  const dateMatch = String(dateStr).match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  const d = dateMatch
+    ? new Date(Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3]))
+    : new Date(dateStr);
   if (isNaN(d.getTime())) return null;
   const minutes = parseTimeToMinutes(timeStr);
   if (minutes < 0) return null;
@@ -659,9 +662,25 @@ export default function RequestInfo() {
   // Active reservation schedules fetched from backend as fallback / freshness sync
   const [fetchedResources, setFetchedResources] = useState([]);
   const [fetchedEquipments, setFetchedEquipments] = useState([]);
+  const [fetchedActiveBookings, setFetchedActiveBookings] = useState(null);
 
   useEffect(() => {
     let isMounted = true;
+    (async () => {
+      try {
+        let response;
+        try {
+          response = await fetch("/api/requests", { cache: "no-store" });
+        } catch {
+          response = await fetch("http://localhost:5000/api/requests", { cache: "no-store" });
+        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const result = await response.json();
+        if (isMounted && result.success && Array.isArray(result.data)) setFetchedActiveBookings(result.data);
+      } catch (err) {
+        console.warn("Could not fetch active request schedules in RequestInfo:", err);
+      }
+    })();
     if (itemType === "resource") {
       (async () => {
         try {
@@ -722,8 +741,8 @@ export default function RequestInfo() {
 
       // Filter inactive statuses if status is provided
       if (b.status) {
-        const inactiveStatuses = ["rejected", "cancelled", "returned", "completed"];
-        if (inactiveStatuses.includes(String(b.status).toLowerCase())) {
+        const activeStatuses = ["pending", "approved", "ready_to_claim", "borrowed"];
+        if (!activeStatuses.includes(String(b.status).toLowerCase())) {
           return null;
         }
       }
@@ -741,16 +760,22 @@ export default function RequestInfo() {
       const selectedResId = Number(selectedResource.resource_id ?? selectedResource.id);
       let resvs = [];
 
+      if (fetchedActiveBookings) {
+        resvs = fetchedActiveBookings
+          .filter((booking) => (booking.resource_ids || []).includes(selectedResId))
+          .map((booking) => ({ ...booking, start_of_use: booking.start_of_use, end_of_use: booking.end_of_use }));
+      }
+
       const attached =
         selectedResource.upcoming_reservations ||
         selectedResource.active_bookings ||
         selectedResource.reservations ||
         selectedResource.activeBookings;
-      if (Array.isArray(attached) && attached.length > 0) {
+      if (!fetchedActiveBookings && Array.isArray(attached) && attached.length > 0) {
         resvs = attached;
       }
 
-      if (fetchedResources.length > 0) {
+      if (!fetchedActiveBookings && fetchedResources.length > 0) {
         const found = fetchedResources.find(
           (r) =>
             Number(r.resource_id) === selectedResId ||
@@ -780,17 +805,24 @@ export default function RequestInfo() {
           item.max_quantity ?? item.maxQty ?? item.available_quantity ?? item.availableUnits ?? 1
         );
 
-        let resvs = [];
+        let resvs = fetchedActiveBookings
+          ? fetchedActiveBookings
+              .filter((booking) => (booking.equipment_ids || []).includes(eqId))
+              .map((booking) => {
+                const line = (booking.equipment_request_tbl || []).find((row) => Number(row.equipment_id) === eqId);
+                return { ...booking, quantity_requested: line?.quantity_requested || 1 };
+              })
+          : [];
         const attached =
           item.upcoming_reservations ||
           item.active_bookings ||
           item.reservations ||
           item.activeBookings;
-        if (Array.isArray(attached) && attached.length > 0) {
+        if (!fetchedActiveBookings && Array.isArray(attached) && attached.length > 0) {
           resvs = attached;
         }
 
-        if (fetchedEquipments.length > 0) {
+        if (!fetchedActiveBookings && fetchedEquipments.length > 0) {
           for (const eq of fetchedEquipments) {
             if (Array.isArray(eq.models)) {
               for (const m of eq.models) {
@@ -863,7 +895,7 @@ export default function RequestInfo() {
     }
 
     return merged;
-  }, [itemType, selectedResource, selectedEquipments, fetchedResources, fetchedEquipments]);
+  }, [itemType, selectedResource, selectedEquipments, fetchedResources, fetchedEquipments, fetchedActiveBookings]);
 
   // Restore form details if navigating back from Step 3 or returning from Step 1
   const incomingForm =
@@ -1294,7 +1326,33 @@ export default function RequestInfo() {
     purpose && (purpose !== "Others" || otherPurpose.trim() !== "")
   );
   const isSectionValid = Boolean(course && yearLevel && block);
-  const isScheduleValid = Boolean(startSchedule && endSchedule);
+  const startDateTime = parseScheduleToDate(startSchedule);
+  const endDateTime = parseScheduleToDate(endSchedule);
+  const scheduleDurationMinutes = startDateTime && endDateTime
+    ? Math.floor((endDateTime.getTime() - startDateTime.getTime()) / 60000)
+    : 0;
+  const scheduleValidationError = (() => {
+    if (!startSchedule || !endSchedule) return "";
+    if (!startDateTime || !endDateTime) return "Enter valid start and end dates and times.";
+    if (endDateTime <= startDateTime) return "End of Use must be strictly after Start of Use.";
+    const operationalHours = [startDateTime, endDateTime].every((date) => {
+      const minutes = date.getHours() * 60 + date.getMinutes();
+      return date.getDay() !== 0 && minutes >= 8 * 60 && minutes <= 20 * 60;
+    });
+    if (!operationalHours) return "Schedules must be Monday–Saturday between 08:00 AM and 08:00 PM.";
+    if (itemType === "equipment" && startDateTime.toDateString() !== endDateTime.toDateString()) {
+      return "Equipment must be returned on the same day.";
+    }
+    if (itemType === "resource") {
+      const calendarDays = Math.round((new Date(endDateTime.getFullYear(), endDateTime.getMonth(), endDateTime.getDate()) - new Date(startDateTime.getFullYear(), startDateTime.getMonth(), startDateTime.getDate())) / 86400000);
+      if (calendarDays > 7) return "Resources may be borrowed for up to 7 days.";
+    }
+    if (reservedWindows.some((window) => window.start < endDateTime && window.end > startDateTime)) {
+      return "Selected schedule overlaps with an existing reservation.";
+    }
+    return "";
+  })();
+  const isScheduleValid = Boolean(startSchedule && endSchedule && !scheduleValidationError);
   const isModeValid =
     itemType === "equipment"
       ? Boolean(
@@ -1348,20 +1406,11 @@ export default function RequestInfo() {
     }
 
     // Reservation collision check on submission
-    if (startSchedule && endSchedule && reservedWindows.length > 0) {
-      const startDateTime = parseScheduleToDate(startSchedule);
-      const endDateTime = parseScheduleToDate(endSchedule);
-      if (startDateTime && endDateTime) {
-        const collides = reservedWindows.some(
-          (w) =>
-            w.start.getTime() < endDateTime.getTime() &&
-            w.end.getTime() > startDateTime.getTime()
-        );
-        if (collides) {
-          newErrors.startSchedule = "Selected schedule overlaps with an existing reservation.";
-          newErrors.endSchedule = "Selected schedule overlaps with an existing reservation.";
-        }
-      }
+    if (startSchedule && !startDateTime) newErrors.startSchedule = "Enter a valid Start of Use date and time.";
+    if (endSchedule && !endDateTime) newErrors.endSchedule = "Enter a valid End of Use date and time.";
+    if (scheduleValidationError) {
+      newErrors.startSchedule = scheduleValidationError;
+      newErrors.endSchedule = scheduleValidationError;
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -1996,9 +2045,20 @@ export default function RequestInfo() {
                       ? "Equipment must be returned on the same day after start time."
                       : "Learning resources can be borrowed up to 7 days from start date."}
                   </span>
+                  {scheduleDurationMinutes > 0 && (
+                    <span className="text-xs font-semibold text-[#550000]" aria-live="polite">
+                      Duration: {Math.floor(scheduleDurationMinutes / 1440) > 0 ? `${Math.floor(scheduleDurationMinutes / 1440)}d ` : ""}{Math.floor((scheduleDurationMinutes % 1440) / 60)}h {scheduleDurationMinutes % 60}m
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
+
+            {scheduleValidationError && startSchedule && endSchedule && (
+              <p role="alert" className="text-xs font-medium text-[#550000]" aria-live="polite">
+                {scheduleValidationError}
+              </p>
+            )}
 
             {/* ── 5. Centered Action Buttons ── */}
             <div className="flex items-center justify-center gap-4 mt-8 pt-6 border-t border-[#d3d3d3]">

@@ -411,6 +411,7 @@ export default function UserProfile({ initialData = null }) {
 
   // Modal state for School Email Verification
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [showIdComingSoon, setShowIdComingSoon] = useState(false);
   const [modalStep, setModalStep] = useState(1);
   const [schoolEmailInput, setSchoolEmailInput] = useState("");
   const [submittedEmail, setSubmittedEmail] = useState("");
@@ -858,8 +859,7 @@ export default function UserProfile({ initialData = null }) {
   };
 
   const handleIdCheckClick = () => {
-    console.log("ID check placeholder");
-    alert("ID verification upload feature coming soon.");
+    setShowIdComingSoon(true);
   };
 
   const handleChangePasswordClick = () => {
@@ -1029,6 +1029,8 @@ export default function UserProfile({ initialData = null }) {
               onClick={handleIdCheckClick}
               role="button"
               tabIndex={0}
+              aria-expanded={showIdComingSoon}
+              aria-controls="id-verification-coming-soon"
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
@@ -1044,9 +1046,12 @@ export default function UserProfile({ initialData = null }) {
                 <div className="min-w-0">
                   <h3 className="text-sm sm:text-base font-bold text-[#222222] group-hover:text-[#550000] transition-colors m-0">
                     ID check
+                    <span className="ml-2 text-[10px] font-semibold tracking-wide text-[#666666] bg-[#f7f3f3] border border-[#d3d3d3] rounded-full px-2 py-0.5 align-middle">
+                      (SOON)
+                    </span>
                   </h3>
                   <p className="text-xs sm:text-sm text-[#666666] mt-0.5 leading-snug m-0">
-                    Required. Upload ID to borrow items.
+                    Required for borrowing. Verification is coming soon.
                   </p>
                 </div>
               </div>
@@ -1075,6 +1080,15 @@ export default function UserProfile({ initialData = null }) {
                 )}
               </div>
             </div>
+            {showIdComingSoon && (
+              <div
+                id="id-verification-coming-soon"
+                role="status"
+                className="px-5 py-3 bg-[#f7f3f3] border-t border-[#d3d3d3] text-sm font-medium text-[#550000]"
+              >
+                ID verification feature coming soon.
+              </div>
+            )}
           </div>
         </section>
 
@@ -1109,10 +1123,10 @@ export default function UserProfile({ initialData = null }) {
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm sm:text-base font-bold text-[#222222] group-hover:text-[#550000] transition-colors m-0">
-                    Change password
+                    Change password (Optional)
                   </h3>
                   <p className="text-xs sm:text-sm text-[#666666] mt-0.5 leading-snug m-0">
-                    Update your login password and security settings.
+                    Optional. Update your login password and security settings.
                   </p>
                 </div>
               </div>

@@ -611,6 +611,9 @@ export default function SelectItem() {
   const [abstractResource, setAbstractResource] = useState(null);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
   const [hasCheckedSchedule, setHasCheckedSchedule] = useState(false);
+  const [activeBookings, setActiveBookings] = useState([]);
+  const [scheduleLoaded, setScheduleLoaded] = useState(false);
+  const [scheduleLoadError, setScheduleLoadError] = useState("");
 
   // Close modals with Escape key & disable body scroll
   useEffect(() => {
@@ -731,14 +734,43 @@ export default function SelectItem() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Handler to open schedule modal and immediately refresh fresh bookings from backend
-  const handleOpenScheduleModal = () => {
+  const handleOpenScheduleModal = async () => {
     if (!hasItemsChosen || isBackendOff) return;
     setIsScheduleModalOpen(true);
-    if (itemType === "resource") {
-      loadResources(true);
-    } else if (itemType === "equipment") {
-      loadEquipments(true);
+    setActiveBookings([]);
+    setScheduleLoadError("");
+    setScheduleLoaded(false);
+    try {
+      let response;
+      try {
+        response = await fetch("/api/requests", { cache: "no-store" });
+      } catch {
+        response = await fetch("http://localhost:5000/api/requests", { cache: "no-store" });
+      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const result = await response.json();
+      if (!result.success || !Array.isArray(result.data)) throw new Error(result.error || "Invalid schedule response");
+      setActiveBookings(result.data);
+      setScheduleLoaded(true);
+    } catch (err) {
+      setScheduleLoadError("Reserved schedules could not be loaded. Please check the backend connection and try again.");
+      setScheduleLoaded(true);
     }
+  };
+
+  const handleSelectItemType = (nextType) => {
+    try {
+      sessionStorage.removeItem("erams_request_step2");
+      sessionStorage.removeItem("erams_request_verified");
+      sessionStorage.setItem("erams_request_step1", JSON.stringify({ user: currentUser, itemType: nextType }));
+    } catch (err) {
+      console.warn("Could not reset the previous request draft:", err);
+    }
+    setSelectedEquipments({});
+    setSelectedResource(null);
+    setHasCheckedSchedule(false);
+    setItemType(nextType);
+    navigate("/request", { replace: true, state: { user: currentUser, itemType: nextType } });
   };
 
   // Effect 1 — Pre-warm both caches immediately on first mount (runs once)
@@ -1317,14 +1349,12 @@ export default function SelectItem() {
                   tabIndex={0}
                   onClick={() => {
                     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-                    setSelectedEquipments({});
-                    setItemType("resource");
+                    handleSelectItemType("resource");
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-                      setSelectedEquipments({});
-                      setItemType("resource");
+                      handleSelectItemType("resource");
                     }
                   }}
                   className="group bg-white rounded-2xl border border-[#d3d3d3] hover:border-[#a12f2f] p-7 flex flex-col items-start text-left cursor-pointer transition-all duration-200 transform hover:-translate-y-1 hover:shadow-lg select-none"
@@ -1351,14 +1381,12 @@ export default function SelectItem() {
                   tabIndex={0}
                   onClick={() => {
                     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-                    setSelectedResource(null);
-                    setItemType("equipment");
+                    handleSelectItemType("equipment");
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-                      setSelectedResource(null);
-                      setItemType("equipment");
+                      handleSelectItemType("equipment");
                     }
                   }}
                   className="group bg-white rounded-2xl border border-[#d3d3d3] hover:border-[#a12f2f] p-7 flex flex-col items-start text-left cursor-pointer transition-all duration-200 transform hover:-translate-y-1 hover:shadow-lg select-none"
@@ -2487,7 +2515,7 @@ export default function SelectItem() {
           onClick={() => setIsScheduleModalOpen(false)}
         >
           <div
-            className="bg-white rounded-3xl border border-[#d3d3d3] shadow-2xl max-w-xl w-full p-6 sm:p-7 max-h-[85vh] flex flex-col"
+            className="bg-white rounded-3xl border border-[#d3d3d3] shadow-2xl max-w-3xl w-full p-7 sm:p-8 max-h-[85vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -2515,14 +2543,22 @@ export default function SelectItem() {
 
             {/* Scrollable Body */}
             <div className="overflow-y-auto space-y-4 my-5 pr-1 flex-1">
+              {scheduleLoadError && (
+                <div role="alert" className="rounded-xl border border-[#d3d3d3] bg-[#f7f3f3] px-4 py-3 text-sm font-medium text-[#222222]">
+                  {scheduleLoadError}
+                </div>
+              )}
+              {!scheduleLoaded && (
+                <div className="rounded-xl border border-[#d3d3d3] bg-[#f7f3f3] px-4 py-3 text-sm text-[#222222]">
+                  Loading reserved schedules…
+                </div>
+              )}
               {/* A. If Requesting a Resource */}
               {itemType === "resource" && selectedResource && (() => {
-                const found = resources.find(
-                  (r) => Number(r.resource_id) === Number(selectedResource.resource_id)
-                );
-                const resvs = (found && Array.isArray(found.reservations))
-                  ? found.reservations
-                  : (selectedResource.reservations || []);
+                const selectedResourceId = Number(selectedResource.resource_id || selectedResource.id);
+                const resvs = activeBookings
+                  .filter((booking) => (booking.resource_ids || []).includes(selectedResourceId))
+                  .map((booking) => ({ ...booking }));
                 const activeSlots = resvs.filter((r) => {
                   if (!r.end_of_use) return false;
                   return new Date(r.end_of_use).getTime() > Date.now();
@@ -2583,21 +2619,12 @@ export default function SelectItem() {
                   if (!groups[eqName]) {
                     groups[eqName] = [];
                   }
-                  let resvs = [];
-                  for (const eq of equipments) {
-                    for (const m of eq.models || []) {
-                      if (
-                        Number(m.equipment_id) === Number(item.equipment_id) &&
-                        Array.isArray(m.reservations)
-                      ) {
-                        resvs = m.reservations;
-                        break;
-                      }
-                    }
-                  }
-                  if (!resvs.length && Array.isArray(item.reservations)) {
-                    resvs = item.reservations;
-                  }
+                  const resvs = activeBookings
+                    .filter((booking) => (booking.equipment_ids || []).includes(Number(item.equipment_id)))
+                    .map((booking) => {
+                      const link = (booking.equipment_request_tbl || []).find((row) => Number(row.equipment_id) === Number(item.equipment_id));
+                      return { ...booking, quantity_requested: link?.quantity_requested || 1 };
+                    });
                   groups[eqName].push({
                     ...item,
                     reservations: resvs,
