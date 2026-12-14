@@ -37,7 +37,10 @@ const {
   REJECTION_REASON_OPTIONS,
   buildRequestFilterControls,
   filterAndSortRequests,
+  getReturnGracePeriodStatus,
   getDefaultRequestFilters,
+  isPendingRequestStatus,
+  isReturnPendingStatus,
 } = await import('../src/components/admin/adminRequestHelpers.js');
 
 const { allowedRequestStatuses } = await import('../src/services/requestStatus.js');
@@ -154,5 +157,55 @@ describe('Admin Module Utilities, Caching, Read State & Filters', () => {
     assert.ok(allowedRequestStatuses('Pending').includes('Rejected'));
     assert.equal(REJECTION_REASON_OPTIONS[REJECTION_REASON_OPTIONS.length - 1], 'Others');
     assert.ok(REJECTION_REASON_OPTIONS.length >= 6);
+  });
+
+  test('return-pending timing trusts late metadata and otherwise compares zoned schedule timestamps', () => {
+    assert.equal(isReturnPendingStatus('return_pending'), true);
+    assert.equal(isReturnPendingStatus('Return Pending'), true);
+    assert.equal(isReturnPendingStatus('Borrowed'), false);
+
+    assert.deepEqual(
+      getReturnGracePeriodStatus({
+        returnRequestedAt: '2026-12-09T12:00:00Z',
+        scheduledReturnAt: '2026-12-09T10:00:00Z',
+        isLate: false,
+        lateMinutes: 0,
+      }),
+      { status: 'within-grace', lateMinutes: 0 },
+    );
+    assert.deepEqual(
+      getReturnGracePeriodStatus({
+        returnRequestedAt: '2026-12-09T10:31:00Z',
+        scheduledReturnAt: '2026-12-09T10:00:00Z',
+      }),
+      { status: 'late', lateMinutes: 1 },
+    );
+    assert.deepEqual(
+      getReturnGracePeriodStatus({
+        returnRequestedAt: '2026-12-09T10:31:00Z',
+        scheduledReturnAt: '2026-12-09T10:00:00Z',
+        isLate: true,
+        lateMinutes: 4,
+      }),
+      { status: 'late', lateMinutes: 4 },
+    );
+    assert.deepEqual(
+      getReturnGracePeriodStatus({
+        returnRequestedAt: '2026-12-09 10:31:00',
+        scheduledReturnAt: '2026-12-09 10:00:00',
+      }),
+      { status: 'unknown', lateMinutes: null },
+    );
+  });
+
+  test('only requests whose active progress is pending are eligible for rejection', () => {
+    assert.equal(isPendingRequestStatus({ progress: 'Pending' }), true);
+    assert.equal(isPendingRequestStatus({ progress: 'pending', status: 'Rejected' }), true);
+    assert.equal(isPendingRequestStatus({ progress: 'return_pending', status: 'Pending' }), false);
+    assert.equal(isPendingRequestStatus({ status: 'Pending' }), true);
+
+    for (const status of ['Approved', 'Ready-To-Claim', 'Borrowed', 'Return Pending', 'Returned', 'Rejected']) {
+      assert.equal(isPendingRequestStatus(status), false, `${status} must not be rejectable`);
+    }
   });
 });

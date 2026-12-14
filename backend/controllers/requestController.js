@@ -463,11 +463,7 @@ export const requestReturnItem = async (req, res) => {
     const endOfUse = new Date(request.end_of_use);
     const diffMs = now.getTime() - endOfUse.getTime();
     const elapsedMinutes = Math.floor(diffMs / (1000 * 60));
-    const GRACE_PERIOD_MINUTES = 30;
-
-    // 0 to 30 mins elapsed = within grace period (no penalty)
-    // 31 mins or more elapsed = late (penalty triggered)
-    const isLate = elapsedMinutes > GRACE_PERIOD_MINUTES;
+    const isLate = elapsedMinutes > 30;
     const lateMinutes = isLate ? elapsedMinutes : 0;
 
     // 3. Update public.request_form_tbl
@@ -481,10 +477,14 @@ export const requestReturnItem = async (req, res) => {
         updated_at: now.toISOString()
       })
       .eq('reqform_id', reqformId)
+      .eq('status', 'borrowed')
       .select()
-      .single();
+      .maybeSingle();
 
     if (updateError) throw updateError;
+    if (!updatedRequest) {
+      return res.status(409).json({ success: false, error: 'Request status changed. Refresh before returning this item.' });
+    }
 
     // 4. Apply Automatic Penalty to public.profiles ONLY if isLate === true (31+ minutes elapsed)
     if (isLate) {
@@ -494,9 +494,7 @@ export const requestReturnItem = async (req, res) => {
         .eq('id', userId)
         .single();
 
-      if (profileError && profileError.code !== 'PGRST116') {
-        console.error('Error fetching profile warnings:', profileError);
-      }
+      if (profileError) throw profileError;
 
       const currentWarnings = Number(profile?.warnings || 0);
       const newWarnings = currentWarnings + 1;
@@ -517,9 +515,7 @@ export const requestReturnItem = async (req, res) => {
         .update(profileUpdate)
         .eq('id', userId);
 
-      if (profileUpdateError) {
-        console.error('Error updating user profile warnings and suspension:', profileUpdateError);
-      }
+      if (profileUpdateError) throw profileUpdateError;
     }
 
     return res.status(200).json({

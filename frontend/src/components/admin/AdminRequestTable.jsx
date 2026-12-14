@@ -7,6 +7,7 @@ import {
   getRequestItemSummary,
   getRequestorShortName,
   getRequestorSubline,
+  isReturnPendingStatus,
 } from './adminRequestHelpers';
 
 function IconEmpty() {
@@ -78,28 +79,28 @@ export default function AdminRequestTable({
   return (
     <div className={`bg-white ${cardRounding} border border-[#d3d3d3] shadow-sm overflow-hidden mb-8`}>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left min-w-[960px]">
+        <table className="w-full min-w-[984px] table-fixed border-collapse text-left">
           <thead>
             <tr className="bg-[#550000] text-white uppercase text-xs font-bold tracking-wider">
-              <th scope="col" className="py-3.5 px-4 text-left font-bold w-28 whitespace-nowrap">
+              <th scope="col" className="py-3.5 px-3 text-left font-bold w-24 whitespace-nowrap">
                 ID
               </th>
-              <th scope="col" className="py-3.5 pl-4 pr-2 text-left font-bold min-w-[175px]">
+              <th scope="col" className="py-3.5 pl-3 pr-2 text-left font-bold w-[150px]">
                 REQUESTOR NAME
               </th>
-              <th scope="col" className="py-3.5 pl-2 pr-4 text-left font-bold min-w-[240px]">
+              <th scope="col" className="py-3.5 pl-2 pr-3 text-left font-bold w-[200px]">
                 ITEM NAME
               </th>
-              <th scope="col" className="py-3.5 px-4 text-left font-bold w-36 whitespace-nowrap">
+              <th scope="col" className="py-3.5 px-3 text-left font-bold w-32 whitespace-nowrap">
                 START OF USE
               </th>
-              <th scope="col" className="py-3.5 px-4 text-left font-bold w-36 whitespace-nowrap">
+              <th scope="col" className="py-3.5 px-3 text-left font-bold w-32 whitespace-nowrap">
                 END OF USE
               </th>
-              <th scope="col" className="py-3.5 px-4 text-center font-bold w-32 whitespace-nowrap">
+              <th scope="col" className="py-3.5 px-3 text-center font-bold w-28 whitespace-nowrap">
                 STATUS
               </th>
-              <th scope="col" className="py-3.5 px-4 text-center font-bold w-44 whitespace-nowrap">
+              <th scope="col" className="py-3.5 px-2 text-center font-bold w-40 whitespace-nowrap">
                 ACTION
               </th>
             </tr>
@@ -113,25 +114,28 @@ export default function AdminRequestTable({
                 const subline = getRequestorSubline(row);
                 const itemSummary = getRequestItemSummary(row, requestType);
                 const isRead = isAdminItemRead(readScope, row.id, readIds);
+                const isReturnPending = isReturnPendingStatus(row.progress || row.status);
 
                 return (
                   <tr
                     key={row.id}
                     onClick={() => onRowClick?.(row)}
                     className={`transition-colors cursor-pointer ${
-                      isRead
-                        ? 'bg-[#f0eeee] hover:bg-[#e7e4e4] text-[#444444]'
-                        : 'bg-white hover:bg-[#faf8f8]'
+                      isReturnPending
+                        ? 'bg-white hover:bg-white font-bold [&_td]:!text-[#111111] [&_td_*]:!text-[#111111] [&_td_*]:!font-bold'
+                        : isRead
+                          ? 'bg-[#f0eeee] hover:bg-[#e7e4e4] text-[#444444]'
+                          : 'bg-white hover:bg-[#faf8f8]'
                     }`}
                     title="Click to view full request details"
                   >
-                    <td className="py-4 px-4 align-middle whitespace-nowrap">
+                    <td className="py-4 px-3 align-middle whitespace-nowrap">
                       <span className="text-[#550000] font-bold text-xs font-mono">
                         {ticketId}
                       </span>
                     </td>
 
-                    <td className="py-4 pl-4 pr-2 align-middle">
+                    <td className="py-4 pl-3 pr-2 align-middle">
                       <div className={`text-sm font-bold leading-snug ${isRead ? 'text-[#444444]' : 'text-[#222222]'}`}>
                         {shortName}
                       </div>
@@ -142,7 +146,7 @@ export default function AdminRequestTable({
                       )}
                     </td>
 
-                    <td className="py-4 pl-2 pr-4 align-middle max-w-[320px]">
+                    <td className="py-4 pl-2 pr-3 align-middle max-w-[320px]">
                       <div
                         className={`text-sm font-semibold leading-snug line-clamp-2 ${isRead ? 'text-[#444444]' : 'text-[#222222]'}`}
                         title={itemSummary.primary}
@@ -159,20 +163,20 @@ export default function AdminRequestTable({
                       )}
                     </td>
 
-                    <td className="py-4 px-4 align-middle">
+                    <td className="py-4 px-3 align-middle">
                       <FormattedDateTimeCell value={row.startOfUse || row.timeOfUse} />
                     </td>
 
-                    <td className="py-4 px-4 align-middle">
+                    <td className="py-4 px-3 align-middle">
                       <FormattedDateTimeCell value={row.endOfUse || row.expectedReturn} />
                     </td>
 
-                    <td className="py-4 px-4 text-center align-middle whitespace-nowrap">
+                    <td className="py-4 px-3 text-center align-middle whitespace-nowrap">
                       <AdminStatusBadge status={row.progress || row.status} />
                     </td>
 
                     <td
-                      className="py-4 px-4 text-center align-middle whitespace-nowrap"
+                      className="py-4 px-2 text-center align-middle whitespace-nowrap"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="inline-flex items-center justify-center gap-2">

@@ -14,7 +14,7 @@ export default function StatusFolderTabs({
     <div
       role="tablist"
       aria-label="Filter requests by status"
-      className="flex flex-wrap items-end gap-1.5 px-0 -mb-px relative z-10"
+      className="flex min-w-0 flex-wrap items-end gap-2 px-0 -mb-px relative z-10"
     >
       {tabs.map((tab) => {
         const isActive = activeTab === tab.value;
@@ -28,8 +28,8 @@ export default function StatusFolderTabs({
             onClick={() => onSelectTab(tab.value)}
             className={`inline-flex items-center gap-2 rounded-t-xl border transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap text-xs sm:text-sm ${
               isActive
-                ? 'border-b-0 border-[#550000] bg-[#550000] text-white font-bold px-4 py-2.5 pb-[11px] shadow-xs'
-                : 'border-[#d3d3d3] bg-[#eae5e5] hover:bg-[#f7f3f3] text-[#444444] font-semibold px-4 py-2'
+                ? 'border-b-0 border-[#550000] bg-[#550000] text-white font-bold px-3 py-2.5 pb-[11px] shadow-xs'
+                : 'border-[#d3d3d3] bg-[#eae5e5] hover:bg-[#f7f3f3] text-[#444444] font-semibold px-3 py-2'
             }`}
           >
             <span>{tab.label}</span>

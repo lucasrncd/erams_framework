@@ -26,6 +26,68 @@ const DEFAULT_STATUS_KEYS = [
   'Cancelled',
 ];
 
+export function isReturnPendingStatus(status) {
+  return String(status || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ') === 'return pending';
+}
+
+export function isPendingRequestStatus(requestOrStatus) {
+  const status = typeof requestOrStatus === 'string'
+    ? requestOrStatus
+    : requestOrStatus?.progress || requestOrStatus?.status;
+  return String(status || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ') === 'pending';
+}
+
+export function getReturnGracePeriodStatus({
+  returnRequestedAt,
+  scheduledReturnAt,
+  isLate,
+  lateMinutes,
+} = {}) {
+  const parsedLateMinutes = Number(lateMinutes);
+  if (typeof isLate === 'boolean') {
+    if (!isLate) return { status: 'within-grace', lateMinutes: 0 };
+    if (lateMinutes !== null && lateMinutes !== undefined && Number.isFinite(parsedLateMinutes)) {
+      return { status: 'late', lateMinutes: Math.max(0, parsedLateMinutes) };
+    }
+  } else if (lateMinutes !== null && lateMinutes !== undefined && Number.isFinite(parsedLateMinutes)) {
+    return parsedLateMinutes > 0
+      ? { status: 'late', lateMinutes: parsedLateMinutes }
+      : { status: 'within-grace', lateMinutes: 0 };
+  }
+
+  const parseZonedTimestamp = (value) => {
+    if (typeof value !== 'string' || !/(Z|[+-]\d{2}:?\d{2})$/i.test(value.trim())) {
+      return null;
+    }
+    const timestamp = new Date(value.trim()).getTime();
+    return Number.isFinite(timestamp) ? timestamp : null;
+  };
+  const requestedAt = parseZonedTimestamp(returnRequestedAt);
+  const scheduledAt = parseZonedTimestamp(scheduledReturnAt);
+  if (requestedAt === null || scheduledAt === null) {
+    return { status: 'unknown', lateMinutes: null };
+  }
+
+  const lateMs = requestedAt - scheduledAt;
+  const gracePeriodMs = 30 * 60 * 1000;
+  if (lateMs <= gracePeriodMs) {
+    return { status: 'within-grace', lateMinutes: 0 };
+  }
+
+  return {
+    status: 'late',
+    lateMinutes: Math.ceil((lateMs - gracePeriodMs) / 60000),
+  };
+}
+
 /**
  * Formats a numeric or string request ID into REQ-0001 ticket format.
  */
@@ -161,13 +223,13 @@ export function isBackendConnectionError(error) {
  * Standard 7-column skeleton configuration matching Resources, Equipments, and Archived tables.
  */
 export const REQUEST_TABLE_SKELETON_COLUMNS = [
-  { key: 'id', headerWidth: 'w-10', thClass: 'w-28', variant: 'code' },
-  { key: 'requestor', headerWidth: 'w-28', thClass: 'min-w-[180px]', variant: 'twoLine' },
-  { key: 'item', headerWidth: 'w-24', thClass: 'min-w-[220px]', variant: 'twoLine' },
-  { key: 'start', headerWidth: 'w-24', thClass: 'w-36', variant: 'dateTime' },
-  { key: 'end', headerWidth: 'w-20', thClass: 'w-36', variant: 'dateTime' },
-  { key: 'status', headerWidth: 'w-16', align: 'center', thClass: 'w-32', variant: 'badge' },
-  { key: 'action', headerWidth: 'w-16', align: 'center', thClass: 'w-44', variant: 'actions' },
+  { key: 'id', headerWidth: 'w-10', thClass: 'w-24', variant: 'code' },
+  { key: 'requestor', headerWidth: 'w-28', thClass: 'w-[150px]', variant: 'twoLine' },
+  { key: 'item', headerWidth: 'w-24', thClass: 'w-[200px]', variant: 'twoLine' },
+  { key: 'start', headerWidth: 'w-24', thClass: 'w-32', variant: 'dateTime' },
+  { key: 'end', headerWidth: 'w-20', thClass: 'w-32', variant: 'dateTime' },
+  { key: 'status', headerWidth: 'w-16', align: 'center', thClass: 'w-28', variant: 'badge' },
+  { key: 'action', headerWidth: 'w-16', align: 'center', thClass: 'w-40', variant: 'actions' },
 ];
 
 export const DEFAULT_RESOURCE_REQUEST_FILTERS = {

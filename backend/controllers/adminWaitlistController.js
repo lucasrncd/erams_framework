@@ -10,6 +10,7 @@ const PROFILE_COLUMNS = [
   'middle_name',
   'ext_name',
   'email',
+  'school_email',
   'address',
   'department',
   'college',
@@ -43,7 +44,7 @@ const initials = (profile) => [
 const mapWaitlistProfile = (profile) => ({
   id: profile.id,
   fullName: composeName(profile),
-  email: profile.email || '',
+  email: profile.email || profile.school_email || '',
   employeeNo: profile.id_number || '',
   address: profile.address || '',
   department: profile.department || '',
@@ -82,6 +83,7 @@ export const listWaitlist = async (req, res) => {
       return [
         composeName(profile),
         profile.email,
+        profile.school_email,
         profile.id_number,
         profile.department,
         profile.course,

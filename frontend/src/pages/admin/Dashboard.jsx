@@ -239,8 +239,9 @@ export default function Dashboard() {
   ];
 
   // Vertical Bar Chart Data (Thicker Bars)
+  const EXCLUDED_REPORT_STATUSES = new Set(['not processed', 'approved']);
   const requestReportData = periodicReport
-    .filter((row) => row.status !== 'Not Processed')
+    .filter((row) => !EXCLUDED_REPORT_STATUSES.has(String(row?.status || '').trim().toLowerCase()))
     .map((row) => ({ label: row.status, count: row.count }));
   const maxRequestCount = Math.max(...requestReportData.map((row) => row.count), 1);
   const requestChartStep = Math.max(1, Math.ceil(maxRequestCount / 5));
@@ -260,8 +261,8 @@ export default function Dashboard() {
       {/* Main Content Viewport */}
       <main className="flex-1 min-w-0 p-6 md:p-8 overflow-y-auto">
         {/* ── 1. Top Header Box (Aligned with EditCatalog.jsx) ── */}
-        <div className="bg-white rounded-2xl border border-[#d3d3d3] p-6 shadow-sm mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div>
+        <div className="bg-white rounded-2xl border border-[#d3d3d3] p-6 shadow-sm mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 min-w-0">
+          <div className="min-w-0">
             <h1 className="text-2xl font-bold text-[#222222]">
               Admin Dashboard
             </h1>
@@ -271,7 +272,7 @@ export default function Dashboard() {
           </div>
 
           {/* Toggle Capsule: Resources vs Equipment */}
-          <div className="bg-[#e8e4e4] p-1 rounded-full flex items-center gap-1 border border-[#d3d3d3]">
+          <div className="bg-[#e8e4e4] p-1 rounded-full flex flex-wrap items-center gap-1 border border-[#d3d3d3] max-w-full">
             <button
               type="button"
               onClick={() => handleToggleSwitch('resource')}
@@ -516,27 +517,27 @@ export default function Dashboard() {
               </div>
 
               {/* RIGHT COLUMN (7 cols): Request Report + Requestor's Report */}
-              <div className="lg:col-span-7 flex flex-col gap-6">
+              <div className="lg:col-span-7 flex flex-col gap-6 min-w-0">
                 {/* Request Report (Thicker Vertical Bar Chart) */}
-                <div className="bg-white rounded-2xl p-6 shadow-sm border border-[#d3d3d3] flex flex-col justify-between">
-                  <div>
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-6">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[#350003]">
+                <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-[#d3d3d3] flex flex-col justify-between min-w-0 overflow-hidden">
+                  <div className="min-w-0">
+                    <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3 mb-5 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[#350003] shrink-0">
                           <IconBarChart />
                         </span>
-                        <h2 className="text-base font-bold text-[#350003]">
+                        <h2 className="text-base font-bold text-[#350003] truncate">
                           Request Report
                         </h2>
                       </div>
-                      <div className="flex items-center gap-1.5 bg-gray-100/80 p-1 rounded-lg">
+                      <div className="flex flex-wrap items-center gap-1.5 bg-gray-100/80 p-1 rounded-lg max-w-full">
                         {['24 Hours', '3 Days', '1 Week', '30 Days', 'All Time'].map((filter) => (
                           <button
                             key={filter}
                             type="button"
                             onClick={() => handleTimeFilterChange(filter)}
                             aria-pressed={timeFilter === filter}
-                            className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                            className={`px-2.5 sm:px-3 py-1 rounded-md text-[11px] sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                               timeFilter === filter
                                 ? 'bg-[#350003] text-white shadow-sm'
                                 : 'text-gray-600 hover:text-gray-900'
@@ -556,85 +557,91 @@ export default function Dashboard() {
                     )}
 
                     {/* Vertical Bar Chart Visualizer */}
-                    <div aria-busy={reportLoading} className={`relative pt-4 pb-2 px-2 transition-opacity ${reportLoading ? 'opacity-60' : 'opacity-100'}`}>
+                    <div aria-busy={reportLoading} className={`relative pt-4 pb-2 transition-opacity min-w-0 ${reportLoading ? 'opacity-60' : 'opacity-100'}`}>
                       {/* Grid Lines & Y-Axis Scale */}
-                      <div className="relative h-48 w-full flex flex-col justify-between border-b border-gray-800">
-                        {Array.from({ length: 6 }, (_, index) => requestChartMaximum - index * requestChartStep).map((val) => (
-                          <div key={val} className="relative w-full flex items-center">
-                            <span className="absolute -left-6 text-xs font-medium text-gray-600 w-4 text-right">
-                              {val}
-                            </span>
-                            <div className="w-full border-b border-dashed border-gray-300" />
-                          </div>
-                        ))}
-
-                        {/* Thicker Bars Container */}
-                        <div className="absolute inset-0 pl-2 pr-2 flex items-end justify-around">
-                          {requestReportData.map((bar, idx) => (
-                            <div key={idx} className="flex flex-col items-center h-full justify-end flex-1 min-w-0 px-1">
-                              <div
-                                className="w-full max-w-16 bg-[#350003] rounded-t-2xl transition-all duration-300 hover:opacity-90"
-                                title={`${bar.label}: ${bar.count}`}
-                                style={{ height: `${(bar.count / requestChartMaximum) * 100}%` }}
-                              />
+                      <div className="relative h-48 w-full pl-8 pr-1 min-w-0">
+                        <div className="relative h-full w-full flex flex-col justify-between border-b border-gray-800">
+                          {Array.from({ length: 6 }, (_, index) => requestChartMaximum - index * requestChartStep).map((val) => (
+                            <div key={val} className="relative w-full flex items-center">
+                              <span className="absolute -left-8 text-[10px] sm:text-xs font-medium text-gray-600 w-6 text-right tabular-nums">
+                                {val}
+                              </span>
+                              <div className="w-full border-b border-dashed border-gray-300" />
                             </div>
                           ))}
-                        </div>
-                      </div>
 
-                      {/* X-Axis Labels */}
-                      <div className="flex items-center justify-around pl-2 pr-2 mt-3 text-xs font-extrabold text-gray-900">
-                        {requestReportData.map((bar, idx) => (
-                          <span key={idx} title={`${bar.label}: ${bar.count}`} className="flex-1 min-w-0 text-center text-[11px] break-words px-1">
-                            {bar.label}
-                          </span>
-                        ))}
+                          {/* Thicker Bars Container */}
+                          <div className="absolute inset-0 pl-1 pr-1 flex items-end justify-around gap-1 sm:gap-2 min-w-0">
+                            {requestReportData.map((bar, idx) => (
+                              <div key={idx} className="flex flex-col items-center h-full justify-end flex-1 min-w-0 px-0.5 sm:px-1">
+                                <div
+                                  className="w-full max-w-14 sm:max-w-16 bg-[#350003] rounded-t-2xl transition-all duration-300 hover:opacity-90 min-h-[2px]"
+                                  title={`${bar.label}: ${bar.count}`}
+                                  style={{ height: `${(bar.count / requestChartMaximum) * 100}%` }}
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* X-Axis Labels */}
+                        <div className="flex items-start justify-around pl-1 pr-1 mt-3 text-xs font-extrabold text-gray-900 gap-1 sm:gap-2 min-w-0">
+                          {requestReportData.map((bar, idx) => (
+                            <span
+                              key={idx}
+                              title={`${bar.label}: ${bar.count}`}
+                              className="flex-1 min-w-0 text-center text-[10px] sm:text-[11px] leading-tight break-words px-0.5"
+                            >
+                              {bar.label}
+                            </span>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
 
                 {/* Requestor's Report (Stacked Bar Chart) */}
-                <div className="bg-white rounded-2xl p-6 shadow-sm border border-[#d3d3d3] flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center gap-2 mb-6">
-                      <span className="text-[#350003]">
+                <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-[#d3d3d3] flex flex-col justify-between min-w-0 overflow-hidden">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 mb-4 sm:mb-6">
+                      <span className="text-[#350003] shrink-0">
                         <IconListFilter />
                       </span>
-                      <h2 className="text-base font-bold text-[#350003]">
+                      <h2 className="text-base font-bold text-[#350003] truncate">
                         Requestor&apos;s Report
                       </h2>
                     </div>
 
                     <p className="text-xs text-gray-600 mb-4">Top 3 by number of requests, excluding cancelled requests.</p>
                     {/* Stacked Bars List */}
-                    <div className="flex flex-col gap-4 mb-6">
+                    <div className="flex flex-col gap-4 mb-6 min-w-0">
                       {requestorsData.length === 0 && <p className="text-sm text-gray-500">No requestors recorded.</p>}
                       {requestorsData.map((person) => {
                         const itemTotal = (person.items || []).reduce((sum, item) => sum + item.value, 0);
                         return (
-                          <div key={person.id} className="flex items-center gap-3">
-                            <span title={person.name} className="w-24 text-xs font-bold text-gray-900 text-left truncate">{person.name}</span>
-                            <div role="img" aria-label={`${person.name}: ${person.total} requests`} title={`${person.name}: ${person.total} requests`} className="flex-1 h-3.5 bg-gray-100 rounded-full overflow-hidden">
-                              <div className="h-full flex" style={{ width: `${person.total / maxRequestorCount * 100}%` }}>
+                          <div key={person.id} className="flex items-center gap-2 sm:gap-3 min-w-0">
+                            <span title={person.name} className="w-20 sm:w-24 text-xs font-bold text-gray-900 text-left truncate shrink-0">{person.name}</span>
+                            <div role="img" aria-label={`${person.name}: ${person.total} requests`} title={`${person.name}: ${person.total} requests`} className="flex-1 min-w-0 h-3.5 bg-gray-100 rounded-full overflow-hidden">
+                              <div className="h-full flex min-w-0" style={{ width: `${person.total / maxRequestorCount * 100}%` }}>
                                 {(person.items || []).map((seg) => (
                                   <div key={seg.label} title={`${seg.label}: ${seg.value} requested`} className="h-full"
                                     style={{ width: `${itemTotal ? seg.value / itemTotal * 100 : 0}%`, backgroundColor: requestorColors[seg.label] }} />
                                 ))}
                               </div>
                             </div>
-                            <span className="text-xs font-bold text-gray-700 whitespace-nowrap">{person.total} requests</span>
+                            <span className="text-[11px] sm:text-xs font-bold text-gray-700 whitespace-nowrap shrink-0">{person.total} requests</span>
                           </div>
                         );
                       })}
                     </div>
 
                     {/* Bottom Color Legend */}
-                    <div className="flex flex-wrap items-center justify-center gap-4 text-[10px] font-extrabold text-gray-800 border-t border-gray-100 pt-3">
+                    <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-[10px] font-extrabold text-gray-800 border-t border-gray-100 pt-3">
                       {requestorLabels.map((label) => (
-                        <div key={label} className="flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: requestorColors[label] }} />
-                          <span>{label}</span>
+                        <div key={label} className="flex items-center gap-1.5 min-w-0 max-w-full">
+                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: requestorColors[label] }} />
+                          <span className="truncate">{label}</span>
                         </div>
                       ))}
                     </div>

@@ -1,16 +1,11 @@
 import { notifyError } from "../../services/adminNotifications";
 import { useState, useEffect } from "react";
 import ConfirmDeleteModal from "./ConfirmDeleteModal";
+import { RESOURCE_CATEGORIES, getCategory } from "../../constants/categories";
 
-const CATEGORY_OPTIONS = [
-  "Management Information Systems (MIS) & Organizational Automation",
-  "Artificial Intelligence (AI), Machine Learning & Computer Vision",
-  "E-Commerce, Point of Sale (POS) & Online Booking/Service Platforms",
-  "Internet of Things (IoT), Robotics, Biometrics & Geolocation Systems",
-  "Interactive Media, E-Learning, Game Development & AR/VR",
-];
-
+const CATEGORY_OPTIONS = RESOURCE_CATEGORIES.map((category) => category.full);
 const COURSE_OPTIONS = ["BSCS", "BSIT", "BSIS"];
+const BASE_YEAR_OPTIONS = ["2026", "2025", "2024", "2023", "2022"];
 
 /**
  * EditResourceModal Component
@@ -50,14 +45,25 @@ export default function EditResourceModal({
 
   useEffect(() => {
     if (resource) {
+      const rawCategory = String(resource.category || "").trim();
+      const matchedCategory = getCategory(rawCategory);
+      const normalizedCategory = matchedCategory?.full || rawCategory || CATEGORY_OPTIONS[0];
+
+      const rawCourse = String(resource.course || "").trim().toUpperCase();
+      const normalizedCourse = COURSE_OPTIONS.includes(rawCourse)
+        ? rawCourse
+        : (String(resource.course || "").trim() || "BSCS");
+
+      const normalizedYear = String(resource.year ?? "").trim();
+
       setFormData({
         id: resource.resource_id || resource.id || "",
         resource_code: resource.resource_code || resource.resourceCode || "",
         title: resource.title || "",
         authors: resource.authors || "",
-        year: resource.year || "",
-        course: resource.course || "BSCS",
-        category: resource.category || CATEGORY_OPTIONS[0],
+        year: normalizedYear,
+        course: normalizedCourse,
+        category: normalizedCategory,
         abstract: resource.abstract || "",
         isAvailable: resource.is_available ?? resource.isAvailable ?? true,
       });
@@ -77,6 +83,16 @@ export default function EditResourceModal({
   }, [isOpen, onClose, busy, showConfirmDelete]);
 
   if (!isOpen || !resource) return null;
+
+  const categoryOptions = CATEGORY_OPTIONS.includes(formData.category)
+    ? CATEGORY_OPTIONS
+    : [formData.category, ...CATEGORY_OPTIONS].filter(Boolean);
+  const courseOptions = COURSE_OPTIONS.includes(formData.course)
+    ? COURSE_OPTIONS
+    : [formData.course, ...COURSE_OPTIONS].filter(Boolean);
+  const yearOptions = BASE_YEAR_OPTIONS.includes(String(formData.year))
+    ? BASE_YEAR_OPTIONS
+    : (formData.year ? [String(formData.year), ...BASE_YEAR_OPTIONS] : BASE_YEAR_OPTIONS);
 
   const handleChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -233,32 +249,33 @@ export default function EditResourceModal({
                 </div>
 
                 {/* Right Column: Category (Styled Dropdown) */}
-                <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all relative">
+                <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all relative min-w-0">
                   <label
                     htmlFor="edit-category"
                     className="text-xs font-semibold text-[#222222] block mb-1"
                   >
                     Category:
                   </label>
-                  <div className="relative">
+                  <div className="relative min-w-0">
                     <select
                       id="edit-category"
                       value={formData.category}
                       onChange={(e) => handleChange("category", e.target.value)}
-                      className="w-full bg-transparent text-base font-bold text-[#111111] focus:outline-none cursor-pointer pr-8 appearance-none truncate"
+                      className="w-full min-w-0 bg-transparent text-base font-bold text-[#111111] focus:outline-none cursor-pointer pr-10 appearance-none truncate"
                     >
-                      {CATEGORY_OPTIONS.map((cat) => (
+                      {categoryOptions.map((cat) => (
                         <option key={cat} value={cat}>
                           {cat}
                         </option>
                       ))}
                     </select>
-                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-1 text-[#444444]">
+                    <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[#444444]">
                       <svg
                         className="w-4 h-4"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
+                        aria-hidden="true"
                       >
                         <path
                           strokeLinecap="round"
@@ -298,50 +315,76 @@ export default function EditResourceModal({
                 </div>
 
                 {/* Middle Column: Publication Year */}
-                <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all">
+                <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all relative min-w-0">
                   <label
                     htmlFor="edit-year"
                     className="text-xs font-semibold text-[#222222] block mb-1"
                   >
                     Publication Year:
                   </label>
-                  <input
-                    id="edit-year"
-                    type="number"
-                    value={formData.year}
-                    onChange={(e) => handleChange("year", e.target.value)}
-                    placeholder="e.g., 2025"
-                    className="w-full bg-transparent text-base font-bold text-[#111111] focus:outline-none placeholder:font-normal placeholder:text-[#999999]"
-                  />
+                  <div className="relative min-w-0">
+                    <select
+                      id="edit-year"
+                      value={formData.year}
+                      onChange={(e) => handleChange("year", e.target.value)}
+                      className="w-full min-w-0 bg-transparent text-base font-bold text-[#111111] focus:outline-none cursor-pointer pr-10 appearance-none"
+                    >
+                      <option value="" disabled>
+                        Select year
+                      </option>
+                      {yearOptions.map((yr) => (
+                        <option key={yr} value={yr}>
+                          {yr}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[#444444]">
+                      <svg
+                        className="w-4 h-4"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2.5"
+                          d="M19 9l-7 7-7-7"
+                        />
+                      </svg>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Right Column: Course (Styled Dropdown) */}
-                <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all relative">
+                <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all relative min-w-0">
                   <label
                     htmlFor="edit-course"
                     className="text-xs font-semibold text-[#222222] block mb-1"
                   >
                     Course:
                   </label>
-                  <div className="relative">
+                  <div className="relative min-w-0">
                     <select
                       id="edit-course"
                       value={formData.course}
                       onChange={(e) => handleChange("course", e.target.value)}
-                      className="w-full bg-transparent text-base font-bold text-[#111111] focus:outline-none cursor-pointer pr-8 appearance-none"
+                      className="w-full min-w-0 bg-transparent text-base font-bold text-[#111111] focus:outline-none cursor-pointer pr-10 appearance-none"
                     >
-                      {COURSE_OPTIONS.map((crs) => (
+                      {courseOptions.map((crs) => (
                         <option key={crs} value={crs}>
                           {crs}
                         </option>
                       ))}
                     </select>
-                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-1 text-[#444444]">
+                    <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[#444444]">
                       <svg
                         className="w-4 h-4"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
+                        aria-hidden="true"
                       >
                         <path
                           strokeLinecap="round"

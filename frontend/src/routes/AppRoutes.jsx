@@ -112,8 +112,8 @@ export default function AppRoutes() {
       <Route path="/request/step-4" element={<Navigate to="/request/terms" replace />} />
 
       {/* ── Admin Module ── */}
-      {/* Convenience redirect: /admin → /admin/dashboard */}
-      <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+      {/* /admin and /admin/* are both protected by AdminRoutes. */}
+      <Route path="/admin" element={<AdminRoutes />} />
       {/* Canonical: /admin/* (delegates to modular AdminRoutes) */}
       <Route path="/admin/*" element={<AdminRoutes />} />
 

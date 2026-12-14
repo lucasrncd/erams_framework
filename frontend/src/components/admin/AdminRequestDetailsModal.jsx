@@ -1,7 +1,12 @@
 import { useEffect } from 'react';
 import AdminStatusBadge from './AdminStatusBadge';
 import { formatRequestDate } from '../../services/requestDate';
-import { formatTicketId, getRequestorFullName } from './adminRequestHelpers';
+import {
+  formatTicketId,
+  getRequestorFullName,
+  getReturnGracePeriodStatus,
+  isReturnPendingStatus,
+} from './adminRequestHelpers';
 
 function formatTimestampLine(value) {
   const formatted = formatRequestDate(value);
@@ -63,6 +68,14 @@ export default function AdminRequestDetailsModal({
   const fullName = getRequestorFullName(request);
   const profile = request.profile || {};
   const statusLabel = request.progress || request.status || 'Pending';
+  const isReturnPending = isReturnPendingStatus(statusLabel);
+  const returnRequestedAt = request.returnRequestedAt || request.return_requested_at;
+  const returnGraceStatus = getReturnGracePeriodStatus({
+    returnRequestedAt,
+    scheduledReturnAt: request.expectedReturn || request.endOfUse,
+    isLate: request.isLate,
+    lateMinutes: request.lateMinutes,
+  });
   const canUpdate = mode === 'active' && !['Returned', 'Cancelled', 'Rejected'].includes(statusLabel);
   const canArchive = mode === 'active' && ['Returned', 'Cancelled', 'Rejected'].includes(statusLabel);
   const reviewerFullName = request.reviewer
@@ -293,15 +306,29 @@ export default function AdminRequestDetailsModal({
               <DetailField label="Reviewed By" value={reviewedByDisplay} />
               <DetailField label="Claimed At" value={formatTimestampLine(request.claimedAt)} />
               <DetailField label="Returned At" value={formatTimestampLine(request.returnedAt)} />
-              {request.returnRequestedAt && (
-                <DetailField label="Return Requested At" value={formatTimestampLine(request.returnRequestedAt)} />
+              {(isReturnPending || returnRequestedAt) && (
+                <DetailField label="Return Requested At" value={formatTimestampLine(returnRequestedAt)} />
               )}
               <div>
                 <span className="text-[11px] font-semibold text-[#666666] uppercase tracking-wider block">
-                  Late Return Status
+                  {isReturnPending ? 'Return Request Window' : 'Late Return Status'}
                 </span>
                 <div className="mt-1">
-                  {request.isLate ? (
+                  {isReturnPending ? (
+                    returnGraceStatus.status === 'late' ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200">
+                        Late (+{returnGraceStatus.lateMinutes} mins — 1 warning added)
+                      </span>
+                    ) : returnGraceStatus.status === 'within-grace' ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Within 30-minute grace period
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200">
+                        Return timing unavailable
+                      </span>
+                    )
+                  ) : request.isLate ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200">
                       Late ({request.lateMinutes || 0} mins)
                     </span>
@@ -370,7 +397,33 @@ export default function AdminRequestDetailsModal({
                         : 'bg-[#550000] hover:bg-[#3a0000] text-white cursor-pointer shadow-xs'
                     }`}
                   >
-                    Update Status
+                    {saving && canUpdate ? (
+                      <span className="inline-flex items-center gap-2">
+                        <svg
+                          className="h-4 w-4 animate-spin"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          aria-hidden="true"
+                        >
+                          <circle
+                            className="opacity-25"
+                            cx="12"
+                            cy="12"
+                            r="10"
+                            stroke="currentColor"
+                            strokeWidth="4"
+                          />
+                          <path
+                            className="opacity-75"
+                            fill="currentColor"
+                            d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z"
+                          />
+                        </svg>
+                        Updating &amp; Sending Email...
+                      </span>
+                    ) : (
+                      'Update Status'
+                    )}
                   </button>
                 )}
                 {onArchive && (

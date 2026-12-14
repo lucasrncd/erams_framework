@@ -1,15 +1,10 @@
 import { notifyError } from "../../services/adminNotifications";
 import { useState, useEffect, useRef } from "react";
+import { RESOURCE_CATEGORIES } from "../../constants/categories";
 
-const CATEGORY_OPTIONS = [
-  "Management Information Systems (MIS) & Organizational Automation",
-  "Artificial Intelligence (AI), Machine Learning & Computer Vision",
-  "E-Commerce, Point of Sale (POS) & Online Booking/Service Platforms",
-  "Internet of Things (IoT), Robotics, Biometrics & Geolocation Systems",
-  "Interactive Media, E-Learning, Game Development & AR/VR",
-];
-
+const CATEGORY_OPTIONS = RESOURCE_CATEGORIES.map((category) => category.full);
 const COURSE_OPTIONS = ["BSCS", "BSIT", "BSIS"];
+const YEAR_OPTIONS = ["2026", "2025", "2024", "2023", "2022"];
 
 /**
  * AddResourceModal Component
@@ -207,19 +202,19 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
               </div>
 
               {/* Right Column: Category (Styled Dropdown) */}
-              <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all relative">
+              <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all relative min-w-0">
                 <label
                   htmlFor="add-category"
                   className="text-xs font-semibold text-[#222222] block mb-1"
                 >
                   Category:
                 </label>
-                <div className="relative">
+                <div className="relative min-w-0">
                   <select
                     id="add-category"
                     value={formData.category}
                     onChange={(e) => handleChange("category", e.target.value)}
-                    className="w-full bg-transparent text-base font-bold text-[#111111] focus:outline-none cursor-pointer pr-8 appearance-none truncate"
+                    className="w-full min-w-0 bg-transparent text-base font-bold text-[#111111] focus:outline-none cursor-pointer pr-10 appearance-none truncate"
                   >
                     {CATEGORY_OPTIONS.map((cat) => (
                       <option key={cat} value={cat}>
@@ -227,12 +222,13 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
                       </option>
                     ))}
                   </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-1 text-[#444444]">
+                  <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[#444444]">
                     <svg
                       className="w-4 h-4"
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
+                      aria-hidden="true"
                     >
                       <path
                         strokeLinecap="round"
@@ -272,37 +268,59 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
               </div>
 
               {/* Middle Column: Publication Year */}
-              <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all">
+              <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all relative min-w-0">
                 <label
                   htmlFor="add-year"
                   className="text-xs font-semibold text-[#222222] block mb-1"
                 >
                   Publication Year:
                 </label>
-                <input
-                  id="add-year"
-                  type="number"
-                  value={formData.year}
-                  onChange={(e) => handleChange("year", e.target.value)}
-                  placeholder="e.g., 2026"
-                  className="w-full bg-transparent text-base font-bold text-[#111111] focus:outline-none placeholder:font-normal placeholder:text-[#999999]"
-                />
+                <div className="relative min-w-0">
+                  <select
+                    id="add-year"
+                    value={formData.year}
+                    onChange={(e) => handleChange("year", e.target.value)}
+                    className="w-full min-w-0 bg-transparent text-base font-bold text-[#111111] focus:outline-none cursor-pointer pr-10 appearance-none"
+                  >
+                    {YEAR_OPTIONS.map((yr) => (
+                      <option key={yr} value={yr}>
+                        {yr}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[#444444]">
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2.5"
+                        d="M19 9l-7 7-7-7"
+                      />
+                    </svg>
+                  </div>
+                </div>
               </div>
 
               {/* Right Column: Course (Styled Dropdown) */}
-              <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all relative">
+              <div className="p-3.5 sm:p-4 bg-[#f4f4f4] rounded-2xl border border-transparent focus-within:border-[#550000]/40 transition-all relative min-w-0">
                 <label
                   htmlFor="add-course"
                   className="text-xs font-semibold text-[#222222] block mb-1"
                 >
                   Course:
                 </label>
-                <div className="relative">
+                <div className="relative min-w-0">
                   <select
                     id="add-course"
                     value={formData.course}
                     onChange={(e) => handleChange("course", e.target.value)}
-                    className="w-full bg-transparent text-base font-bold text-[#111111] focus:outline-none cursor-pointer pr-8 appearance-none"
+                    className="w-full min-w-0 bg-transparent text-base font-bold text-[#111111] focus:outline-none cursor-pointer pr-10 appearance-none"
                   >
                     {COURSE_OPTIONS.map((crs) => (
                       <option key={crs} value={crs}>
@@ -310,12 +328,13 @@ export default function AddResourceModal({ isOpen, onClose, onAdd }) {
                       </option>
                     ))}
                   </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-1 text-[#444444]">
+                  <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[#444444]">
                     <svg
                       className="w-4 h-4"
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
+                      aria-hidden="true"
                     >
                       <path
                         strokeLinecap="round"

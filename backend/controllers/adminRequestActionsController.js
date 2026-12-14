@@ -3,6 +3,7 @@ import { supabaseAdmin } from '../config/supabase.js';
 import { toDbStatus, toUiStatus } from '../utils/statusMap.js';
 import { isAllowedRequestTransition } from '../utils/requestTransitions.js';
 import { canArchiveStatus } from '../utils/archivePolicy.js';
+import { sendRequestStatusEmail } from '../services/emailService.js';
 
 const parseRequestId = (value) => {
   const id = Number(value);
@@ -82,28 +83,104 @@ export const updateAdminRequestProgress = async (req, res) => {
   }
   if (status === 'returned' && !returnConfirmed) return res.status(400).json({ success: false, error: 'Return confirmation is required before completing this request.' });
 
-  const now = new Date().toISOString();
-  const update = { status, updated_at: now };
-  if (status === 'cancelled') Object.assign(update, { cancellation_reason: remarks, cancelled_at: now });
-  if (status === 'rejected') update.rejection_reason = rejectionReason;
-  if (status === 'borrowed') update.claimed_at = now;
-  if (status === 'returned') update.returned_at = now;
-  if (['ready_to_claim', 'borrowed', 'returned', 'cancelled', 'rejected'].includes(status)) {
-    update.reviewed_by = req.admin.id;
-  }
-  // TODO: Enable equipment stock changes on borrowed/returned only after team approval.
-
   try {
+    const { data: current, error: readError } = await supabaseAdmin
+      .from('request_form_tbl')
+      .select('reqform_id, user_id, type, status, purpose, start_of_use, end_of_use, return_requested_at, is_late, late_minutes')
+      .eq('reqform_id', requestId)
+      .maybeSingle();
+    if (readError) throw readError;
+    if (!current) return res.status(404).json({ success: false, error: 'Active request not found.' });
+
+    if (status === 'rejected' && current.status !== 'pending') {
+      return res.status(400).json({ success: false, error: 'Only pending requests can be rejected.' });
+    }
+    if (expectedStatus && current.status !== expectedStatus) {
+      return res.status(409).json({ success: false, error: 'Request status changed. Refresh before saving this decision.' });
+    }
+    if (expectedStatus && !isAllowedRequestTransition(current.status, status)) {
+      return res.status(409).json({ success: false, error: 'This request status transition is not allowed.' });
+    }
+
+    const now = new Date();
+    const update = { status, updated_at: now.toISOString() };
+    if (status === 'cancelled') Object.assign(update, { cancellation_reason: remarks, cancelled_at: now.toISOString() });
+    if (status === 'rejected') update.rejection_reason = rejectionReason;
+    if (status === 'borrowed') update.claimed_at = now.toISOString();
+    if (status === 'returned') update.returned_at = now.toISOString();
+    if (['ready_to_claim', 'borrowed', 'returned', 'cancelled', 'rejected'].includes(status)) {
+      update.reviewed_by = req.admin.id;
+    }
+
+    // Admin may complete a return directly from Borrowed. Apply the same grace-period check
+    // only when the borrower has not already frozen the timer with a return request.
+    let latePenaltyUserId = null;
+    if (status === 'returned' && current.status === 'borrowed' && !current.return_requested_at) {
+      const elapsedMinutes = Math.floor((now.getTime() - new Date(current.end_of_use).getTime()) / (1000 * 60));
+      const isLate = elapsedMinutes > 30;
+      update.is_late = isLate;
+      update.late_minutes = isLate ? elapsedMinutes : 0;
+      if (isLate) latePenaltyUserId = current.user_id;
+    }
+
     let requestQuery = supabaseAdmin
       .from('request_form_tbl')
       .update(update)
       .eq('reqform_id', requestId)
+      .eq('status', current.status)
       // Archive/restore is handled by the dedicated archive endpoints.
-    if (expectedStatus) requestQuery = requestQuery.eq('status', expectedStatus);
-    const { data, error } = await requestQuery.select('reqform_id').maybeSingle();
+    const { data, error } = await requestQuery.select('*').maybeSingle();
     if (error) throw error;
-    if (!data) return res.status(expectedStatus ? 409 : 404).json({ success: false, error: expectedStatus ? 'Request status changed. Refresh before saving this decision.' : 'Active request not found.' });
-    return res.status(200).json({ success: true, message: `Request #${requestId} → '${toUiStatus(status)}'.` });
+    if (!data) return res.status(409).json({ success: false, error: 'Request status changed. Refresh before saving this decision.' });
+
+    if (latePenaltyUserId) {
+      const { data: profile, error: profileError } = await supabaseAdmin
+        .from('profiles').select('warnings').eq('id', latePenaltyUserId).single();
+      if (profileError) throw profileError;
+      const newWarnings = Number(profile?.warnings || 0) + 1;
+      const profileUpdate = { warnings: newWarnings, updated_at: now.toISOString() };
+      if (newWarnings === 2) profileUpdate.suspended_until = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      else if (newWarnings >= 3) profileUpdate.verification_status = 'suspended';
+      const { error: warningError } = await supabaseAdmin.from('profiles').update(profileUpdate).eq('id', latePenaltyUserId);
+      if (warningError) throw warningError;
+    }
+
+    let emailSent = false;
+    if (['ready_to_claim', 'rejected', 'returned'].includes(status)) {
+      try {
+        const [{ data: profile }, itemResult] = await Promise.all([
+          supabaseAdmin.from('profiles').select('email, school_email, first_name, last_name').eq('id', current.user_id).maybeSingle(),
+          current.type === 'equipment'
+            ? supabaseAdmin.from('equipment_request_tbl').select('equipment_list_tbl(equipment_name, model_name)').eq('reqform_id', requestId)
+            : supabaseAdmin.from('resource_request_tbl').select('resource_list_tbl(title)').eq('reqform_id', requestId),
+        ]);
+        const items = itemResult.data || [];
+        const itemsSummary = current.type === 'equipment'
+          ? items.map((item) => [item.equipment_list_tbl?.equipment_name, item.equipment_list_tbl?.model_name].filter(Boolean).join(' ')).filter(Boolean).join(', ')
+          : items.map((item) => item.resource_list_tbl?.title).filter(Boolean).join(', ');
+        const emailResult = await sendRequestStatusEmail({
+          toEmail: profile?.email || profile?.school_email,
+          status,
+          recipientName: [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || 'Borrower',
+          ticketId: requestId,
+          requestType: current.type,
+          purpose: current.purpose,
+          startOfUse: current.start_of_use,
+          endOfUse: current.end_of_use,
+          itemsSummary,
+        });
+        emailSent = Boolean(emailResult?.success);
+      } catch (emailError) {
+        logError('adminRequestActionsController.email.failed', emailError);
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      data,
+      emailSent,
+      message: `Request #${requestId} → '${toUiStatus(status)}'.`,
+    });
   } catch (error) {
     logError('adminRequestActionsController.failed', error);
     return res.status(500).json({ success: false, error: 'Failed to update request progress.' });

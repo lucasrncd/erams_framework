@@ -1181,7 +1181,7 @@ export default function EditCatalog() {
               {/* Left Side: Category -> Divided Sort by */}
               <div className="flex flex-wrap items-center gap-3">
                 {/* Category Filter */}
-                <div className="flex items-center gap-1.5 text-xs text-[#666666]">
+                <div className="flex items-center gap-1.5 text-xs text-[#666666] min-w-0">
                   <label htmlFor="equipment-category-filter" className="font-medium whitespace-nowrap">
                     Category:
                   </label>
@@ -1189,11 +1189,17 @@ export default function EditCatalog() {
                     id="equipment-category-filter"
                     value={selectedEquipmentCategory}
                     onChange={(e) => setSelectedEquipmentCategory(e.target.value)}
-                    className={`border rounded-full px-3 py-1.5 text-xs bg-white focus:outline-none focus:border-[#550000] cursor-pointer transition-colors ${
+                    className={`min-w-0 w-40 sm:w-44 max-w-[52vw] truncate border rounded-full pl-3 pr-8 py-1.5 text-xs bg-white focus:outline-none focus:border-[#550000] cursor-pointer transition-colors appearance-none ${
                       selectedEquipmentCategory !== "All Categories"
                         ? "border-[#550000] text-[#550000] font-semibold"
                         : "border-[#d3d3d3] text-[#222222]"
                     }`}
+                    style={{
+                      backgroundImage:
+                        "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23555555' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E\")",
+                      backgroundRepeat: "no-repeat",
+                      backgroundPosition: "right 0.65rem center",
+                    }}
                   >
                     {availableEquipmentCategories.map((cat) => (
                       <option key={cat} value={cat}>
@@ -1485,7 +1491,7 @@ export default function EditCatalog() {
                 </div>
 
                 {/* 3. Category Filter */}
-                <div className="flex items-center gap-1.5 text-xs text-[#666666]">
+                <div className="flex items-center gap-1.5 text-xs text-[#666666] min-w-0">
                   <label htmlFor="category-filter" className="font-medium">
                     Category:
                   </label>
@@ -1496,7 +1502,13 @@ export default function EditCatalog() {
                       setSelectedCategory(e.target.value);
                       setCurrentPage(1);
                     }}
-                    className="w-44 max-w-[45vw] truncate border border-[#d3d3d3] rounded-full px-3 py-1.5 text-xs bg-white text-[#222222] focus:outline-none focus:border-[#550000] cursor-pointer"
+                    className="w-44 lg:w-52 xl:w-60 max-w-[52vw] min-w-0 truncate border border-[#d3d3d3] rounded-full pl-3 pr-8 py-1.5 text-xs bg-white text-[#222222] focus:outline-none focus:border-[#550000] cursor-pointer appearance-none"
+                    style={{
+                      backgroundImage:
+                        "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23555555' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E\")",
+                      backgroundRepeat: "no-repeat",
+                      backgroundPosition: "right 0.65rem center",
+                    }}
                   >
                     <option value="All Categories">All Categories</option>
                     {RESOURCE_CATEGORIES.map((cat) => (

@@ -17,6 +17,7 @@ import {
   getDefaultRequestFilters,
   hasModifiedRequestFilters,
   isBackendConnectionError,
+  isPendingRequestStatus,
   REQUEST_TABLE_SKELETON_COLUMNS,
   unwrapApiArray,
 } from './adminRequestHelpers';
@@ -247,6 +248,12 @@ export default function AdminRequestsView({
       return;
     }
 
+    if (newStatus === 'Rejected' && !isPendingRequestStatus(row)) {
+      setUpdatingRequest(null);
+      notifyError('Only pending requests can be rejected.');
+      return;
+    }
+
     if (newStatus === 'Cancelled') {
       setUpdatingRequest(null);
       setCancellationRequest(row);
@@ -297,13 +304,13 @@ export default function AdminRequestsView({
   );
 
   return (
-    <div className="min-h-screen bg-[#f7f3f3] flex font-sans antialiased text-[#222222]">
+    <div className="min-h-screen overflow-x-hidden bg-[#f7f3f3] flex font-sans antialiased text-[#222222]">
       <AdminSidebar />
 
-      <main className="flex-1 min-w-0 p-6 md:p-8 overflow-y-auto">
+      <main className="flex-1 min-w-0 p-6 md:p-8 overflow-y-auto overflow-x-hidden">
         {/* ── A. Top Header Card (Aligned with EditCatalog.jsx) ── */}
         <div className="bg-white rounded-2xl border border-[#d3d3d3] p-6 shadow-sm mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <h1 className="text-2xl font-bold text-[#222222]">{title}</h1>
             <p className="text-sm text-[#666666] mt-0.5">{subtitle}</p>
           </div>
@@ -411,7 +418,7 @@ export default function AdminRequestsView({
                           e.stopPropagation();
                           setUpdatingRequest(row);
                         }}
-                        className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                        className={`px-2.5 py-1.5 rounded-full text-xs font-semibold border transition-all ${
                           saving || isConcluded
                             ? 'border-[#d3d3d3] text-[#aaaaaa] bg-[#f7f3f3] cursor-not-allowed opacity-60'
                             : 'border-[#550000] text-[#550000] hover:bg-[#550000] hover:text-white cursor-pointer shadow-2xs'
@@ -426,7 +433,7 @@ export default function AdminRequestsView({
                           e.stopPropagation();
                           handleArchive(row.id);
                         }}
-                        className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                        className={`px-2.5 py-1.5 rounded-full text-xs font-semibold border transition-all ${
                           saving || !isConcluded
                             ? 'border-[#d3d3d3] text-[#aaaaaa] bg-[#f7f3f3] cursor-not-allowed opacity-60'
                             : 'border-rose-600 text-rose-600 hover:bg-rose-600 hover:text-white cursor-pointer shadow-2xs'

@@ -45,7 +45,7 @@ function renderFilterSelect(filter, disabled) {
         value={filter.value}
         disabled={disabled}
         onChange={(e) => filter.onChange?.(e.target.value)}
-        className={`rounded-full border px-3 py-1.5 text-xs bg-white focus:border-[#550000] focus:outline-none cursor-pointer transition-colors disabled:opacity-50 ${
+        className={`h-8 rounded-full border px-3 text-xs bg-white focus:border-[#550000] focus:ring-1 focus:ring-[#550000] focus:outline-none cursor-pointer transition-colors disabled:opacity-50 ${
           filter.maxWidthClass || ''
         } ${
           filter.isActive
@@ -92,10 +92,10 @@ export default function AdminFilterToolbar({
   disabled = false,
 }) {
   return (
-    <div className="bg-white rounded-2xl border border-[#d3d3d3] p-3.5 sm:p-4 shadow-sm mb-4">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+    <div className="w-full min-w-0 bg-white rounded-2xl border border-[#d3d3d3] p-3.5 sm:p-4 shadow-sm mb-4">
+      <div className="flex min-w-0 flex-col xl:flex-row xl:items-center justify-between gap-3">
         {/* LEFT SIDE: Filter Dropdowns + Divided Sort By + Start Date */}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 xl:flex-1">
           {filters.map((filter) => renderFilterSelect(filter, disabled))}
 
           {dividedSort ? (
@@ -108,7 +108,7 @@ export default function AdminFilterToolbar({
                 value={dividedSort.primary.value}
                 disabled={disabled}
                 onChange={(e) => dividedSort.primary.onChange?.(e.target.value)}
-                className={`border rounded-full px-3 py-1.5 text-xs bg-white cursor-pointer focus:outline-none transition-colors disabled:opacity-50 ${
+                className={`h-8 border rounded-full px-3 text-xs bg-white cursor-pointer focus:border-[#550000] focus:ring-1 focus:ring-[#550000] focus:outline-none transition-colors disabled:opacity-50 ${
                   dividedSort.primary.isActive
                     ? 'border-[#550000] text-[#550000] font-semibold'
                     : 'border-[#d3d3d3] text-[#222222]'
@@ -133,7 +133,7 @@ export default function AdminFilterToolbar({
                 value={dividedSort.secondary.value}
                 disabled={disabled}
                 onChange={(e) => dividedSort.secondary.onChange?.(e.target.value)}
-                className={`border rounded-full px-3 py-1.5 text-xs bg-white cursor-pointer focus:outline-none transition-colors disabled:opacity-50 ${
+                className={`h-8 border rounded-full px-3 text-xs bg-white cursor-pointer focus:border-[#550000] focus:ring-1 focus:ring-[#550000] focus:outline-none transition-colors disabled:opacity-50 ${
                   dividedSort.secondary.isActive
                     ? 'border-[#550000] text-[#550000] font-semibold'
                     : 'border-[#d3d3d3] text-[#222222]'
@@ -161,7 +161,7 @@ export default function AdminFilterToolbar({
                   value={sortValue}
                   disabled={disabled}
                   onChange={(e) => onSortChange?.(e.target.value)}
-                  className="rounded-full border border-[#d3d3d3] px-3 py-1.5 text-xs bg-white text-[#222222] focus:border-[#550000] focus:outline-none cursor-pointer transition-colors disabled:opacity-50"
+                  className="h-8 rounded-full border border-[#d3d3d3] px-3 text-xs bg-white text-[#222222] focus:border-[#550000] focus:ring-1 focus:ring-[#550000] focus:outline-none cursor-pointer transition-colors disabled:opacity-50"
                 >
                   {sortOptions.map((opt) => {
                     const optionValue = typeof opt === 'object' ? opt.value : opt;
@@ -181,7 +181,7 @@ export default function AdminFilterToolbar({
         </div>
 
         {/* RIGHT SIDE: Reset Filter Button directly BEFORE Search Bar */}
-        <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
+        <div className="flex min-w-0 items-center gap-2 w-full xl:w-auto xl:shrink-0">
           {onClearFilters && (
             <button
               type="button"
@@ -198,7 +198,7 @@ export default function AdminFilterToolbar({
             </button>
           )}
 
-          <div className="relative flex-1 sm:w-72 lg:w-64 xl:w-72">
+          <div className="relative min-w-0 flex-1 sm:w-72 lg:w-64 xl:w-72">
             <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
               <IconSearch />
             </div>

@@ -257,7 +257,7 @@ export default function AdminSidebar() {
 
   return (
     <aside
-      className="w-64 min-h-screen h-screen sticky top-0 left-0 bg-[#350003] flex flex-col justify-between py-6 pl-4 pr-0 select-none z-50 overflow-y-auto admin-sidebar-container"
+      className="w-64 shrink-0 min-h-screen h-screen sticky top-0 left-0 bg-[#350003] flex flex-col justify-between py-6 pl-4 pr-0 select-none z-50 overflow-y-auto admin-sidebar-container"
       aria-label="Admin Sidebar Navigation"
     >
       {/* ══════════════════════════════════════════

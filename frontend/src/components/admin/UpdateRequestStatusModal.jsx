@@ -5,6 +5,7 @@ import {
   formatTicketId,
   getRequestItemSummary,
   getRequestorShortName,
+  isPendingRequestStatus,
 } from './adminRequestHelpers';
 
 /**
@@ -21,7 +22,12 @@ export default function UpdateRequestStatusModal({
   onClose,
   onConfirm,
 }) {
-  const options = request ? allowedRequestStatuses(request.progress) : [];
+  const currentStatus = request?.progress || request?.status;
+  const isPending = isPendingRequestStatus(request);
+  const options = request
+    ? allowedRequestStatuses(isPending ? 'Pending' : currentStatus)
+      .filter((statusOption) => isPending || statusOption !== 'Rejected')
+    : [];
   const [selectedStatus, setSelectedStatus] = useState(() => options[0] || '');
 
   useEffect(() => {
@@ -44,6 +50,7 @@ export default function UpdateRequestStatusModal({
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!selectedStatus || saving) return;
+    if (selectedStatus === 'Rejected' && !isPending) return;
     onConfirm(request, selectedStatus);
   };
 
@@ -74,7 +81,7 @@ export default function UpdateRequestStatusModal({
             type="button"
             disabled={saving}
             onClick={onClose}
-            className="text-[#666666] hover:text-[#222222] p-1.5 rounded-full hover:bg-[#f0f0f0] transition-colors cursor-pointer disabled:opacity-50"
+            className="text-[#666666] hover:text-[#222222] p-1.5 rounded-full hover:bg-[#f0f0f0] transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-80"
             aria-label="Close status update modal"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -95,7 +102,10 @@ export default function UpdateRequestStatusModal({
             </p>
           </div>
 
-          <fieldset disabled={saving} className="space-y-2">
+          <fieldset
+            disabled={saving}
+            className={`space-y-2 ${saving ? 'cursor-wait opacity-80' : ''}`}
+          >
             <legend className="text-xs font-bold text-[#222222] uppercase tracking-wider mb-1">
               New Status
             </legend>
@@ -107,15 +117,20 @@ export default function UpdateRequestStatusModal({
                   <button
                     key={statusOption}
                     type="button"
+                    disabled={saving}
                     onClick={() => setSelectedStatus(statusOption)}
-                    className={`flex items-center justify-between p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                    className={`flex min-h-11 items-center justify-between p-3 rounded-full text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#550000] ${
                       isSelected
                         ? isRejectedOption
-                          ? 'border-[#550000] bg-[#550000] text-white ring-1 ring-[#550000]'
+                          ? 'bg-[#111111] text-white border-2 border-[#111111] ring-2 ring-black/20 font-bold shadow-sm'
                           : 'border-[#550000] bg-[#550000]/5 ring-1 ring-[#550000]'
                         : isRejectedOption
-                          ? 'border-[#550000]/35 bg-[#550000]/5 hover:bg-[#550000]/10'
+                          ? 'bg-white border border-[#d3d3d3] text-[#222222] hover:bg-[#faf8f8]'
                           : 'border-[#d3d3d3] bg-white hover:bg-[#faf8f8]'
+                    } ${
+                      saving
+                        ? 'cursor-wait opacity-80'
+                        : 'cursor-pointer'
                     }`}
                   >
                     <AdminStatusBadge
@@ -162,20 +177,44 @@ export default function UpdateRequestStatusModal({
               type="button"
               disabled={saving}
               onClick={onClose}
-              className="border border-[#d3d3d3] bg-white hover:bg-[#f7f3f3] text-[#222222] px-5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+              className="border border-[#d3d3d3] bg-white hover:bg-[#f7f3f3] text-[#222222] px-5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:cursor-wait disabled:opacity-80"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving || !selectedStatus}
-              className="bg-[#550000] hover:bg-[#3a0000] text-white px-5 py-2 rounded-full text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+              className="bg-[#550000] hover:bg-[#3a0000] text-white px-5 py-2 rounded-full text-xs font-bold transition-all cursor-pointer disabled:cursor-wait disabled:opacity-80"
             >
-              {saving
-                ? 'Updating…'
-                : selectedStatus === 'Cancelled' || selectedStatus === 'Returned'
-                  ? 'Continue →'
-                  : 'Save Status'}
+              {saving ? (
+                <span className="inline-flex items-center gap-2">
+                  <svg
+                    className="h-4 w-4 animate-spin"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    />
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z"
+                    />
+                  </svg>
+                  Updating &amp; Sending Email...
+                </span>
+              ) : selectedStatus === 'Cancelled' || selectedStatus === 'Returned' ? (
+                'Continue →'
+              ) : (
+                'Save Status'
+              )}
             </button>
           </div>
         </form>

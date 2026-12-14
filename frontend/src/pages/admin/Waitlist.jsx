@@ -26,16 +26,71 @@ import {
 } from '../../utils/adminReadState';
 
 const WAITLIST_SKELETON_COLUMNS = [
-  { key: 'fullName', headerWidth: 'w-24', thClass: 'min-w-[180px]', variant: 'text' },
-  { key: 'email', headerWidth: 'w-16', thClass: 'min-w-[200px]', variant: 'text' },
-  { key: 'employeeNo', headerWidth: 'w-24', thClass: 'w-36', variant: 'code' },
-  { key: 'address', headerWidth: 'w-20', thClass: 'min-w-[180px]', variant: 'text' },
-  { key: 'department', headerWidth: 'w-24', thClass: 'w-40', variant: 'text' },
-  { key: 'action', headerWidth: 'w-16', align: 'center', thClass: 'w-44', variant: 'actions' },
+  { key: 'fullName', headerWidth: 'w-24', thClass: 'min-w-[170px]', variant: 'text' },
+  { key: 'email', headerWidth: 'w-20', thClass: 'min-w-[220px]', variant: 'text' },
+  { key: 'employeeNo', headerWidth: 'w-20', thClass: 'w-32', variant: 'code' },
+  { key: 'roleCourse', headerWidth: 'w-20', thClass: 'w-40', variant: 'text' },
+  { key: 'department', headerWidth: 'w-20', thClass: 'min-w-[170px]', variant: 'text' },
+  { key: 'createdAt', headerWidth: 'w-20', thClass: 'w-36', variant: 'date' },
+  { key: 'action', headerWidth: 'w-16', align: 'center', thClass: 'w-40', variant: 'actions' },
 ];
 
 const WAITLIST_DATE_SORT_OPTIONS = ['Newest', 'Oldest'];
 const WAITLIST_USER_SORT_OPTIONS = ['User: A to Z', 'User: Z to A'];
+
+const pickText = (...values) => {
+  for (const value of values) {
+    if (value === null || value === undefined) continue;
+    const text = String(value).trim();
+    if (text) return text;
+  }
+  return '';
+};
+
+const normalizeWaitlistUser = (user) => {
+  const firstName = pickText(user?.first_name, user?.firstName);
+  const lastName = pickText(user?.last_name, user?.lastName);
+  const middleName = pickText(user?.middle_name, user?.middleName);
+  const extName = pickText(user?.ext_name, user?.extName);
+  const composedName = [firstName, middleName, lastName, extName].filter(Boolean).join(' ');
+  const fullName = pickText(user?.fullName, composedName);
+  const email = pickText(user?.email);
+  const schoolEmail = pickText(user?.school_email, user?.schoolEmail);
+  const employeeNo = pickText(user?.employeeNo, user?.id_number, user?.idNumber);
+  const role = pickText(user?.role);
+  const department = pickText(user?.department);
+  const college = pickText(user?.college);
+  const course = pickText(user?.course);
+  const year = pickText(user?.year);
+  const block = pickText(user?.block);
+  const address = pickText(user?.address);
+  const createdAt = pickText(user?.createdAt, user?.created_at);
+  const initials = pickText(user?.initials) || [
+    firstName.charAt(0),
+    lastName.charAt(0),
+  ].join('').toUpperCase() || 'US';
+
+  return {
+    ...user,
+    firstName,
+    lastName,
+    middleName,
+    extName,
+    fullName: fullName || '—',
+    email,
+    schoolEmail,
+    employeeNo,
+    role,
+    department,
+    college,
+    course,
+    year,
+    block,
+    address,
+    createdAt,
+    initials,
+  };
+};
 
 function IconClose({ className = 'w-4 h-4' }) {
   return (
@@ -93,7 +148,7 @@ export default function Waitlist() {
         'waitlist',
         async () => {
           const response = await fetchWaitlist();
-          return unwrapApiArray(response);
+          return unwrapApiArray(response).map(normalizeWaitlistUser);
         },
         { force }
       );
@@ -168,10 +223,16 @@ export default function Waitlist() {
       if (query) {
         const matchesSearch = [
           user?.fullName,
+          user?.firstName,
+          user?.lastName,
           user?.email,
+          user?.schoolEmail,
           user?.employeeNo,
           user?.department,
+          user?.college,
           user?.course,
+          user?.year,
+          user?.block,
           user?.address,
           user?.role,
         ].some((val) => val !== null && val !== undefined && String(val).toLowerCase().includes(query));
@@ -367,16 +428,16 @@ export default function Waitlist() {
 
       <main className="flex-1 min-w-0 p-6 md:p-8 overflow-y-auto">
         {/* ── A. Top Header Card (Aligned with EditCatalog.jsx) ── */}
-        <div className="bg-white rounded-2xl border border-[#d3d3d3] p-6 shadow-sm mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div>
+        <div className="bg-white rounded-2xl border border-[#d3d3d3] p-6 shadow-sm mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 min-w-0">
+          <div className="min-w-0">
             <h1 className="text-2xl font-bold text-[#222222]">Waitlist</h1>
             <p className="text-sm text-[#666666] mt-0.5">
               Review and verify pending student and faculty account registrations.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 text-xs">
-            <span className="px-3.5 py-1.5 rounded-full bg-[#f7f3f3] border border-[#d3d3d3] font-semibold text-[#550000]">
+          <div className="flex items-center gap-2 text-xs shrink-0">
+            <span className="px-3.5 py-1.5 rounded-full bg-[#f7f3f3] border border-[#d3d3d3] font-semibold text-[#550000] whitespace-nowrap">
               Pending Verification: {isBackendOff ? 0 : waitlistUsers.length}
             </span>
           </div>
@@ -393,7 +454,7 @@ export default function Waitlist() {
             setSearchQuery(value);
             setCurrentPage(1);
           }}
-          searchPlaceholder="Search by name, email, ID no., or department..."
+          searchPlaceholder="Search by name, email, ID no., course, or department..."
           searchAriaLabel="Search waitlist users"
           searchInputId="waitlist-search-input"
           disabled={busy}
@@ -429,25 +490,28 @@ export default function Waitlist() {
         ) : (
           <div className="bg-white rounded-2xl border border-[#d3d3d3] shadow-sm overflow-hidden mb-8">
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left min-w-[960px]">
+              <table className="w-full border-collapse text-left min-w-[980px]">
                 <thead>
                   <tr className="bg-[#550000] text-white uppercase text-xs font-bold tracking-wider">
-                    <th scope="col" className="py-3.5 px-4 text-left font-bold min-w-[180px]">
+                    <th scope="col" className="py-3.5 px-4 text-left font-bold min-w-[170px]">
                       FULL NAME
                     </th>
-                    <th scope="col" className="py-3.5 px-4 text-left font-bold min-w-[200px]">
+                    <th scope="col" className="py-3.5 px-4 text-left font-bold min-w-[220px]">
                       EMAIL
                     </th>
-                    <th scope="col" className="py-3.5 px-4 text-left font-bold w-36 whitespace-nowrap">
-                      EMPLOYEE NO.
-                    </th>
-                    <th scope="col" className="py-3.5 px-4 text-left font-bold min-w-[180px]">
-                      ADDRESS
+                    <th scope="col" className="py-3.5 px-4 text-left font-bold w-32 whitespace-nowrap">
+                      ID NUMBER
                     </th>
                     <th scope="col" className="py-3.5 px-4 text-left font-bold w-40">
+                      ROLE / COURSE
+                    </th>
+                    <th scope="col" className="py-3.5 px-4 text-left font-bold min-w-[170px]">
                       DEPARTMENT
                     </th>
-                    <th scope="col" className="py-3.5 px-4 text-center font-bold w-44 whitespace-nowrap">
+                    <th scope="col" className="py-3.5 px-4 text-left font-bold w-36 whitespace-nowrap">
+                      REGISTERED
+                    </th>
+                    <th scope="col" className="py-3.5 px-4 text-center font-bold w-40 whitespace-nowrap">
                       ACTION
                     </th>
                   </tr>
@@ -456,6 +520,8 @@ export default function Waitlist() {
                   {paginatedUsers.length > 0 ? (
                     paginatedUsers.map((user) => {
                       const isRead = isAdminItemRead('waitlist', user.id, readIds);
+                      const created = formatRequestDate(user.createdAt);
+                      const courseLine = [user.course, user.year, user.block].filter(Boolean).join(' ');
                       return (
                         <tr
                           key={user.id}
@@ -467,20 +533,38 @@ export default function Waitlist() {
                               : 'bg-white hover:bg-[#faf8f8]'
                           }`}
                         >
-                          <td className={`py-4 px-4 text-sm font-bold ${isRead ? 'text-[#444444]' : 'text-[#222222]'}`}>
-                            {user.fullName || '—'}
+                          <td className={`py-4 px-4 text-sm ${isRead ? 'text-[#444444]' : 'text-[#222222]'}`}>
+                            <div className="font-bold leading-tight">{user.fullName || '—'}</div>
+                            <div className="text-[11px] text-[#666666] mt-0.5">
+                              {[user.firstName, user.lastName].filter(Boolean).join(' ') || 'Name unavailable'}
+                            </div>
                           </td>
                           <td className="py-4 px-4 text-xs sm:text-sm text-[#444444]">
-                            {user.email || '—'}
+                            <div className="truncate max-w-[220px]" title={user.email || '—'}>{user.email || '—'}</div>
+                            {user.schoolEmail && user.schoolEmail !== user.email && (
+                              <div className="text-[11px] text-[#666666] truncate max-w-[220px]" title={user.schoolEmail}>
+                                {user.schoolEmail}
+                              </div>
+                            )}
                           </td>
                           <td className="py-4 px-4 font-mono font-bold text-xs text-[#550000] whitespace-nowrap">
                             {user.employeeNo || '—'}
                           </td>
                           <td className="py-4 px-4 text-xs sm:text-sm text-[#444444]">
-                            {user.address || '—'}
+                            <div className="font-semibold text-[#222222]">{user.role || '—'}</div>
+                            <div className="text-[11px] text-[#666666] mt-0.5">{courseLine || '—'}</div>
                           </td>
                           <td className="py-4 px-4 text-xs sm:text-sm text-[#444444]">
-                            {user.department || '—'}
+                            <div className="truncate max-w-[180px]" title={user.department || '—'}>{user.department || '—'}</div>
+                            {user.college && (
+                              <div className="text-[11px] text-[#666666] truncate max-w-[180px]" title={user.college}>
+                                {user.college}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-4 px-4 text-xs text-[#444444] whitespace-nowrap">
+                            <div className="font-semibold text-[#222222]">{created?.date || '—'}</div>
+                            <div className="text-[11px] text-[#666666] mt-0.5">{created?.time || ''}</div>
                           </td>
                           <td
                             className="py-4 px-4 text-center whitespace-nowrap"
@@ -491,7 +575,7 @@ export default function Waitlist() {
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleOpenRejectModal(user)}
-                                className="border border-rose-600 text-rose-600 hover:bg-rose-600 hover:text-white px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+                                className="border border-rose-600 text-rose-600 hover:bg-rose-600 hover:text-white px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
                               >
                                 Reject
                               </button>
@@ -499,7 +583,7 @@ export default function Waitlist() {
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleApprove(user.id)}
-                                className="border border-[#550000] bg-[#550000] hover:bg-[#3a0000] text-white px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shadow-2xs disabled:opacity-50"
+                                className="border border-[#550000] bg-[#550000] hover:bg-[#3a0000] text-white px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shadow-2xs disabled:opacity-50"
                               >
                                 {approvingId === user.id ? 'Approving…' : 'Approve'}
                               </button>
@@ -510,7 +594,7 @@ export default function Waitlist() {
                     })
                   ) : (
                     <tr>
-                      <td colSpan={6} className="py-12 px-4 text-center bg-white">
+                      <td colSpan={7} className="py-12 px-4 text-center bg-white">
                         <div className="flex flex-col items-center justify-center gap-2">
                           <IconEmpty />
                           <p className="text-base font-semibold text-[#222222] m-0">
@@ -612,7 +696,23 @@ export default function Waitlist() {
               <div className="bg-[#f7f3f3] border border-[#e5dede] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-left">
                 <div>
                   <span className="text-[11px] font-semibold text-[#666666] uppercase tracking-wider block">
-                    Employee / ID No.
+                    First Name
+                  </span>
+                  <span className="block mt-0.5 text-sm font-semibold text-[#222222]">
+                    {detailsUser.firstName || '—'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] font-semibold text-[#666666] uppercase tracking-wider block">
+                    Last Name
+                  </span>
+                  <span className="block mt-0.5 text-sm font-semibold text-[#222222]">
+                    {detailsUser.lastName || '—'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] font-semibold text-[#666666] uppercase tracking-wider block">
+                    ID Number
                   </span>
                   <span className="block mt-0.5 text-sm font-bold font-mono text-[#550000]">
                     {detailsUser.employeeNo || '—'}
@@ -620,10 +720,26 @@ export default function Waitlist() {
                 </div>
                 <div>
                   <span className="text-[11px] font-semibold text-[#666666] uppercase tracking-wider block">
+                    Role
+                  </span>
+                  <span className="block mt-0.5 text-sm font-semibold text-[#222222] capitalize">
+                    {detailsUser.role || '—'}
+                  </span>
+                </div>
+                <div className="sm:col-span-2">
+                  <span className="text-[11px] font-semibold text-[#666666] uppercase tracking-wider block">
                     Email
                   </span>
                   <span className="block mt-0.5 text-sm font-semibold text-[#222222] break-words">
                     {detailsUser.email || '—'}
+                  </span>
+                </div>
+                <div className="sm:col-span-2">
+                  <span className="text-[11px] font-semibold text-[#666666] uppercase tracking-wider block">
+                    School Email
+                  </span>
+                  <span className="block mt-0.5 text-sm font-semibold text-[#222222] break-words">
+                    {detailsUser.schoolEmail || '—'}
                   </span>
                 </div>
                 <div>
@@ -636,26 +752,34 @@ export default function Waitlist() {
                 </div>
                 <div>
                   <span className="text-[11px] font-semibold text-[#666666] uppercase tracking-wider block">
-                    Course / Section
+                    College
                   </span>
                   <span className="block mt-0.5 text-sm font-semibold text-[#222222]">
-                    {[detailsUser.course, detailsUser.year, detailsUser.block].filter(Boolean).join(' ') || '—'}
+                    {detailsUser.college || '—'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] font-semibold text-[#666666] uppercase tracking-wider block">
+                    Course / Year / Block
+                  </span>
+                  <span className="block mt-0.5 text-sm font-semibold text-[#222222]">
+                    {[detailsUser.course, detailsUser.year, detailsUser.block].filter(Boolean).join(' / ') || '—'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] font-semibold text-[#666666] uppercase tracking-wider block">
+                    Registered Date
+                  </span>
+                  <span className="block mt-0.5 text-sm font-semibold text-[#222222]">
+                    {detailsCreated ? `${detailsCreated.date} • ${detailsCreated.time}` : '—'}
                   </span>
                 </div>
                 <div className="sm:col-span-2">
                   <span className="text-[11px] font-semibold text-[#666666] uppercase tracking-wider block">
                     Address
                   </span>
-                  <span className="block mt-0.5 text-sm font-semibold text-[#222222]">
+                  <span className="block mt-0.5 text-sm font-semibold text-[#222222] break-words">
                     {detailsUser.address || '—'}
-                  </span>
-                </div>
-                <div className="sm:col-span-2">
-                  <span className="text-[11px] font-semibold text-[#666666] uppercase tracking-wider block">
-                    Registered Date
-                  </span>
-                  <span className="block mt-0.5 text-sm font-semibold text-[#222222]">
-                    {detailsCreated ? `${detailsCreated.date} • ${detailsCreated.time}` : '—'}
                   </span>
                 </div>
               </div>
